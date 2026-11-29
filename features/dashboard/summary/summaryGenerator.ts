@@ -14,7 +14,8 @@
  * - {@link generateSummaryReport}: Main calculation function generating digest reports.
  */
 
-import { Card, TagEntry } from '../../../types/domain';
+import { Card, State, TagEntry } from '../../../types/domain';
+import { MASSED_PRACTICE_WINDOW_MS } from '@common/constants';
 import { TagRegistry } from '../../common/tags/tagRegistry';
 
 /**
@@ -58,6 +59,24 @@ export interface DailyActivityPoint {
 }
 
 /**
+ * Summary metadata for a leech card (lapses >= 3) needing re-encoding/elaboration.
+ */
+export interface LeechCardSummary {
+    /** Unique card ID. */
+    id: string;
+    /** Problem title. */
+    problemTitle: string;
+    /** Problem URL. */
+    problemUrl: string;
+    /** Number of lapses recorded on this card. */
+    lapses: number;
+    /** Hydrated topic tags associated with this card. */
+    tags: string[];
+    /** Most recent recorded lapse reason, if any. */
+    latestLapseReason?: string;
+}
+
+/**
  * Complete consolidated summary report structure for weekly or monthly digest views.
  */
 export interface SummaryReport {
@@ -95,6 +114,10 @@ export interface SummaryReport {
     longestStreakInPeriod: number;
     /** Number of cards classified as leeches (3+ lapses). */
     leechCount: number;
+    /** Detailed list of leech cards (lapses >= 3) for guided remediation. */
+    leechCards: LeechCardSummary[];
+    /** Number of Review-state reviews occurring < MASSED_PRACTICE_WINDOW_MS apart on the same card. */
+    massedPracticeSessions: number;
     /** Average memory stability in days across cards with stability > 0. */
     avgStability: number;
 
@@ -178,6 +201,8 @@ export function generateSummaryReport(
         prevTotalReviews: stats.prevTotalReviews,
         weakestTopics: mastery.weakestTopics,
         leechCount: stats.leechCount,
+        massedPracticeSessions: stats.massedPracticeSessions,
+        totalReviewStateReviews: stats.totalReviewStateReviews,
         activeDays: activityStats.activeDays,
         daysInPeriod,
         period
@@ -205,6 +230,8 @@ export function generateSummaryReport(
         totalDaysInPeriod: daysInPeriod,
         longestStreakInPeriod: activityStats.longestStreakInPeriod,
         leechCount: stats.leechCount,
+        leechCards: stats.leechCards,
+        massedPracticeSessions: stats.massedPracticeSessions,
         avgStability,
         dailyActivity: activityStats.dailyActivity,
         topTopics: mastery.topTopics,
@@ -237,19 +264,46 @@ function calculateReviewStats(
         prevSuccessReviews: 0,
         newCardsLearned: 0,
         leechCount: 0,
+        leechCards: [] as LeechCardSummary[],
+        massedPracticeSessions: 0,
+        totalReviewStateReviews: 0,
         totalStability: 0,
         stabilityCardCount: 0,
         topicStats: {} as Record<string, { total: number; success: number }>
     };
 
     cards.forEach(card => {
-        if ((card.lapses || 0) >= 3) stats.leechCount++;
+        const resolvedCardTags = (card.tags && Array.isArray(card.tags))
+            ? ((tagRegistry && tagRegistry.length > 0) ? TagRegistry.hydrate(card.tags, tagRegistry) : card.tags)
+            : [];
+
+        const history = card.historyLog || [];
+        if ((card.lapses || 0) >= 3) {
+            stats.leechCount++;
+            let latestLapseReason: string | undefined;
+            for (let i = history.length - 1; i >= 0; i--) {
+                const entry = history[i];
+                if (typeof entry === 'object' && entry !== null && typeof entry.lapseReason === 'string' && entry.lapseReason.trim()) {
+                    latestLapseReason = entry.lapseReason;
+                    break;
+                }
+            }
+            stats.leechCards.push({
+                id: card.id,
+                problemTitle: card.problemTitle,
+                problemUrl: card.problemUrl,
+                lapses: card.lapses || 0,
+                tags: resolvedCardTags,
+                latestLapseReason
+            });
+        }
         if (card.stability > 0) {
             stats.totalStability += card.stability;
             stats.stabilityCardCount++;
         }
 
-        const history = card.historyLog || [];
+        const reviewStateDatesInPeriod: number[] = [];
+
         history.forEach((logEntry) => {
             const dateMs = typeof logEntry === 'object' && logEntry !== null && 'date' in logEntry
                 ? Number(logEntry.date) : typeof logEntry === 'number' ? logEntry : 0;
@@ -265,12 +319,14 @@ function calculateReviewStats(
                 stats.currentTotalReviews++;
                 if (isSuccess) stats.currentSuccessReviews++;
 
+                if (typeof logEntry === 'object' && logEntry !== null && logEntry.state === State.Review) {
+                    stats.totalReviewStateReviews++;
+                    reviewStateDatesInPeriod.push(dateMs);
+                }
+
                 // Track Topic Mastery
-                if (card.tags && Array.isArray(card.tags)) {
-                    const resolvedTags = (tagRegistry && tagRegistry.length > 0)
-                        ? TagRegistry.hydrate(card.tags, tagRegistry)
-                        : card.tags;
-                    resolvedTags.forEach(tag => {
+                if (resolvedCardTags.length > 0) {
+                    resolvedCardTags.forEach(tag => {
                         if (!stats.topicStats[tag]) stats.topicStats[tag] = { total: 0, success: 0 };
                         stats.topicStats[tag].total++;
                         if (isSuccess) stats.topicStats[tag].success++;
@@ -282,6 +338,15 @@ function calculateReviewStats(
             }
         });
 
+        if (reviewStateDatesInPeriod.length > 1) {
+            reviewStateDatesInPeriod.sort((a, b) => a - b);
+            for (let i = 1; i < reviewStateDatesInPeriod.length; i++) {
+                if (reviewStateDatesInPeriod[i] - reviewStateDatesInPeriod[i - 1] < MASSED_PRACTICE_WINDOW_MS) {
+                    stats.massedPracticeSessions++;
+                }
+            }
+        }
+
         // Determine if card was created/learned in this period
         const firstReviewMs = history.length > 0
             ? (typeof history[0] === 'object' && history[0] !== null && 'date' in history[0] ? Number(history[0].date) : Number(history[0]))
@@ -291,6 +356,8 @@ function calculateReviewStats(
             stats.newCardsLearned++;
         }
     });
+
+    stats.leechCards.sort((a, b) => b.lapses - a.lapses);
 
     return stats;
 }
@@ -394,6 +461,10 @@ interface InsightsConfig {
     weakestTopics: TopicMastery[];
     /** Count of lapsed leech cards. */
     leechCount: number;
+    /** Number of Review-state reviews occurring < MASSED_PRACTICE_WINDOW_MS apart. */
+    massedPracticeSessions: number;
+    /** Total Review-state reviews in current period. */
+    totalReviewStateReviews: number;
     /** Active days in current period. */
     activeDays: number;
     /** Total days in period (7 or 30). */
@@ -410,7 +481,19 @@ interface InsightsConfig {
  * @returns An array of generated insights
  */
 function generateInsights(config: InsightsConfig): SummaryInsight[] {
-    const { retentionRate, reviewsChangePct, currentTotalReviews, prevTotalReviews, weakestTopics, leechCount, activeDays, daysInPeriod, period } = config;
+    const {
+        retentionRate,
+        reviewsChangePct,
+        currentTotalReviews,
+        prevTotalReviews,
+        weakestTopics,
+        leechCount,
+        massedPracticeSessions,
+        totalReviewStateReviews,
+        activeDays,
+        daysInPeriod,
+        period
+    } = config;
     const insights: SummaryInsight[] = [];
 
     // Retention Insight
@@ -464,6 +547,17 @@ function generateInsights(config: InsightsConfig): SummaryInsight[] {
             icon: '⚠️',
             title: `${leechCount} Leech Pattern${leechCount > 1 ? 's' : ''} Detected`,
             description: `${leechCount} pattern(s) have lapsed 3+ times. Try re-reading the solution approach and breaking down key sub-problems.`
+        });
+    }
+
+    // Massed Practice / Spacing Insight (TASK-012)
+    if (totalReviewStateReviews > 0 && (massedPracticeSessions / totalReviewStateReviews) > 0.25) {
+        const massedPct = Math.round((massedPracticeSessions / totalReviewStateReviews) * 100);
+        insights.push({
+            type: 'warning',
+            icon: '⏱️',
+            title: 'Massed Practice Detected',
+            description: `${massedPct}% of your Review-state reviews (${massedPracticeSessions}/${totalReviewStateReviews}) occurred less than 4 hours apart on the same card. Space out re-reviews to build durable long-term recall.`
         });
     }
 

@@ -10,6 +10,9 @@ import {
     StudyPlanCountdownRing,
     StudyPlanActivePanel,
     StudyPlanScheduleTable,
+    TopicMasteryRoadmap,
+    computeTopicRetentionPct,
+    getUnmetPrerequisites,
     StudyPlanApp,
     StudyPlanController
 } from '../../../../../features/dashboard/studyplan/studyplan';
@@ -226,6 +229,124 @@ describe('StudyPlan Preact Components', () => {
             const activateBtn = container.querySelector('#activate-btn') as HTMLButtonElement;
             expect(activateBtn).not.toBeNull();
             expect(activateBtn.disabled).toBe(true);
+        });
+    });
+
+    describe('TopicMasteryRoadmap (TASK-016)', () => {
+        it('renders topic goals, computes FSRS retention vs target, and flags unmet prerequisites', async () => {
+            const now = Date.now();
+            const cards = [
+                {
+                    id: 'c1',
+                    problemTitle: 'Two Sum',
+                    problemUrl: 'https://leetcode.com/problems/two-sum',
+                    due: now + 5 * 86400000,
+                    stability: 10,
+                    difficulty: 4,
+                    elapsed_days: 1,
+                    scheduled_days: 5,
+                    learning_steps: 0,
+                    reps: 3,
+                    lapses: 0,
+                    state: 2,
+                    last_review: now - 86400000,
+                    tags: ['Arrays']
+                },
+                {
+                    id: 'c2',
+                    problemTitle: 'Edit Distance',
+                    problemUrl: 'https://leetcode.com/problems/edit-distance',
+                    due: now - 20 * 86400000,
+                    stability: 1,
+                    difficulty: 8,
+                    elapsed_days: 20,
+                    scheduled_days: 1,
+                    learning_steps: 0,
+                    reps: 2,
+                    lapses: 2,
+                    state: 2,
+                    last_review: now - 20 * 86400000,
+                    tags: ['Graph DP']
+                }
+            ];
+
+            const goals = [
+                { tagId: 'Arrays', targetRetention: 85, order: 0, prerequisiteTagIds: [] },
+                { tagId: 'Graph DP', targetRetention: 80, order: 1, prerequisiteTagIds: ['Arrays', 'Trees'] }
+            ];
+
+            const onAddGoal = jest.fn();
+            const onMoveGoal = jest.fn();
+            const onRemoveGoal = jest.fn();
+
+            render(
+                <TopicMasteryRoadmap
+                    topicGoals={goals}
+                    allCards={cards as any}
+                    availableTags={['Arrays', 'Graph DP', 'Trees']}
+                    onAddGoal={onAddGoal}
+                    onMoveGoal={onMoveGoal}
+                    onRemoveGoal={onRemoveGoal}
+                />,
+                container
+            );
+
+            expect(container.querySelector('#topic-mastery-roadmap')).not.toBeNull();
+            const items = container.querySelectorAll('.topic-goal-item');
+            expect(items.length).toBe(2);
+
+            // Arrays has high stability & recent review -> retention >= 85% -> Mastered
+            expect(items[0].textContent).toContain('Arrays');
+            expect(items[0].textContent).toContain('Mastered');
+
+            // Graph DP has unmet prerequisite 'Trees' (0% < 80%)
+            expect(items[1].textContent).toContain('Graph DP');
+            expect(items[1].querySelector('.prereq-warning')?.textContent).toContain('Trees');
+
+            // Reorder button triggers onMoveGoal
+            (items[1].querySelector('.goal-move-up-btn') as HTMLButtonElement).click();
+            expect(onMoveGoal).toHaveBeenCalledWith('Graph DP', 'up');
+
+            // Remove button triggers onRemoveGoal
+            (items[0].querySelector('.goal-remove-btn') as HTMLButtonElement).click();
+            expect(onRemoveGoal).toHaveBeenCalledWith('Arrays');
+
+            // Adding a goal submits form
+            const tagInput = container.querySelector('#goal-tag-input') as HTMLInputElement;
+            tagInput.value = 'Binary Search';
+            tagInput.dispatchEvent(new Event('input', { bubbles: true }));
+            await Promise.resolve();
+            const form = container.querySelector('#add-topic-goal-form') as HTMLFormElement;
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            expect(onAddGoal).toHaveBeenCalledWith(expect.objectContaining({
+                tagId: 'Binary Search',
+                targetRetention: 85
+            }));
+        });
+
+        it('persists add, move, and remove topicGoals on StudyPlanController', () => {
+            const mockSet = jest.fn();
+            (globalThis as any).chrome = {
+                ...(globalThis as any).chrome,
+                storage: { local: { get: jest.fn(), set: mockSet } },
+                runtime: {}
+            };
+
+            const controller = new StudyPlanController();
+            controller.addTopicGoal({ tagId: 'Arrays', targetRetention: 85, prerequisiteTagIds: [] });
+            controller.addTopicGoal({ tagId: 'DP', targetRetention: 80, prerequisiteTagIds: ['Arrays'] });
+            expect(controller.topicGoals.map(g => g.tagId)).toEqual(['Arrays', 'DP']);
+
+            controller.moveTopicGoal('DP', 'up');
+            expect(controller.topicGoals.map(g => g.tagId)).toEqual(['DP', 'Arrays']);
+
+            controller.removeTopicGoal('Arrays');
+            expect(controller.topicGoals.map(g => g.tagId)).toEqual(['DP']);
+            expect(controller.topicGoals[0].prerequisiteTagIds).toEqual([]);
+            expect(mockSet).toHaveBeenCalledWith(
+                expect.objectContaining({ topicGoals: expect.any(Array) }),
+                expect.any(Function)
+            );
         });
     });
 });

@@ -12,6 +12,8 @@ import {
     PomodoroStatsDisplay,
     PomodoroControls,
     PomodoroSettingsForm,
+    PomodoroReflectionCard,
+    saveReflectionLog,
     PomodoroApp,
     PomodoroTimer
 } from '../../../../../features/dashboard/pomodoro/pomodoro';
@@ -222,6 +224,105 @@ describe('Pomodoro Preact Components', () => {
             expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({
                 focusDuration: timer.settings.focusDuration
             }));
+        });
+    });
+
+    describe('PomodoroReflectionCard & Persistence (TASK-013)', () => {
+        it('renders 2 reflection questions and calls onSave with ReflectionEntry', async () => {
+            const onSave = jest.fn();
+            const onSkip = jest.fn();
+
+            render(
+                <PomodoroReflectionCard
+                    focusDurationMinutes={25}
+                    onSave={onSave}
+                    onSkip={onSkip}
+                />,
+                container
+            );
+
+            expect(container.querySelector('#pomodoro-reflection-card')).not.toBeNull();
+            expect(container.textContent).toContain('What pattern/concept clicked?');
+            expect(container.textContent).toContain('What tripped you up / next step?');
+
+            const clickedInput = container.querySelector('#reflection-clicked-input') as HTMLTextAreaElement;
+            clickedInput.value = 'Binary search on answer';
+            clickedInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+            const improveInput = container.querySelector('#reflection-improve-input') as HTMLTextAreaElement;
+            improveInput.value = 'Off-by-one in upper bound';
+            improveInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+            await Promise.resolve();
+
+            const form = container.querySelector('#pomodoro-reflection-card') as HTMLFormElement;
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+            expect(onSave).toHaveBeenCalledTimes(1);
+            expect(onSave.mock.calls[0][0]).toEqual(expect.objectContaining({
+                focusDurationMinutes: 25,
+                whatClicked: 'Binary search on answer',
+                whatToImprove: 'Off-by-one in upper bound'
+            }));
+        });
+
+        it('calls onSkip when Skip button is clicked', () => {
+            const onSkip = jest.fn();
+            render(
+                <PomodoroReflectionCard
+                    focusDurationMinutes={25}
+                    onSave={jest.fn()}
+                    onSkip={onSkip}
+                />,
+                container
+            );
+
+            (container.querySelector('#reflection-skip-btn') as HTMLButtonElement).click();
+            expect(onSkip).toHaveBeenCalledTimes(1);
+        });
+
+        it('persists ReflectionEntry to chrome.storage.local under reflectionLogs', () => {
+            const mockGet = jest.fn((_keys: unknown, cb: (res: any) => void) => {
+                cb({ reflectionLogs: [{ id: 'old', timestamp: 1, focusDurationMinutes: 25, whatClicked: 'a', whatToImprove: 'b' }] });
+            });
+            const mockSet = jest.fn((_data: unknown, cb?: () => void) => {
+                if (cb) cb();
+            });
+            (globalThis as any).chrome = {
+                ...(globalThis as any).chrome,
+                storage: { local: { get: mockGet, set: mockSet } },
+                runtime: {}
+            };
+
+            const onComplete = jest.fn();
+            saveReflectionLog(
+                { id: 'new', timestamp: 2, focusDurationMinutes: 25, whatClicked: 'DP state', whatToImprove: 'Base case' },
+                onComplete
+            );
+
+            expect(mockSet).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    reflectionLogs: expect.arrayContaining([
+                        expect.objectContaining({ id: 'old' }),
+                        expect.objectContaining({ id: 'new', whatClicked: 'DP state' })
+                    ])
+                }),
+                expect.any(Function)
+            );
+            expect(onComplete).toHaveBeenCalledTimes(1);
+        });
+
+        it('shows reflection card in PomodoroApp when showReflectionInitial is true and hides on Skip', () => {
+            const timer = new PomodoroTimer();
+            timer.initialized = true;
+            render(<PomodoroApp timer={timer} showReflectionInitial={true} />, container);
+
+            expect(container.querySelector('#pomodoro-reflection-card')).not.toBeNull();
+            (container.querySelector('#reflection-skip-btn') as HTMLButtonElement).click();
+            // Flush microtask/rerender
+            return Promise.resolve().then(() => {
+                expect(container.querySelector('#pomodoro-reflection-card')).toBeNull();
+            });
         });
     });
 });

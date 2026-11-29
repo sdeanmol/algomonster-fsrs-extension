@@ -23,10 +23,10 @@
  */
 
 import { h, Fragment, render, VNode } from 'preact';
-import { useState, useEffect, useMemo } from 'preact/hooks';
+import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
-import { StorageData } from '../../../types/domain';
+import { StorageData, ReflectionEntry } from '../../../types/domain';
 import { DEFAULT_POMODORO_SETTINGS } from '../../common/constants';
 
 /**
@@ -392,8 +392,100 @@ export function PomodoroSettingsForm({ settings, onSave }: PomodoroSettingsFormP
     );
 }
 
+export interface PomodoroReflectionCardProps {
+    focusDurationMinutes: number;
+    onSave: (entry: ReflectionEntry) => void;
+    onSkip: () => void;
+}
+
+/**
+ * Optional post-focus reflection card combining retrieval and elaboration (TASK-013).
+ */
+export function PomodoroReflectionCard({
+    focusDurationMinutes,
+    onSave,
+    onSkip
+}: PomodoroReflectionCardProps): VNode {
+    const [whatClicked, setWhatClicked] = useState('');
+    const [whatToImprove, setWhatToImprove] = useState('');
+
+    const handleSave = (e: Event) => {
+        e.preventDefault();
+        const entry: ReflectionEntry = {
+            id: `reflection_${Date.now()}`,
+            timestamp: Date.now(),
+            focusDurationMinutes,
+            whatClicked: whatClicked.trim(),
+            whatToImprove: whatToImprove.trim()
+        };
+        onSave(entry);
+    };
+
+    return (
+        <form id="pomodoro-reflection-card" className="reflection-card card" onSubmit={handleSave}>
+            <div className="reflection-header">
+                <h3 className="reflection-title">Focus Complete — 60s Reflection</h3>
+                <p className="reflection-subtitle">Consolidate what you practiced ({focusDurationMinutes}m focus)</p>
+            </div>
+            <div className="reflection-field">
+                <label htmlFor="reflection-clicked-input">What pattern/concept clicked?</label>
+                <textarea
+                    id="reflection-clicked-input"
+                    className="input-field reflection-textarea"
+                    rows={2}
+                    placeholder="e.g., Monotonic stack maintains next greater element invariant..."
+                    value={whatClicked}
+                    onInput={(e) => setWhatClicked((e.target as HTMLTextAreaElement).value)}
+                />
+            </div>
+            <div className="reflection-field">
+                <label htmlFor="reflection-improve-input">What tripped you up / next step?</label>
+                <textarea
+                    id="reflection-improve-input"
+                    className="input-field reflection-textarea"
+                    rows={2}
+                    placeholder="e.g., Forgot empty-stack check; will re-test edge cases..."
+                    value={whatToImprove}
+                    onInput={(e) => setWhatToImprove((e.target as HTMLTextAreaElement).value)}
+                />
+            </div>
+            <div className="reflection-actions">
+                <button type="submit" id="reflection-save-btn" className="btn btn-primary">
+                    Save Reflection
+                </button>
+                <button type="button" id="reflection-skip-btn" className="btn btn-secondary" onClick={onSkip}>
+                    Skip
+                </button>
+            </div>
+        </form>
+    );
+}
+
+/**
+ * Persists a ReflectionEntry to chrome.storage.local under reflectionLogs.
+ */
+export function saveReflectionLog(entry: ReflectionEntry, onComplete?: () => void): void {
+    try {
+        chrome.storage.local.get(['reflectionLogs'], (result: StorageData) => {
+            const existing = Array.isArray(result.reflectionLogs) ? result.reflectionLogs : [];
+            const updated = [...existing, entry];
+            chrome.storage.local.set({ reflectionLogs: updated }, () => {
+                const lastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
+                if (lastError) {
+                    Logger.error('PomodoroTimer', `Storage error saving reflectionLogs: ${lastError.message || String(lastError)}`);
+                    return;
+                }
+                if (onComplete) onComplete();
+            });
+        });
+    } catch (err) {
+        UIUtils.catchError('PomodoroTimer', 'Failed to save reflection log', err);
+    }
+}
+
 export interface PomodoroAppProps {
     timer?: PomodoroTimer;
+    showReflectionInitial?: boolean;
 }
 
 /**
@@ -401,9 +493,12 @@ export interface PomodoroAppProps {
  * Renders header, phase pill selectors, SVG timer ring, control buttons, session dots,
  * today's stats, and configurable timer settings.
  */
-export function PomodoroApp({ timer: initialTimer }: PomodoroAppProps): VNode {
+export function PomodoroApp({ timer: initialTimer, showReflectionInitial = false }: PomodoroAppProps): VNode {
     const timer = useMemo(() => initialTimer || new PomodoroTimer(), [initialTimer]);
     const [, setTick] = useState(0);
+    const [showReflection, setShowReflection] = useState(showReflectionInitial);
+    const prevPhaseRef = useRef(timer.phase);
+    const prevSessionsRef = useRef(timer.todaySessions);
 
     const [cfgFocus, setCfgFocus] = useState(String(timer.settings.focusDuration));
     const [cfgShort, setCfgShort] = useState(String(timer.settings.shortBreakDuration));
@@ -422,10 +517,26 @@ export function PomodoroApp({ timer: initialTimer }: PomodoroAppProps): VNode {
             timer.init();
         }
         const interval = setInterval(() => {
+            const prevPhase = prevPhaseRef.current;
+            const prevSessions = prevSessionsRef.current;
+            if (
+                (prevPhase === 'focus' && timer.phase !== 'focus' && timer.todaySessions > prevSessions) ||
+                (timer.phase === 'focus' && timer.state === 'running' && timer.timeRemaining === 0)
+            ) {
+                setShowReflection(true);
+            }
+            prevPhaseRef.current = timer.phase;
+            prevSessionsRef.current = timer.todaySessions;
             setTick((t) => t + 1);
         }, 500);
         return () => clearInterval(interval);
     }, [timer]);
+
+    const handleSaveReflection = (entry: ReflectionEntry) => {
+        saveReflectionLog(entry, () => {
+            setShowReflection(false);
+        });
+    };
 
     const mins = Math.floor(timer.timeRemaining / 60);
     const secs = timer.timeRemaining % 60;
@@ -598,6 +709,14 @@ export function PomodoroApp({ timer: initialTimer }: PomodoroAppProps): VNode {
                     <span className="today-stat-label">Focus Time</span>
                 </div>
             </div>
+
+            {showReflection && (
+                <PomodoroReflectionCard
+                    focusDurationMinutes={timer.settings.focusDuration}
+                    onSave={handleSaveReflection}
+                    onSkip={() => setShowReflection(false)}
+                />
+            )}
 
             <details className="settings-panel">
                 <summary className="settings-toggle">
@@ -1192,6 +1311,8 @@ if (typeof module !== "undefined" && module.exports) {
     (module.exports as any).PomodoroStatsDisplay = PomodoroStatsDisplay;
     (module.exports as any).PomodoroControls = PomodoroControls;
     (module.exports as any).PomodoroSettingsForm = PomodoroSettingsForm;
+    (module.exports as any).PomodoroReflectionCard = PomodoroReflectionCard;
+    (module.exports as any).saveReflectionLog = saveReflectionLog;
     (module.exports as any).PomodoroApp = PomodoroApp;
     (module.exports as any).PomodoroTimer = PomodoroTimer;
     (module.exports as any).initPomodoro = initPomodoro;

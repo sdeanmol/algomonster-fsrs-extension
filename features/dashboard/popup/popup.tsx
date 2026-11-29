@@ -14,7 +14,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'preact/hooks'
 import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
 import { withErrorHandling } from '../../../decorators';
-import { Card, StorageData, ExtensionSettings, Achievement, PersonalRecords, FSRSParameters, TagEntry } from '../../../types/domain';
+import { Card, StorageData, ExtensionSettings, Achievement, PersonalRecords, FSRSParameters, TagEntry, State } from '../../../types/domain';
 import { BROWSER_CONFIG } from '../../common/browserConfig';
 import { calculateStreaks, triggerConfetti } from './stats';
 import { TagRegistry } from '../../common/tags/tagRegistry';
@@ -225,12 +225,62 @@ export function PopupStatusToast({ message }: PopupStatusToastProps): VNode | nu
     );
 }
 
+/**
+ * Computes today's learning-quality metrics (unique topics practiced and hard/lapsed cards tackled)
+ * for the DailyFocusCard (TASK-020).
+ */
+export function computeTodayLearningMetrics(
+    cards: Card[],
+    tagRegistry: TagEntry[] = [],
+    nowMs: number = Date.now()
+): { topicsPracticedToday: number; hardLapsedTackledToday: number } {
+    const startOfDay = new Date(nowMs);
+    startOfDay.setHours(0, 0, 0, 0);
+    const startMs = startOfDay.getTime();
+    const endMs = startMs + MS_PER_DAY - 1;
+
+    const uniqueTopics = new Set<string>();
+    const hardLapsedCards = new Set<string>();
+
+    cards.forEach(card => {
+        const history = Array.isArray(card.historyLog) ? card.historyLog : [];
+        const todaysEntries = history.filter(entry => {
+            if (!entry || typeof entry !== 'object') return false;
+            const d = Number(entry.date);
+            return d >= startMs && d <= endMs;
+        });
+
+        if (todaysEntries.length === 0) return;
+
+        if (Array.isArray(card.tags) && card.tags.length > 0) {
+            const hydrated = tagRegistry.length > 0 ? TagRegistry.hydrate(card.tags, tagRegistry) : card.tags;
+            hydrated.forEach(t => uniqueTopics.add(t));
+        }
+
+        const tackledHardOrLapsed = (card.lapses || 0) > 0 || todaysEntries.some(entry => {
+            const rating = Number(entry.rating);
+            return rating <= 2 || entry.state === State.Relearning;
+        });
+
+        if (tackledHardOrLapsed) {
+            hardLapsedCards.add(card.id);
+        }
+    });
+
+    return {
+        topicsPracticedToday: uniqueTopics.size,
+        hardLapsedTackledToday: hardLapsedCards.size
+    };
+}
+
 export interface DailyFocusCardProps {
     completedToday?: number;
     dailyGoalTarget?: number;
     dueCount?: number;
     currentStreak?: number;
     longestStreak?: number;
+    topicsPracticedToday?: number;
+    hardLapsedTackledToday?: number;
     activity?: Record<string, number>;
     achievements?: Achievement[];
     studyPlanDaysLeft?: number | null;
@@ -250,6 +300,8 @@ export function DailyFocusCard({
     dueCount = 0,
     currentStreak = 0,
     longestStreak = 0,
+    topicsPracticedToday = 0,
+    hardLapsedTackledToday = 0,
     activity = {},
     achievements = [],
     studyPlanDaysLeft = null,
@@ -493,6 +545,18 @@ export function DailyFocusCard({
                                 {studyPlanDaysLeft === 0 ? 'Exam is today!' : `${studyPlanDaysLeft} day${studyPlanDaysLeft !== 1 ? 's' : ''} until exam`}
                             </div>
                         )}
+
+                        {/* Learning-Quality Metrics (TASK-020) */}
+                        <div id="learning-quality-metrics" className="learning-quality-metrics">
+                            <div className="quality-metric-pill" title="Unique topics practiced today">
+                                <span id="topics-practiced-today" className="quality-metric-value">{topicsPracticedToday}</span>
+                                <span className="quality-metric-label">Topics Practiced Today</span>
+                            </div>
+                            <div className="quality-metric-pill" title="Hard or lapsed cards reviewed today">
+                                <span id="hard-lapsed-tackled-today" className="quality-metric-value">{hardLapsedTackledToday}</span>
+                                <span className="quality-metric-label">Hard/Lapsed Tackled</span>
+                            </div>
+                        </div>
 
                         {/* 7-Day Momentum Calendar Row */}
                         <div className="weekly-progress-container" aria-label="7-Day Review Momentum">
@@ -1896,24 +1960,31 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                 </div>
 
                 {/* Static Card 1: Daily Focus & Momentum (Div card, NOT details) */}
-                <DailyFocusCard
-                    completedToday={completedToday}
-                    dailyGoalTarget={dailyGoalTarget}
-                    dueCount={dueCount}
-                    currentStreak={currentStreak}
-                    longestStreak={effectiveLongestStreak}
-                    activity={activity}
-                    achievements={evaluatedAchievements}
-                    studyPlanDaysLeft={studyPlanDaysLeft}
-                    isEditingGoal={isEditingGoal}
-                    goalInputVal={goalInputVal}
-                    onToggleGoalEdit={() => safeFlushSync(() => setIsEditingGoal(!isEditingGoal))}
-                    onGoalInputChange={(val) => setGoalInputVal(val)}
-                    onSaveGoal={handleSaveGoal}
-                    onOpenAchievements={() => safeFlushSync(() => setIsAchievementsOpen(true))}
-                    style={{ display: settings.showDailyFocus !== false ? '' : 'none' }}
-                    hasCards={cards.length > 0}
-                />
+                {(() => {
+                    const learningMetrics = computeTodayLearningMetrics(cards, tagRegistry);
+                    return (
+                        <DailyFocusCard
+                            completedToday={completedToday}
+                            dailyGoalTarget={dailyGoalTarget}
+                            dueCount={dueCount}
+                            currentStreak={currentStreak}
+                            longestStreak={effectiveLongestStreak}
+                            topicsPracticedToday={learningMetrics.topicsPracticedToday}
+                            hardLapsedTackledToday={learningMetrics.hardLapsedTackledToday}
+                            activity={activity}
+                            achievements={evaluatedAchievements}
+                            studyPlanDaysLeft={studyPlanDaysLeft}
+                            isEditingGoal={isEditingGoal}
+                            goalInputVal={goalInputVal}
+                            onToggleGoalEdit={() => safeFlushSync(() => setIsEditingGoal(!isEditingGoal))}
+                            onGoalInputChange={(val) => setGoalInputVal(val)}
+                            onSaveGoal={handleSaveGoal}
+                            onOpenAchievements={() => safeFlushSync(() => setIsAchievementsOpen(true))}
+                            style={{ display: settings.showDailyFocus !== false ? '' : 'none' }}
+                            hasCards={cards.length > 0}
+                        />
+                    );
+                })()}
 
                 {/* Static Card 2: Bento Command Center (Div card, NOT details) */}
                 <BentoCommandCenter
