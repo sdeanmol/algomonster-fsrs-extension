@@ -103,12 +103,12 @@
     position: fixed;
     bottom: 20px;
     right: 20px;
-    width: min(320px, calc(100vw - 32px));
+    width: min(368px, calc(100vw - 32px));
     max-width: calc(100vw - 32px);
     background: var(--w-bg);
     color: var(--w-text);
-    border-radius: 14px;
-    box-shadow: 0 10px 30px var(--w-shadow), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    border-radius: 16px;
+    box-shadow: 0 14px 36px var(--w-shadow), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
     z-index: 999999;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 13.5px;
@@ -174,24 +174,27 @@
 
 #fsrs-body,
 #fsrs-review-ui {
-    padding: 14px;
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
 /* Common form elements in Widget */
 #algo-fsrs-container textarea,
 .fsrs-textarea {
     width: 100%;
-    height: 85px;
-    margin-bottom: 12px;
-    margin-top: 5px;
+    height: 105px;
+    margin: 0;
     background-color: var(--w-bg-dark);
     color: var(--w-text);
     border: 1px solid var(--w-border);
-    border-radius: 8px;
-    padding: 8px;
+    border-radius: 10px;
+    padding: 10px 12px;
     box-sizing: border-box;
     font-family: inherit;
     font-size: 13px;
+    line-height: 1.45;
     resize: vertical;
     outline: none;
     transition: border-color 0.2s, box-shadow 0.2s;
@@ -395,14 +398,133 @@ input.tag-inline-input::placeholder {
     font-weight: 700;
 }
 
+.fsrs-approach-wrapper {
+    position: relative;
+    width: 100%;
+    background-color: var(--w-bg-dark);
+    border: 1px solid var(--w-border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.fsrs-approach-wrapper:focus-within {
+    border-color: var(--w-primary);
+    box-shadow: 0 0 0 2px var(--w-primary-container);
+}
+
+#algo-fsrs-container .fsrs-approach-wrapper textarea,
+.fsrs-approach-wrapper .fsrs-textarea {
+    border: none;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 10px 12px;
+    min-height: 92px;
+}
+
+#algo-fsrs-container .fsrs-approach-wrapper textarea:focus,
+.fsrs-approach-wrapper .fsrs-textarea:focus {
+    border: none;
+    box-shadow: none;
+}
+
+.fsrs-approach-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border-top: 1px solid var(--w-border);
+    background: rgba(255, 255, 255, 0.02);
+    flex-wrap: nowrap;
+}
+
+.fsrs-toolbar-btn {
+    flex: 1;
+    background-color: var(--w-surface);
+    color: var(--w-text-med);
+    border: 1px solid var(--w-border);
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.fsrs-toolbar-btn:hover {
+    background-color: var(--w-border);
+    border-color: var(--w-border-hover);
+    color: var(--w-text);
+}
+
+.fsrs-card-bin-btn {
+    background: rgba(255, 255, 255, 0.12);
+    color: inherit;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 3px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.88;
+    flex-shrink: 0;
+    transition: opacity 0.15s, background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+#fsrs-delete-card-btn {
+    background: rgba(217, 48, 37, 0.92);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.35);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    opacity: 1;
+}
+
+.fsrs-card-bin-btn:hover,
+#fsrs-delete-card-btn:hover {
+    opacity: 1;
+    background: #d93025;
+    border-color: rgba(255, 255, 255, 0.6);
+    color: #ffffff;
+}
+
 .fsrs-approach-header {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--w-text-med);
+}
+
+.fsrs-approach-header-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--w-text-med);
+    gap: 8px;
+}
+
+.fsrs-approach-header-top label {
+    white-space: nowrap;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--w-text-low);
+}
+
+.fsrs-header-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
 }
 
 /* Secondary & action buttons */
@@ -410,13 +532,16 @@ input.tag-inline-input::placeholder {
     background-color: var(--w-surface);
     color: var(--w-text);
     border: 1px solid var(--w-border);
-    padding: 4px 10px;
-    font-size: 11px;
-    border-radius: 12px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 500;
+    border-radius: 8px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    transition: background-color 0.2s, border-color 0.2s;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background-color 0.2s, border-color 0.2s, transform 0.1s;
 }
 
 .fsrs-secondary-btn:hover {
@@ -427,14 +552,17 @@ input.tag-inline-input::placeholder {
 .fsrs-danger-btn {
     background-color: var(--w-danger-bg);
     color: var(--w-danger);
-    border: 1px solid var(--w-border);
-    padding: 4px 10px;
-    font-size: 11px;
-    border-radius: 12px;
+    border: 1px solid rgba(242, 139, 130, 0.25);
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 500;
+    border-radius: 8px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    transition: background-color 0.2s;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background-color 0.2s, filter 0.2s;
 }
 
 .fsrs-danger-btn:hover {
@@ -443,7 +571,9 @@ input.tag-inline-input::placeholder {
 
 /* Rating Controls */
 .fsrs-rating-section {
-    margin-top: 14px;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--w-border);
 }
 
 .fsrs-rating-label {
@@ -457,16 +587,16 @@ input.tag-inline-input::placeholder {
 .fsrs-rating-buttons {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
+    gap: 8px;
 }
 
 .fsrs-rating-buttons button {
     border: none;
-    padding: 8px 0;
-    border-radius: 8px;
+    padding: 9px 0;
+    border-radius: 10px;
     color: #ffffff;
     font-weight: 600;
-    font-size: 11.5px;
+    font-size: 12px;
     cursor: pointer;
     transition: transform 0.1s, filter 0.2s;
     text-shadow: 0 1px 2px rgba(0,0,0,0.4);

@@ -338,24 +338,20 @@ describe('Tracker Cognitive Enhancements', () => {
         expect(confusable?.textContent).not.toContain('deleted-id');
     });
 
-    it('TASK-008, TASK-009, TASK-011: TrackerOverlay renders inline complexity, triggerCue, mentalModel, and template button', () => {
+    it('TASK-009: TrackerOverlay renders Insert Structured Template button without inline complexity/trigger/mentalModel inputs', () => {
         const onInsertTemplate = jest.fn();
         render(
             <TrackerOverlay
                 problem={{ title: 'Two Sum' }}
-                timeComplexity="O(n)"
-                spaceComplexity="O(n)"
-                triggerCue="Target sum"
-                mentalModel="Hash Map"
                 onInsertTemplate={onInsertTemplate}
             />,
             container
         );
 
-        expect((container.querySelector('#fsrs-time-complexity') as HTMLInputElement).value).toBe('O(n)');
-        expect((container.querySelector('#fsrs-space-complexity') as HTMLInputElement).value).toBe('O(n)');
-        expect((container.querySelector('#fsrs-trigger-cue') as HTMLInputElement).value).toBe('Target sum');
-        expect((container.querySelector('#fsrs-mental-model') as HTMLInputElement).value).toBe('Hash Map');
+        expect(container.querySelector('#fsrs-time-complexity')).toBeNull();
+        expect(container.querySelector('#fsrs-space-complexity')).toBeNull();
+        expect(container.querySelector('#fsrs-trigger-cue')).toBeNull();
+        expect(container.querySelector('#fsrs-mental-model')).toBeNull();
 
         (container.querySelector('#fsrs-insert-template-btn') as HTMLButtonElement).click();
         expect(onInsertTemplate).toHaveBeenCalledTimes(1);

@@ -277,47 +277,83 @@ export interface TrackerNavBarProps {
     tagRegistry?: TagEntry[];
     onSelectCard?: (cardId: string) => void;
     onAddCard?: () => void;
+    onDeleteCard?: (cardId: string) => void;
 }
 
-export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({ cards, activeCardId, tagRegistry = [], onSelectCard, onAddCard }) => {
+export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({ cards, activeCardId, tagRegistry = [], onSelectCard, onAddCard, onDeleteCard }) => {
     return (
-        <div id="fsrs-nav-bar" style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', background: 'rgba(0,0,0,0.25)', borderBottom: '1px solid rgba(255,255,255,0.08)', overflowX: 'auto' }}>
+        <div id="fsrs-nav-bar" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: 'rgba(0,0,0,0.25)', borderBottom: '1px solid rgba(255,255,255,0.08)', overflowX: 'auto' }}>
             {cards.map((c, idx) => {
                 const isActive = (c.id === activeCardId);
                 const tagNames = tagRegistry.length > 0 ? TagRegistry.hydrate(c.tags || [], tagRegistry) : (c.tags || []);
                 const tagLabel = tagNames.length > 0 ? ` (${tagNames.join(', ')})` : '';
                 const cardTitleText = `Card ${idx + 1}${tagLabel}`;
                 return (
-                    <button
+                    <div
                         key={c.id}
-                        class="fsrs-card-tab-btn"
-                        data-card-id={c.id}
-                        title={cardTitleText}
+                        class="fsrs-card-tab-pill"
                         style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
                             background: isActive ? '#4CAF50' : 'rgba(255,255,255,0.1)',
                             color: isActive ? '#fff' : '#ccc',
-                            fontWeight: isActive ? 'bold' : 'normal',
-                            border: 'none',
-                            borderRadius: '4px',
-                            padding: '3px 8px',
-                            fontSize: '11px',
-                            cursor: 'pointer',
-                            display: '-webkit-box',
-                            WebkitLineClamp: 3,
-                            WebkitBoxOrient: 'vertical',
+                            borderRadius: '6px',
+                            padding: '4px 6px 4px 8px',
+                            maxWidth: '165px',
+                            boxSizing: 'border-box',
                             overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            maxHeight: '4.5em',
-                            wordBreak: 'break-word',
-                            whiteSpace: 'normal',
-                            maxWidth: '120px',
-                            flexShrink: 0,
-                            lineHeight: 1.3
+                            flexShrink: 0
                         }}
-                        onClick={() => onSelectCard && onSelectCard(c.id)}
                     >
-                        {cardTitleText}
-                    </button>
+                        <button
+                            type="button"
+                            class="fsrs-card-tab-btn"
+                            data-card-id={c.id}
+                            title={cardTitleText}
+                            style={{
+                                flex: '1 1 auto',
+                                minWidth: 0,
+                                background: 'transparent',
+                                color: 'inherit',
+                                fontWeight: isActive ? 'bold' : 'normal',
+                                border: 'none',
+                                padding: 0,
+                                fontSize: '11px',
+                                cursor: 'pointer',
+                                display: '-webkit-box',
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: 'vertical',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                maxHeight: '3em',
+                                wordBreak: 'break-word',
+                                whiteSpace: 'normal',
+                                textAlign: 'left',
+                                lineHeight: 1.3
+                            }}
+                            onClick={() => onSelectCard && onSelectCard(c.id)}
+                        >
+                            {cardTitleText}
+                        </button>
+                        <button
+                            id={isActive ? 'fsrs-delete-card-btn' : undefined}
+                            type="button"
+                            class="fsrs-card-bin-btn"
+                            data-delete-card-id={c.id}
+                            title="Remove this card from future reviews"
+                            aria-label={`Remove ${cardTitleText}`}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteCard && onDeleteCard(c.id);
+                            }}
+                        >
+                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px', stroke: 'currentColor' }}>
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            </svg>
+                        </button>
+                    </div>
                 );
             })}
             <button
@@ -932,123 +968,68 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
                         onInput={onSaveDraft}
                     />
                 </div>
-                <div class="fsrs-inline-complexity" style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
-                    <input
-                        type="text"
-                        id="fsrs-time-complexity"
-                        class="fsrs-tags-input"
-                        aria-label="Time complexity"
-                        placeholder="Time: O(n)"
-                        value={timeComplexity}
-                        onInput={(e) => {
-                            onTimeComplexityChange && onTimeComplexityChange((e.currentTarget as HTMLInputElement).value);
-                            onSaveDraft && onSaveDraft();
-                        }}
-                    />
-                    <input
-                        type="text"
-                        id="fsrs-space-complexity"
-                        class="fsrs-tags-input"
-                        aria-label="Space complexity"
-                        placeholder="Space: O(1)"
-                        value={spaceComplexity}
-                        onInput={(e) => {
-                            onSpaceComplexityChange && onSpaceComplexityChange((e.currentTarget as HTMLInputElement).value);
-                            onSaveDraft && onSaveDraft();
-                        }}
-                    />
-                </div>
-                <div class="fsrs-inline-mental-model" style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>
-                    <input
-                        type="text"
-                        id="fsrs-trigger-cue"
-                        class="fsrs-tags-input"
-                        aria-label="Recognition Trigger"
-                        placeholder="Recognition Trigger (when you see...)"
-                        value={triggerCue}
-                        onInput={(e) => {
-                            onTriggerCueChange && onTriggerCueChange((e.currentTarget as HTMLInputElement).value);
-                            onSaveDraft && onSaveDraft();
-                        }}
-                    />
-                    <input
-                        type="text"
-                        id="fsrs-mental-model"
-                        class="fsrs-tags-input"
-                        aria-label="Mental Model"
-                        placeholder="Mental Model / Core Invariant..."
-                        value={mentalModel}
-                        onInput={(e) => {
-                            onMentalModelChange && onMentalModelChange((e.currentTarget as HTMLInputElement).value);
-                            onSaveDraft && onSaveDraft();
-                        }}
-                    />
-                </div>
                 <div class="fsrs-approach-header">
-                    <label>Your Approach:</label>
-                    <div class="fsrs-header-buttons" style={{ display: 'flex', gap: '6px' }}>
+                    <div class="fsrs-approach-header-top">
+                        <label>Your Approach</label>
+                    </div>
+                </div>
+                <div class="fsrs-approach-wrapper">
+                    <textarea
+                        ref={approachRef as any}
+                        id="fsrs-approach"
+                        class="fsrs-textarea"
+                        placeholder="How did you solve this pattern? Jot down your key insights..."
+                        onInput={onSaveDraft}
+                    />
+                    <div class="fsrs-approach-toolbar">
                         <button
                             id="fsrs-insert-template-btn"
                             type="button"
-                            class="fsrs-secondary-btn"
+                            class="fsrs-toolbar-btn"
                             title="Insert Structured Template"
                             aria-label="Insert Structured Template"
                             onClick={onInsertTemplate}
                         >
-                            Insert Structured Template
-                        </button>
-                        <button
-                            id="fsrs-fullscreen-btn"
-                            class="fsrs-secondary-btn"
-                            title="Open in fullscreen new tab"
-                            aria-label="Open in fullscreen new tab"
-                            onClick={onFullscreen}
-                        >
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px', display: 'inline-block', verticalAlign: 'middle', marginRight: '3px' }}>
-                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                <polyline points="15 3 21 3 21 9" />
-                                <line x1="10" y1="14" x2="21" y2="3" />
+                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="16" y1="13" x2="8" y2="13" />
+                                <line x1="16" y1="17" x2="8" y2="17" />
                             </svg>
-                            Fullscreen
-                        </button>
-                        <button
-                            id="fsrs-delete-card-btn"
-                            class="fsrs-danger-btn"
-                            style={{ display: 'none' }}
-                            title="Remove this card from future reviews"
-                            aria-label="Remove this card from future reviews"
-                            onClick={onDeleteCard}
-                        >
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px', display: 'inline-block', verticalAlign: 'middle', marginRight: '3px', stroke: 'currentColor' }}>
-                                <polyline points="3 6 5 6 21 6" />
-                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                            </svg>
-                            Remove
+                            Template
                         </button>
                         <button
                             id="fsrs-update-text-btn"
-                            class="fsrs-secondary-btn"
+                            class="fsrs-toolbar-btn"
                             style={{ display: 'none' }}
                             title="Save edits without reviewing"
                             aria-label="Save edits without reviewing"
                             onClick={onUpdateText}
                         >
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px', display: 'inline-block', verticalAlign: 'middle', marginRight: '3px' }}>
+                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
                                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                                 <polyline points="17 21 17 13 7 13 7 21" />
                                 <polyline points="7 3 7 8 15 8" />
                             </svg>
                             Save Edit
                         </button>
+                        <button
+                            id="fsrs-fullscreen-btn"
+                            type="button"
+                            class="fsrs-toolbar-btn"
+                            title="Open in fullscreen new tab"
+                            aria-label="Open in fullscreen new tab"
+                            onClick={onFullscreen}
+                        >
+                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                <polyline points="15 3 21 3 21 9" />
+                                <line x1="10" y1="14" x2="21" y2="3" />
+                            </svg>
+                            Fullscreen
+                        </button>
                     </div>
                 </div>
-                <textarea
-                    ref={approachRef as any}
-                    id="fsrs-approach"
-                    class="fsrs-textarea"
-                    placeholder="How did you solve this pattern? Jot down your key insights..."
-                    onInput={onSaveDraft}
-                />
                 <div class="fsrs-rating-section">
                     <p id="fsrs-action-label" class="fsrs-rating-label">Save & Rate Initial Difficulty:</p>
                     <TrackerRatingBar onRate={onRate} />
@@ -1590,6 +1571,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                     tagRegistry={tracker.state.tagRegistry}
                     onSelectCard={handleSelectCardTab}
                     onAddCard={handleAddCardTab}
+                    onDeleteCard={(cardId) => tracker.handleDeleteCard(cardId)}
                 />
                 <div
                     id="fsrs-empty-url-hint"
@@ -1652,141 +1634,79 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             }}
                         />
                     </div>
-                    <div class="fsrs-inline-complexity" style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
-                        <input
-                            type="text"
-                            id="fsrs-time-complexity"
-                            class="fsrs-tags-input"
-                            aria-label="Time complexity"
-                            placeholder="Time: O(n)"
-                            value={timeComplexityText}
-                            onInput={(e) => {
-                                const val = (e.currentTarget as HTMLInputElement).value;
-                                setTimeComplexityText(val);
-                                tracker.currentTimeComplexity = val;
-                                tracker.saveDraft();
-                            }}
-                        />
-                        <input
-                            type="text"
-                            id="fsrs-space-complexity"
-                            class="fsrs-tags-input"
-                            aria-label="Space complexity"
-                            placeholder="Space: O(1)"
-                            value={spaceComplexityText}
-                            onInput={(e) => {
-                                const val = (e.currentTarget as HTMLInputElement).value;
-                                setSpaceComplexityText(val);
-                                tracker.currentSpaceComplexity = val;
-                                tracker.saveDraft();
-                            }}
-                        />
-                    </div>
-                    <div class="fsrs-inline-mental-model" style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>
-                        <input
-                            type="text"
-                            id="fsrs-trigger-cue"
-                            class="fsrs-tags-input"
-                            aria-label="Recognition Trigger"
-                            placeholder="Recognition Trigger (when you see...)"
-                            value={triggerCueText}
-                            onInput={(e) => {
-                                const val = (e.currentTarget as HTMLInputElement).value;
-                                setTriggerCueText(val);
-                                tracker.currentTriggerCue = val;
-                                tracker.saveDraft();
-                            }}
-                        />
-                        <input
-                            type="text"
-                            id="fsrs-mental-model"
-                            class="fsrs-tags-input"
-                            aria-label="Mental Model"
-                            placeholder="Mental Model / Core Invariant..."
-                            value={mentalModelText}
-                            onInput={(e) => {
-                                const val = (e.currentTarget as HTMLInputElement).value;
-                                setMentalModelText(val);
-                                tracker.currentMentalModel = val;
-                                tracker.saveDraft();
-                            }}
-                        />
-                    </div>
 
                     <div class="fsrs-approach-header">
-                        <label>Your Approach:</label>
-                        <div class="fsrs-header-buttons" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <div class="fsrs-approach-header-top">
+                            <label>Your Approach</label>
+                        </div>
+                    </div>
+                    <div class="fsrs-approach-wrapper">
+                        <textarea
+                            ref={approachRef}
+                            id="fsrs-approach"
+                            class="fsrs-textarea"
+                            placeholder="How did you solve this pattern? Jot down your key insights..."
+                            value={approachText}
+                            onInput={(e) => {
+                                const val = (e.currentTarget as HTMLTextAreaElement).value;
+                                setApproachText(val);
+                                tracker.currentApproachText = val;
+                                tracker.saveDraft();
+                            }}
+                        />
+                        <div class="fsrs-approach-toolbar">
                             <button
                                 id="fsrs-insert-template-btn"
                                 type="button"
-                                class="fsrs-secondary-btn"
+                                class="fsrs-toolbar-btn"
                                 title="Insert Structured Template"
                                 aria-label="Insert Structured Template"
                                 onClick={handleInsertTemplate}
                             >
-                                Insert Structured Template
-                            </button>
-                            <button
-                                id="fsrs-fullscreen-btn"
-                                class="fsrs-secondary-btn"
-                                title="Open in fullscreen new tab"
-                                aria-label="Open in fullscreen new tab"
-                                onClick={() => tracker.handleFullscreen()}
-                            >
-                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px', display: 'inline-block', verticalAlign: 'middle', marginRight: '3px' }}>
-                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                    <polyline points="15 3 21 3 21 9" />
-                                    <line x1="10" y1="14" x2="21" y2="3" />
+                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="16" y1="13" x2="8" y2="13" />
+                                    <line x1="16" y1="17" x2="8" y2="17" />
                                 </svg>
-                                Fullscreen
-                            </button>
-                            <button
-                                id="fsrs-delete-card-btn"
-                                class="fsrs-danger-btn"
-                                style={{ display: showDeleteBtn ? 'block' : 'none' }}
-                                title="Remove this card from future reviews"
-                                aria-label="Remove this card from future reviews"
-                                onClick={() => tracker.handleDeleteCard()}
-                            >
-                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px', display: 'inline-block', verticalAlign: 'middle', marginRight: '3px', stroke: 'currentColor' }}>
-                                    <polyline points="3 6 5 6 21 6" />
-                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                                </svg>
-                                Remove
+                                Template
                             </button>
                             <button
                                 id="fsrs-update-text-btn"
-                                class="fsrs-secondary-btn"
+                                class="fsrs-toolbar-btn"
                                 style={{
-                                    display: showUpdateBtn ? 'block' : 'none',
-                                    background: isSavedText ? '#2ecc71' : '#555'
+                                    display: showUpdateBtn ? 'inline-flex' : 'none',
+                                    background: isSavedText ? '#2ecc71' : undefined,
+                                    color: isSavedText ? '#fff' : undefined
                                 }}
                                 title="Save edits without reviewing"
                                 aria-label="Save edits without reviewing"
                                 onClick={() => tracker.handleUpdateText()}
                             >
-                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px', display: 'inline-block', verticalAlign: 'middle', marginRight: '3px' }}>
+                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
                                     <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                                     <polyline points="17 21 17 13 7 13 7 21" />
                                     <polyline points="7 3 7 8 15 8" />
                                 </svg>
                                 {isSavedText ? 'Saved ✓' : 'Save Edit'}
                             </button>
+                            <button
+                                id="fsrs-fullscreen-btn"
+                                type="button"
+                                class="fsrs-toolbar-btn"
+                                title="Open in fullscreen new tab"
+                                aria-label="Open in fullscreen new tab"
+                                onClick={() => tracker.handleFullscreen()}
+                            >
+                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                    <polyline points="15 3 21 3 21 9" />
+                                    <line x1="10" y1="14" x2="21" y2="3" />
+                                </svg>
+                                Fullscreen
+                            </button>
                         </div>
                     </div>
-                    <textarea
-                        ref={approachRef}
-                        id="fsrs-approach"
-                        class="fsrs-textarea"
-                        placeholder="How did you solve this pattern? Jot down your key insights..."
-                        value={approachText}
-                        onInput={(e) => {
-                            const val = (e.currentTarget as HTMLTextAreaElement).value;
-                            setApproachText(val);
-                            tracker.currentApproachText = val;
-                            tracker.saveDraft();
-                        }}
-                    />
 
                     <div class="fsrs-rating-section">
                         <p id="fsrs-action-label" class="fsrs-rating-label">{actionLabelText}</p>
@@ -2805,13 +2725,15 @@ export class Tracker {
      * 
      * @returns {void}
      */
-    handleDeleteCard(): void {
+    handleDeleteCard(cardId?: string): void {
         try {
-            const existingId = this.activeCardId && this.activeCardId !== '__new__' ? this.activeCardId : undefined;
-            if (existingId) {
+            const targetId = cardId || (this.activeCardId && this.activeCardId !== '__new__' ? this.activeCardId : undefined);
+            if (targetId) {
                 if (confirm("Remove this card from future reviews? This will delete the card and its repetition history.")) {
-                    this.state.cards = this.state.cards.filter((c: Card) => c.id !== existingId);
-                    this.activeCardId = null;
+                    this.state.cards = this.state.cards.filter((c: Card) => c.id !== targetId);
+                    if (this.activeCardId === targetId) {
+                        this.activeCardId = null;
+                    }
                     this.saveCards();
                     this.refreshWidgetState();
                 }
