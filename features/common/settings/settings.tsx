@@ -10,6 +10,7 @@ import { h, render, JSX, VNode, FunctionalComponent } from 'preact';
 import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { Toast } from '../ui/components/Toast';
+import { Toggle } from '../ui/components/Toggle';
 import { UIUtils } from '../utils/uiUtils';
 import { CatchAndLog, withErrorHandling } from '../../../decorators';
 import { StorageData, NotificationSettings, ExtensionSettings, Card } from '../../../types/domain';
@@ -878,6 +879,9 @@ export function DeveloperPanel({
 }: DeveloperPanelProps): JSX.Element {
     const isCharts = settings.showCharts !== false;
     const isDailyFocus = settings.showDailyFocus !== false;
+    const isRequireGeneration = settings.requireGenerationBeforeReveal !== false;
+    const isInterleaveQueue = settings.interleaveReviewQueue !== false;
+    const isHideTags = settings.hideTagsDuringReview === true;
     const isDev = settings.developerMode ?? false;
 
     return (
@@ -939,6 +943,40 @@ export function DeveloperPanel({
                         />
                         <span className="slider"></span>
                     </label>
+                </div>
+            </div>
+
+            <div className="settings-card">
+                <h3 className="card-section-title">Cognitive &amp; Review Practice</h3>
+
+                <div className="setting-item">
+                    <Toggle
+                        id="toggle-require-generation"
+                        checked={isRequireGeneration}
+                        label="Require Recall Attempt Before Reveal"
+                        description="Prompt for a brief approach & Big-O attempt before revealing your saved solution."
+                        onChange={(checked) => onUpdate?.({ requireGenerationBeforeReveal: checked })}
+                    />
+                </div>
+
+                <div className="setting-item">
+                    <Toggle
+                        id="toggle-interleave-queue"
+                        checked={isInterleaveQueue}
+                        label="Interleave Review Queue"
+                        description="Mix due cards across topics to build pattern-recognition discrimination skills."
+                        onChange={(checked) => onUpdate?.({ interleaveReviewQueue: checked })}
+                    />
+                </div>
+
+                <div className="setting-item">
+                    <Toggle
+                        id="toggle-hide-tags"
+                        checked={isHideTags}
+                        label="Blind Mode (Hide Tags Until Reveal)"
+                        description="Hide topic tags during recall so you identify the pattern from the problem alone."
+                        onChange={(checked) => onUpdate?.({ hideTagsDuringReview: checked })}
+                    />
                 </div>
             </div>
 
@@ -1256,6 +1294,12 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
                     showToast(`Popup activity charts ${updates.showCharts ? 'enabled' : 'hidden'}`);
                 } else if (updates.showDailyFocus !== undefined) {
                     showToast(`Popup daily focus ${updates.showDailyFocus ? 'enabled' : 'hidden'}`);
+                } else if (updates.requireGenerationBeforeReveal !== undefined) {
+                    showToast(`Recall attempt prompt ${updates.requireGenerationBeforeReveal ? 'enabled' : 'disabled'}`);
+                } else if (updates.interleaveReviewQueue !== undefined) {
+                    showToast(`Interleaved review queue ${updates.interleaveReviewQueue ? 'enabled' : 'disabled'}`);
+                } else if (updates.hideTagsDuringReview !== undefined) {
+                    showToast(`Blind mode (hide tags) ${updates.hideTagsDuringReview ? 'enabled' : 'disabled'}`);
                 } else if (updates.developerMode !== undefined) {
                     showToast(`Developer mode ${updates.developerMode ? 'enabled' : 'disabled'}`);
                 } else {

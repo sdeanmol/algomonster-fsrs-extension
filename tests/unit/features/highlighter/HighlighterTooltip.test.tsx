@@ -231,6 +231,40 @@ describe('Highlighter Preact Tooltip Components', () => {
             linkBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             expect(onLinkCard).toHaveBeenCalled();
         });
+
+        it('TASK-014: shows elaboration prompt placeholder and triggers onCreateRetrievalCue', () => {
+            const onCreateRetrievalCue = jest.fn();
+            const mark: HighlightMark = {
+                id: 'mark_cue',
+                createdAt: 200,
+                url: 'https://example.com',
+                text: 'sliding window invariant',
+                color: '#ff0000',
+                note: 'keeps O(n) time',
+                category: 'Pattern'
+            };
+
+            render(
+                <HighlighterNotesSection
+                    mark={mark}
+                    onSaveCategory={jest.fn()}
+                    onSaveNote={jest.fn()}
+                    onLinkCard={jest.fn()}
+                    onCreateRetrievalCue={onCreateRetrievalCue}
+                />,
+                container
+            );
+
+            const noteInput = container.querySelector('.algo-note-input') as HTMLInputElement;
+            expect(noteInput.placeholder).toContain('Rephrase in your own words');
+
+            const cueBtn = container.querySelector('.algo-cue-btn') as HTMLButtonElement;
+            expect(cueBtn).not.toBeNull();
+            expect(cueBtn.textContent).toContain('Create Retrieval Cue');
+            cueBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            expect(onCreateRetrievalCue).toHaveBeenCalledTimes(1);
+            expect(cueBtn.textContent).toContain('Cue Added');
+        });
     });
 
     describe('HighlighterTooltipView', () => {

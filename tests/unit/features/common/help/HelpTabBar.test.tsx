@@ -50,6 +50,13 @@ describe('HelpTabBar Preact Component', () => {
         expect(container.querySelector('#tab-overview')).not.toBeNull();
         expect(container.querySelector('#tab-fsrs')).not.toBeNull();
         expect(container.querySelector('#tab-privacy')).not.toBeNull();
+
+        const scienceSection = container.querySelector('#learning-science-section');
+        expect(scienceSection).not.toBeNull();
+        expect(scienceSection?.textContent).toContain('Why AlgoRecall Feels Harder (And Works Better)');
+        expect(scienceSection?.textContent).toContain('Desirable Difficulties');
+        expect(scienceSection?.textContent).toContain('Interleaved Practice');
+        expect(scienceSection?.textContent).toContain('Avoiding the Familiarity Trap');
     });
 });
 

@@ -452,6 +452,46 @@ describe('Settings Hub Preact Functional Components', () => {
             exportLogsBtn.click();
             expect(handleExportLogs).toHaveBeenCalledTimes(1);
         });
+
+        it('renders cognitive practice Toggle switches and invokes onUpdate for each setting', () => {
+            const handleUpdate: any = jest.fn();
+
+            render(
+                <DeveloperPanel
+                    isActive={true}
+                    settings={{
+                        requireGenerationBeforeReveal: true,
+                        interleaveReviewQueue: true,
+                        hideTagsDuringReview: false
+                    }}
+                    onUpdate={handleUpdate}
+                />,
+                container
+            );
+
+            const genToggle = container.querySelector('#toggle-require-generation') as HTMLInputElement;
+            const interleaveToggle = container.querySelector('#toggle-interleave-queue') as HTMLInputElement;
+            const hideTagsToggle = container.querySelector('#toggle-hide-tags') as HTMLInputElement;
+
+            expect(genToggle).not.toBeNull();
+            expect(genToggle.checked).toBe(true);
+            expect(interleaveToggle).not.toBeNull();
+            expect(interleaveToggle.checked).toBe(true);
+            expect(hideTagsToggle).not.toBeNull();
+            expect(hideTagsToggle.checked).toBe(false);
+
+            genToggle.checked = false;
+            genToggle.dispatchEvent(new Event('change', { bubbles: true }));
+            expect(handleUpdate).toHaveBeenCalledWith({ requireGenerationBeforeReveal: false });
+
+            interleaveToggle.checked = false;
+            interleaveToggle.dispatchEvent(new Event('change', { bubbles: true }));
+            expect(handleUpdate).toHaveBeenCalledWith({ interleaveReviewQueue: false });
+
+            hideTagsToggle.checked = true;
+            hideTagsToggle.dispatchEvent(new Event('change', { bubbles: true }));
+            expect(handleUpdate).toHaveBeenCalledWith({ hideTagsDuringReview: true });
+        });
     });
 
     // ─────────────────────────────────────────────────────────────────────────

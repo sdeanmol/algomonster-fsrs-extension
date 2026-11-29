@@ -43,6 +43,33 @@ export function OverviewTabContent(): JSX.Element {
                 </div>
             </div>
 
+            <div id="learning-science-section" className="card card-accent" style={{ marginBottom: '20px', borderLeft: '4px solid var(--md-primary)' }}>
+                <h3>🧠 Why AlgoRecall Feels Harder (And Works Better)</h3>
+                <p className="mb-2" style={{ fontSize: '13px', color: 'var(--md-text-med)' }}>
+                    Effective learning often feels slower and less comfortable than passive re-reading or massed cramming. AlgoRecall is built on cognitive science principles from <em>Make It Stick</em>:
+                </p>
+                <div className="grid-3">
+                    <div className="card" style={{ padding: '12px' }}>
+                        <h4 style={{ margin: '0 0 6px 0', fontSize: '14px' }}>💪 Desirable Difficulties</h4>
+                        <p style={{ fontSize: '12px', color: 'var(--md-text-med)', margin: 0 }}>
+                            Attempting to recall your approach before revealing the solution feels effortful, but that struggle triggers deeper memory reconsolidation than passive recognition.
+                        </p>
+                    </div>
+                    <div className="card" style={{ padding: '12px' }}>
+                        <h4 style={{ margin: '0 0 6px 0', fontSize: '14px' }}>🔀 Interleaved Practice</h4>
+                        <p style={{ fontSize: '12px', color: 'var(--md-text-med)', margin: 0 }}>
+                            Mixing problem topics instead of drilling one pattern in a block forces your brain to identify <em>&ldquo;What kind of problem is this?&rdquo;</em>—the exact skill interviews test.
+                        </p>
+                    </div>
+                    <div className="card" style={{ padding: '12px' }}>
+                        <h4 style={{ margin: '0 0 6px 0', fontSize: '14px' }}>🪞 Avoiding the Familiarity Trap</h4>
+                        <p style={{ fontSize: '12px', color: 'var(--md-text-med)', margin: 0 }}>
+                            Reading a saved solution and thinking <em>&ldquo;yep, I knew that&rdquo;</em> creates an illusion of competence. Generating your attempt first and hiding tags calibrates true recall.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
             <div className="grid-2">
                 <div className="card">
                     <h3>🔑 Supported Platforms & Custom Whitelisting</h3>

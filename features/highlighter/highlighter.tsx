@@ -348,18 +348,21 @@ export interface HighlighterNotesSectionProps {
     onSaveCategory: (category: string) => void;
     onSaveNote: (note: string) => void;
     onLinkCard: () => void;
+    onCreateRetrievalCue?: () => void;
 }
 
 /**
- * Preact component for category selection, text note annotation, and card linking.
+ * Preact component for category selection, elaboration note annotation, card linking, and retrieval cue creation.
  */
 export function HighlighterNotesSection({
     mark,
     onSaveCategory,
     onSaveNote,
-    onLinkCard
+    onLinkCard,
+    onCreateRetrievalCue
 }: HighlighterNotesSectionProps): VNode {
     const [isLinked, setIsLinked] = useState(false);
+    const [isCueCreated, setIsCueCreated] = useState(false);
     const categories = ['', 'Key Insight', 'Gotcha', 'Edge Case', 'Pattern'];
 
     const handleLinkClick = () => {
@@ -370,6 +373,19 @@ export function HighlighterNotesSection({
         setTimeout(() => {
             safeFlushSync(() => {
                 setIsLinked(false);
+            });
+        }, 1500);
+    };
+
+    const handleCreateCueClick = () => {
+        if (!onCreateRetrievalCue) return;
+        onCreateRetrievalCue();
+        safeFlushSync(() => {
+            setIsCueCreated(true);
+        });
+        setTimeout(() => {
+            safeFlushSync(() => {
+                setIsCueCreated(false);
             });
         }, 1500);
     };
@@ -391,7 +407,8 @@ export function HighlighterNotesSection({
             <input
                 type="text"
                 className="algo-note-input"
-                placeholder="Add note..."
+                placeholder="Rephrase in your own words / connect to a pattern..."
+                aria-label="Rephrase in your own words / connect to a pattern"
                 value={mark?.note || ''}
                 maxLength={200}
                 onInput={(e) => onSaveNote((e.target as HTMLInputElement).value)}
@@ -412,6 +429,28 @@ export function HighlighterNotesSection({
                     </svg>
                 )}
             </button>
+
+            {onCreateRetrievalCue && (
+                <button
+                    type="button"
+                    className="algo-cue-btn"
+                    title="Create Retrieval Cue ({{c1::...}})"
+                    aria-label="Create Retrieval Cue"
+                    onClick={handleCreateCueClick}
+                    style={{
+                        fontSize: '11px',
+                        padding: '4px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid var(--w-border, #444)',
+                        background: isCueCreated ? '#2ecc71' : 'var(--w-bg-dark, #2a2a2a)',
+                        color: isCueCreated ? '#fff' : 'var(--w-text-med, #ddd)',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap'
+                    }}
+                >
+                    {isCueCreated ? '✓ Cue Added' : 'Create Retrieval Cue'}
+                </button>
+            )}
         </div>
     );
 }
@@ -441,6 +480,7 @@ export interface HighlighterTooltipViewProps {
     onSaveCategory: (category: string) => void;
     onSaveNote: (note: string) => void;
     onLinkCard: () => void;
+    onCreateRetrievalCue?: () => void;
 }
 
 /**
@@ -510,6 +550,7 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
                     onSaveCategory={props.onSaveCategory}
                     onSaveNote={props.onSaveNote}
                     onLinkCard={props.onLinkCard}
+                    onCreateRetrievalCue={props.onCreateRetrievalCue}
                 />
             )}
         </div>
@@ -1089,6 +1130,10 @@ export class Highlighter {
                 if (existingMarkId) this.linkHighlightToCard(existingMarkId);
             };
 
+            const handleCreateRetrievalCue = () => {
+                if (existingMarkId) this.createRetrievalCue(existingMarkId);
+            };
+
             safeFlushSync(() => {
                 render(
                     <HighlighterTooltipView
@@ -1116,6 +1161,7 @@ export class Highlighter {
                         onSaveCategory={handleSaveCategory}
                         onSaveNote={handleSaveNote}
                         onLinkCard={handleLinkCard}
+                        onCreateRetrievalCue={handleCreateRetrievalCue}
                     />,
                     host
                 );
@@ -1147,20 +1193,29 @@ export class Highlighter {
     }
 
     /**
-     * Appends the selected highlight snippet (and any attached note) into the active FSRS problem
+     * Appends a formatted snippet derived from a highlight mark to the active
      * card's approach notes or unsaved draft notes in storage.
-     * 
-     * @param {string} markId - ID of the highlight to link.
+     *
+     * @param {string} markId - ID of the highlight to append.
+     * @param {(mark: HighlightMark) => string} buildSnippet - Formatter producing the snippet to append.
+     * @param {string} notificationTitle - Notification title shown on success.
+     * @param {string} cardMessage - Notification body when appended to a saved card.
+     * @param {string} draftMessage - Notification body when appended to an unsaved draft.
      * @returns {void}
      */
-    linkHighlightToCard(markId: string): void {
+    private appendSnippetToActiveCardOrDraft(
+        markId: string,
+        buildSnippet: (mark: HighlightMark) => string,
+        notificationTitle: string,
+        cardMessage: string,
+        draftMessage: string
+    ): void {
         try {
             const mark = this.state.marks.find((m: HighlightMark) => (m.id || m.createdAt.toString()) === markId);
             if (!mark) return;
 
             const cleanUrl = window.location.href.split('?')[0].split('#')[0];
-            const prefix = mark.category ? `**${mark.category}:** ` : '';
-            const appendText = `\n\n> ${prefix}${mark.text}` + (mark.note ? `\n> *Note: ${mark.note}*` : '');
+            const appendText = buildSnippet(mark);
 
             chrome.storage.local.get(['fsrsCards', 'approachDrafts'], (result: { fsrsCards?: Card[]; approachDrafts?: Record<string, ApproachDraft | string> }) => {
                 try {
@@ -1221,7 +1276,7 @@ export class Highlighter {
                                 (this.utils?.updateApproachAreaValue || (Utils as any).updateApproachAreaValue)?.(targetCard!.id, targetCard!.approach || '');
 
                                 if (win.AlgoRecall?.Notifier) {
-                                    win.AlgoRecall.Notifier.showPageNotification('Highlight Linked', 'Highlight appended to active FSRS card approach.', 'test');
+                                    win.AlgoRecall.Notifier.showPageNotification(notificationTitle, cardMessage, 'test');
                                 }
                             } catch (setCbErr) {
                                 const errorMessage = setCbErr instanceof Error ? setCbErr.message : String(setCbErr);
@@ -1254,7 +1309,7 @@ export class Highlighter {
                                 (this.utils?.updateApproachAreaValue || (Utils as any).updateApproachAreaValue)?.(null, draft.approach || '');
 
                                 if (win.AlgoRecall?.Notifier) {
-                                    win.AlgoRecall.Notifier.showPageNotification('Highlight Linked', 'Highlight appended to active unsaved card draft.', 'test');
+                                    win.AlgoRecall.Notifier.showPageNotification(notificationTitle, draftMessage, 'test');
                                 }
                             } catch (draftCbErr) {
                                 const errorMessage = draftCbErr instanceof Error ? draftCbErr.message : String(draftCbErr);
@@ -1271,6 +1326,47 @@ export class Highlighter {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Highlighter', `Error linking highlight ${markId} to card: ${errorMessage}`, { markId, err });
         }
+    }
+
+    /**
+     * Appends the selected highlight snippet (and any attached note) into the active FSRS problem
+     * card's approach notes or unsaved draft notes in storage.
+     * 
+     * @param {string} markId - ID of the highlight to link.
+     * @returns {void}
+     */
+    linkHighlightToCard(markId: string): void {
+        this.appendSnippetToActiveCardOrDraft(
+            markId,
+            (mark) => {
+                const prefix = mark.category ? `**${mark.category}:** ` : '';
+                return `\n\n> ${prefix}${mark.text}` + (mark.note ? `\n> *Note: ${mark.note}*` : '');
+            },
+            'Highlight Linked',
+            'Highlight appended to active FSRS card approach.',
+            'Highlight appended to active unsaved card draft.'
+        );
+    }
+
+    /**
+     * Converts a highlight and its elaboration note into a `{{c1::...}}` cloze
+     * retrieval cue appended to the active card's approach or unsaved draft.
+     *
+     * @param {string} markId - ID of the highlight to convert into a retrieval cue.
+     * @returns {void}
+     */
+    createRetrievalCue(markId: string): void {
+        this.appendSnippetToActiveCardOrDraft(
+            markId,
+            (mark) => {
+                const categoryPrefix = mark.category ? `[${mark.category}] ` : '';
+                const cuePrompt = mark.note ? `${categoryPrefix}${mark.note}\n` : categoryPrefix;
+                return `\n\n**Retrieval Cue:** ${cuePrompt}{{c1::${mark.text}}}`;
+            },
+            'Retrieval Cue Added',
+            'Cloze retrieval cue appended to active FSRS card approach.',
+            'Cloze retrieval cue appended to active unsaved card draft.'
+        );
     }
 
     /**

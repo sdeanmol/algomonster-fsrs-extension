@@ -1126,4 +1126,33 @@ describe('Highlighter Component', () => {
     expect(highlighter.tooltipState.isCaretBottom).toBe(true);
   });
 
+  it('TASK-014: createRetrievalCue appends {{c1::...}} cloze snippet to active card approach', () => {
+    const cleanUrl = window.location.href.split('?')[0].split('#')[0];
+    const mark = {
+      id: 'mark-cue-1',
+      url: cleanUrl,
+      text: 'monotonic stack',
+      color: '#f1c40f',
+      createdAt: 1234,
+      category: 'Pattern',
+      note: 'Next greater element in O(n)'
+    };
+    highlighter.state.marks = [mark as any];
+
+    const savedCards = [{ id: 'card-1', problemTitle: 'Daily Temps', problemUrl: cleanUrl, approach: 'Initial notes' }];
+    (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
+      if (typeof cb === 'function') cb({ fsrsCards: savedCards, approachDrafts: {} });
+    });
+    (chrome.storage.local.set as jest.Mock).mockImplementation((_data: any, cb?: any) => {
+      if (typeof cb === 'function') cb();
+    });
+
+    highlighter.createRetrievalCue('mark-cue-1');
+
+    expect(chrome.storage.local.set).toHaveBeenCalled();
+    const setPayload = (chrome.storage.local.set as jest.Mock).mock.calls[0][0] as any;
+    expect(setPayload.fsrsCards[0].approach).toContain('**Retrieval Cue:** [Pattern] Next greater element in O(n)');
+    expect(setPayload.fsrsCards[0].approach).toContain('{{c1::monotonic stack}}');
+  });
+
 });

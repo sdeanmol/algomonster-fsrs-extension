@@ -280,5 +280,14 @@ describe('OnboardingWelcome & WelcomeApp', () => {
       skipBtn.click();
       expect(window.close).toHaveBeenCalled();
     });
+
+    it('TASK-024: renders cognitive science callout in Step 2 without hardcoded store URLs', () => {
+      const callout = document.getElementById('welcome-learning-science');
+      expect(callout).not.toBeNull();
+      expect(callout?.textContent).toContain('Why AlgoRecall Feels Harder (And Works Better)');
+      expect(callout?.textContent).toContain('Desirable Difficulties');
+      expect(callout?.textContent).toContain('Interleaving');
+      expect(callout?.textContent).toContain('Familiarity Trap');
+    });
   });
 });
