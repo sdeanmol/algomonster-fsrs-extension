@@ -11,6 +11,7 @@ import {
     SummaryInsightsList,
     SummaryActivityChart,
     SummaryTopicMasteryList,
+    SummaryLeechList,
     SummaryApp,
     SummaryDashboard
 } from '../../../../../features/dashboard/summary/summary';
@@ -151,6 +152,40 @@ describe('Summary Preact Components', () => {
 
             expect(monthlyBtn.classList.contains('active')).toBe(true);
             expect(container.querySelector('#period-weekly-btn')?.classList.contains('active')).toBe(false);
+        });
+    });
+
+    describe('SummaryLeechList (TASK-017)', () => {
+        it('renders empty state when no leech cards exist', () => {
+            render(<SummaryLeechList leechCards={[]} />, container);
+            expect(container.querySelector('#leech-cards-container')?.textContent).toContain('No leech cards detected');
+        });
+
+        it('renders leech cards with Rewrite & Elaborate link to editor.html', () => {
+            render(
+                <SummaryLeechList
+                    leechCards={[
+                        {
+                            id: 'card-leech-1',
+                            problemTitle: 'Word Ladder',
+                            problemUrl: 'https://leetcode.com/problems/word-ladder',
+                            lapses: 4,
+                            tags: ['BFS'],
+                            latestLapseReason: 'wrong_pattern'
+                        }
+                    ]}
+                />,
+                container
+            );
+
+            expect(container.querySelector('.leech-card-title')?.textContent).toBe('Word Ladder');
+            expect(container.querySelector('.leech-card-meta')?.textContent).toContain('4 lapses');
+            expect(container.querySelector('.leech-card-meta')?.textContent).toContain('wrong pattern');
+
+            const link = container.querySelector('.leech-remediate-btn') as HTMLAnchorElement;
+            expect(link).not.toBeNull();
+            expect(link.textContent).toContain('Rewrite & Elaborate');
+            expect(link.getAttribute('href')).toContain('editor.html?cardId=card-leech-1&remediate=1');
         });
     });
 });

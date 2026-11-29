@@ -22,7 +22,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
 import { StorageData, Card, TagEntry } from '../../../types/domain';
-import { generateSummaryReport, SummaryReport, TopicMastery, SummaryInsight, DailyActivityPoint } from './summaryGenerator';
+import { generateSummaryReport, SummaryReport, TopicMastery, SummaryInsight, DailyActivityPoint, LeechCardSummary } from './summaryGenerator';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PREACT UI COMPONENTS
@@ -277,6 +277,51 @@ export function SummaryTopicMasteryList({
     );
 }
 
+export interface SummaryLeechListProps {
+    leechCards: LeechCardSummary[];
+}
+
+/**
+ * Preact component rendering leech cards (3+ lapses) with a Rewrite & Elaborate action
+ * that opens editor.html pre-loaded with the card.
+ */
+export function SummaryLeechList({ leechCards }: SummaryLeechListProps): VNode {
+    if (!leechCards || leechCards.length === 0) {
+        return (
+            <div id="leech-cards-container" className="leech-cards-list">
+                <div className="empty-state">No leech cards detected (3+ lapses). Keep up the strong recall!</div>
+            </div>
+        );
+    }
+
+    return (
+        <div id="leech-cards-container" className="leech-cards-list">
+            {leechCards.map((card) => {
+                const editorHref = `../../tracker/editor/editor.html?cardId=${encodeURIComponent(card.id)}&remediate=1`;
+                return (
+                    <div key={card.id} className="leech-card-item">
+                        <div className="leech-card-info">
+                            <span className="leech-card-title">{card.problemTitle}</span>
+                            <span className="leech-card-meta">
+                                {card.lapses} lapses
+                                {card.latestLapseReason ? ` · ${card.latestLapseReason.replace(/_/g, ' ')}` : ''}
+                            </span>
+                        </div>
+                        <a
+                            href={editorHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-secondary leech-remediate-btn"
+                        >
+                            Rewrite &amp; Elaborate
+                        </a>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ROOT PREACT COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
@@ -414,6 +459,18 @@ export function SummaryApp({ dashboard: initialDashboard }: SummaryAppProps): VN
                                 <span className="metric-lbl">Period Max Streak</span>
                             </div>
                         </div>
+                    </div>
+
+                    <div className="card section-card">
+                        <h3 className="section-title">
+                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-warning)' }} aria-hidden="true">
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                                <line x1="12" y1="9" x2="12" y2="13" />
+                                <line x1="12" y1="17" x2="12.01" y2="17" />
+                            </svg>
+                            Leech Cards Needing Remediation
+                        </h3>
+                        <SummaryLeechList leechCards={report.leechCards || []} />
                     </div>
                 </div>
 
@@ -602,6 +659,7 @@ if (typeof module !== 'undefined' && module.exports) {
     (module.exports as any).SummaryInsightsList = SummaryInsightsList;
     (module.exports as any).SummaryActivityChart = SummaryActivityChart;
     (module.exports as any).SummaryTopicMasteryList = SummaryTopicMasteryList;
+    (module.exports as any).SummaryLeechList = SummaryLeechList;
     (module.exports as any).SummaryApp = SummaryApp;
     (module.exports as any).initSummaryDashboard = initSummaryDashboard;
 }

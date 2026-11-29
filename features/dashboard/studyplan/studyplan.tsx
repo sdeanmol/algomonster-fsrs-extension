@@ -23,7 +23,9 @@ import { useState, useEffect, useMemo } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
 import { getLastReviewDate } from '../../common/utils/cardUtils';
-import { Card, StorageData } from '../../../types/domain';
+import { TagRegistry } from '@common/tags/tagRegistry';
+import { FsrsScheduler } from '@tracker/scheduler/fsrsScheduler';
+import { Card, StorageData, TagEntry, TopicGoal } from '../../../types/domain';
 
 /**
  * Persistent configuration settings for active Exam Countdown Mode.
@@ -318,6 +320,235 @@ export function StudyPlanActivePanel({
     );
 }
 
+/**
+ * Normalizes a targetRetention value (either 0..1 fraction or 0..100 percentage) to 0..100 integer.
+ */
+export function normalizeTargetRetention(targetRetention: number): number {
+    if (!Number.isFinite(targetRetention)) return 85;
+    return targetRetention <= 1 ? Math.round(targetRetention * 100) : Math.round(targetRetention);
+}
+
+function resolveTagLabel(tagId: string, tagRegistry: TagEntry[] = []): string {
+    const match = tagRegistry.find(t => t.id === tagId);
+    return match ? match.name : tagId;
+}
+
+/**
+ * Computes average current FSRS retrievability percentage (0..100) for all cards matching tagId.
+ */
+export function computeTopicRetentionPct(
+    tagId: string,
+    cards: Card[],
+    tagRegistry: TagEntry[] = [],
+    now: number = Date.now()
+): number {
+    const resolvedTarget = resolveTagLabel(tagId, tagRegistry);
+    const matchingCards = cards.filter(card => {
+        if (!Array.isArray(card.tags) || card.tags.length === 0) return false;
+        const hydrated = tagRegistry.length > 0 ? TagRegistry.hydrate(card.tags, tagRegistry) : card.tags;
+        return card.tags.includes(tagId) || hydrated.includes(resolvedTarget);
+    });
+    if (matchingCards.length === 0) return 0;
+
+    const scheduler = new FsrsScheduler();
+    let totalR = 0;
+    matchingCards.forEach(card => {
+        totalR += scheduler.getRetrievability(card, now);
+    });
+    return Math.round((totalR / matchingCards.length) * 100);
+}
+
+/**
+ * Returns display names/IDs of prerequisite topics whose current retention is below target.
+ */
+export function getUnmetPrerequisites(
+    goal: TopicGoal,
+    allGoals: TopicGoal[],
+    cards: Card[],
+    tagRegistry: TagEntry[] = [],
+    now: number = Date.now()
+): string[] {
+    if (!Array.isArray(goal.prerequisiteTagIds) || goal.prerequisiteTagIds.length === 0) return [];
+    const unmet: string[] = [];
+    goal.prerequisiteTagIds.forEach(prereqId => {
+        const prereqGoal = allGoals.find(g => g.tagId === prereqId);
+        const targetPct = prereqGoal ? normalizeTargetRetention(prereqGoal.targetRetention) : 80;
+        const currentPct = computeTopicRetentionPct(prereqId, cards, tagRegistry, now);
+        if (currentPct < targetPct) {
+            unmet.push(resolveTagLabel(prereqId, tagRegistry));
+        }
+    });
+    return unmet;
+}
+
+export interface TopicMasteryRoadmapProps {
+    topicGoals: TopicGoal[];
+    allCards: Card[];
+    tagRegistry?: TagEntry[];
+    availableTags: string[];
+    onAddGoal: (goal: Omit<TopicGoal, 'order'>) => void;
+    onMoveGoal: (tagId: string, direction: 'up' | 'down') => void;
+    onRemoveGoal: (tagId: string) => void;
+}
+
+/**
+ * Preact component for the Topic Mastery Roadmap section (TASK-016).
+ * Allows adding, reordering, and tracking FSRS retention vs targets with prerequisite flags.
+ */
+export function TopicMasteryRoadmap({
+    topicGoals,
+    allCards,
+    tagRegistry = [],
+    availableTags,
+    onAddGoal,
+    onMoveGoal,
+    onRemoveGoal
+}: TopicMasteryRoadmapProps): VNode {
+    const [tagInput, setTagInput] = useState('');
+    const [targetInput, setTargetInput] = useState(85);
+    const [prereqInput, setPrereqInput] = useState('');
+
+    const sortedGoals = [...topicGoals].sort((a, b) => a.order - b.order);
+    const now = Date.now();
+
+    const handleAddSubmit = (e: Event) => {
+        e.preventDefault();
+        const trimmedTag = tagInput.trim();
+        if (!trimmedTag) return;
+        const clampedTarget = Math.min(99, Math.max(50, Number(targetInput) || 85));
+        const prerequisiteTagIds = prereqInput.trim() ? [prereqInput.trim()] : [];
+        onAddGoal({
+            tagId: trimmedTag,
+            targetRetention: clampedTarget,
+            prerequisiteTagIds
+        });
+        setTagInput('');
+        setTargetInput(85);
+        setPrereqInput('');
+    };
+
+    return (
+        <section id="topic-mastery-roadmap" className="panel roadmap-panel">
+            <h2 className="panel-title-lg">Topic Mastery Roadmap</h2>
+            <p className="panel-description">
+                Define FSRS retention targets and prerequisite order across topics to build foundational mastery.
+            </p>
+
+            <form id="add-topic-goal-form" className="roadmap-add-form" onSubmit={handleAddSubmit}>
+                <div className="form-group input-group">
+                    <label htmlFor="goal-tag-input">Topic Tag</label>
+                    <input
+                        id="goal-tag-input"
+                        type="text"
+                        className="input-field"
+                        list="roadmap-tag-options"
+                        placeholder="e.g., Arrays, Dynamic Programming"
+                        value={tagInput}
+                        onInput={(e) => setTagInput((e.target as HTMLInputElement).value)}
+                    />
+                    <datalist id="roadmap-tag-options">
+                        {availableTags.map(tag => (
+                            <option key={tag} value={tag} />
+                        ))}
+                    </datalist>
+                </div>
+                <div className="form-group input-group">
+                    <label htmlFor="goal-target-input">Target Retention (%)</label>
+                    <input
+                        id="goal-target-input"
+                        type="number"
+                        className="input-field"
+                        min={50}
+                        max={99}
+                        value={targetInput}
+                        onInput={(e) => setTargetInput(parseInt((e.target as HTMLInputElement).value, 10) || 85)}
+                    />
+                </div>
+                <div className="form-group input-group">
+                    <label htmlFor="goal-prereq-select">Prerequisite Topic (optional)</label>
+                    <select
+                        id="goal-prereq-select"
+                        className="input-field"
+                        value={prereqInput}
+                        onChange={(e) => setPrereqInput((e.target as HTMLSelectElement).value)}
+                    >
+                        <option value="">None</option>
+                        {sortedGoals.map(g => {
+                            const label = resolveTagLabel(g.tagId, tagRegistry);
+                            return (
+                                <option key={g.tagId} value={g.tagId}>{label}</option>
+                            );
+                        })}
+                    </select>
+                </div>
+                <button type="submit" id="add-goal-btn" className="btn btn-primary">
+                    Add Topic Goal
+                </button>
+            </form>
+
+            <div id="topic-goals-list" className="topic-goals-list">
+                {sortedGoals.length === 0 ? (
+                    <div className="empty-state">No topic mastery goals yet. Add a topic above to start your roadmap.</div>
+                ) : (
+                    sortedGoals.map((goal, idx) => {
+                        const label = resolveTagLabel(goal.tagId, tagRegistry);
+                        const currentPct = computeTopicRetentionPct(goal.tagId, allCards, tagRegistry, now);
+                        const targetPct = normalizeTargetRetention(goal.targetRetention);
+                        const isMastered = currentPct >= targetPct;
+                        const unmetPrereqs = getUnmetPrerequisites(goal, sortedGoals, allCards, tagRegistry, now);
+
+                        return (
+                            <div key={goal.tagId} className="topic-goal-item" data-tag-id={goal.tagId}>
+                                <div className="topic-goal-header">
+                                    <span className="topic-goal-name">{label}</span>
+                                    <span className={`badge ${isMastered ? 'badge-complete' : 'badge-upcoming'}`}>
+                                        {isMastered ? 'Mastered' : 'In Progress'}
+                                    </span>
+                                </div>
+                                <div className="topic-goal-metrics">
+                                    <span className="topic-goal-retention">
+                                        Current: {currentPct}% / Target: {targetPct}%
+                                    </span>
+                                </div>
+                                {unmetPrereqs.length > 0 && (
+                                    <div className="prereq-warning">
+                                        Unmet prerequisite{unmetPrereqs.length > 1 ? 's' : ''}: {unmetPrereqs.join(', ')}
+                                    </div>
+                                )}
+                                <div className="topic-goal-actions">
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary goal-move-up-btn"
+                                        disabled={idx === 0}
+                                        onClick={() => onMoveGoal(goal.tagId, 'up')}
+                                    >
+                                        ↑
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary goal-move-down-btn"
+                                        disabled={idx === sortedGoals.length - 1}
+                                        onClick={() => onMoveGoal(goal.tagId, 'down')}
+                                    >
+                                        ↓
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-danger goal-remove-btn"
+                                        onClick={() => onRemoveGoal(goal.tagId)}
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+        </section>
+    );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ROOT PREACT COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
@@ -331,6 +562,8 @@ export function StudyPlanApp({ controller: initialController }: StudyPlanAppProp
     const [isActive, setIsActive] = useState<boolean>(controller.settings?.isActive ?? false);
     const [settings, setSettings] = useState<StudyPlanSettings | null>(controller.settings);
     const [allCards, setAllCards] = useState<Card[]>(controller.allCards);
+    const [topicGoals, setTopicGoals] = useState<TopicGoal[]>(controller.topicGoals || []);
+    const [tagRegistry, setTagRegistry] = useState<TagEntry[]>(controller.tagRegistry || []);
     const [examDate, setExamDate] = useState<string>('');
     const [dailyLimit, setDailyLimit] = useState<number | undefined>(undefined);
     const [, setRenderTrigger] = useState(0);
@@ -343,6 +576,8 @@ export function StudyPlanApp({ controller: initialController }: StudyPlanAppProp
             setIsActive(nextActive);
             setSettings(controller.settings ? { ...controller.settings } : null);
             setAllCards([...controller.allCards]);
+            setTopicGoals([...(controller.topicGoals || [])]);
+            setTagRegistry([...(controller.tagRegistry || [])]);
             if (!nextActive) {
                 setExamDate('');
                 setDailyLimit(undefined);
@@ -470,6 +705,19 @@ export function StudyPlanApp({ controller: initialController }: StudyPlanAppProp
                     onDeactivate={handleDeactivate}
                 />
             )}
+
+            <TopicMasteryRoadmap
+                topicGoals={topicGoals}
+                allCards={allCards}
+                tagRegistry={tagRegistry}
+                availableTags={Array.from(new Set(allCards.flatMap(c => {
+                    if (!Array.isArray(c.tags)) return [];
+                    return tagRegistry.length > 0 ? TagRegistry.hydrate(c.tags, tagRegistry) : c.tags;
+                }))).sort()}
+                onAddGoal={(goal) => controller.addTopicGoal(goal)}
+                onMoveGoal={(tagId, dir) => controller.moveTopicGoal(tagId, dir)}
+                onRemoveGoal={(tagId) => controller.removeTopicGoal(tagId)}
+            />
         </div>
     );
 }
@@ -487,6 +735,10 @@ export class StudyPlanController {
     allCards: Card[];
     /** Active exam plan settings, or null if exam mode is inactive. */
     settings: StudyPlanSettings | null;
+    /** User-defined topic mastery goals persisted in chrome.storage.local. */
+    topicGoals: TopicGoal[];
+    /** Canonical tag registry mapping stable UUIDs to display names. */
+    tagRegistry: TagEntry[];
     /** State change observer callback. */
     onUpdate?: () => void;
 
@@ -496,6 +748,8 @@ export class StudyPlanController {
     constructor() {
         this.allCards = [];
         this.settings = null;
+        this.topicGoals = [];
+        this.tagRegistry = [];
     }
 
     /**
@@ -507,32 +761,92 @@ export class StudyPlanController {
         try {
             this.bindEvents();
 
-            chrome.storage.local.get(['fsrsCards', 'studyPlanSettings'], (result: StorageData & { studyPlanSettings?: StudyPlanSettings }) => {
-                try {
-                    const lastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
-                    if (lastError) {
-                        const errorMessage = lastError.message || String(lastError);
-                        Logger.error('StudyPlan', `Storage error fetching cards/settings: ${errorMessage}`, { error: lastError });
-                        return;
+            chrome.storage.local.get(
+                ['fsrsCards', 'studyPlanSettings', 'topicGoals', 'tagRegistry'],
+                (result: StorageData & { studyPlanSettings?: StudyPlanSettings }) => {
+                    try {
+                        const lastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
+                        if (lastError) {
+                            const errorMessage = lastError.message || String(lastError);
+                            Logger.error('StudyPlan', `Storage error fetching cards/settings: ${errorMessage}`, { error: lastError });
+                            return;
+                        }
+
+                        this.allCards = result.fsrsCards || [];
+                        this.settings = result.studyPlanSettings || null;
+                        this.topicGoals = Array.isArray(result.topicGoals) ? result.topicGoals : [];
+                        this.tagRegistry = Array.isArray(result.tagRegistry) ? result.tagRegistry : [];
+
+                        if (this.settings && this.settings.isActive) {
+                            this.renderActivePanel();
+                        } else {
+                            this.renderSetupPanel();
+                        }
+
+                        if (this.onUpdate) this.onUpdate();
+                    } catch (innerErr) {
+                        UIUtils.catchError('StudyPlan', 'Error initializing study plan UI from storage', innerErr);
                     }
-
-                    this.allCards = result.fsrsCards || [];
-                    this.settings = result.studyPlanSettings || null;
-
-                    if (this.settings && this.settings.isActive) {
-                        this.renderActivePanel();
-                    } else {
-                        this.renderSetupPanel();
-                    }
-
-                    if (this.onUpdate) this.onUpdate();
-                } catch (innerErr) {
-                    UIUtils.catchError('StudyPlan', 'Error initializing study plan UI from storage', innerErr);
                 }
-            });
+            );
         } catch (err) {
             UIUtils.catchError('StudyPlan', 'Error initiating storage get for StudyPlanController', err);
         }
+    }
+
+    /**
+     * Persists updated topicGoals to chrome.storage.local and notifies listeners.
+     */
+    saveTopicGoals(goals: TopicGoal[]): void {
+        this.topicGoals = goals.map((g, idx) => ({ ...g, order: idx }));
+        chrome.storage.local.set({ topicGoals: this.topicGoals }, () => {
+            const lastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
+            if (lastError) {
+                Logger.error('StudyPlan', `Storage error saving topicGoals: ${lastError.message || String(lastError)}`);
+            }
+        });
+        if (this.onUpdate) this.onUpdate();
+    }
+
+    /**
+     * Adds or updates a TopicGoal entry in the roadmap.
+     */
+    addTopicGoal(goal: Omit<TopicGoal, 'order'>): void {
+        const filtered = this.topicGoals.filter(g => g.tagId !== goal.tagId);
+        const nextGoal: TopicGoal = {
+            ...goal,
+            order: filtered.length
+        };
+        this.saveTopicGoals([...filtered, nextGoal]);
+    }
+
+    /**
+     * Reorders a TopicGoal entry up or down in the roadmap.
+     */
+    moveTopicGoal(tagId: string, direction: 'up' | 'down'): void {
+        const sorted = [...this.topicGoals].sort((a, b) => a.order - b.order);
+        const idx = sorted.findIndex(g => g.tagId === tagId);
+        if (idx === -1) return;
+        const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (targetIdx < 0 || targetIdx >= sorted.length) return;
+        const swapped = [...sorted];
+        const temp = swapped[idx];
+        swapped[idx] = swapped[targetIdx];
+        swapped[targetIdx] = temp;
+        this.saveTopicGoals(swapped);
+    }
+
+    /**
+     * Removes a TopicGoal entry from the roadmap.
+     */
+    removeTopicGoal(tagId: string): void {
+        const next = this.topicGoals
+            .filter(g => g.tagId !== tagId)
+            .map(g => ({
+                ...g,
+                prerequisiteTagIds: (g.prerequisiteTagIds || []).filter(id => id !== tagId)
+            }));
+        this.saveTopicGoals(next);
     }
 
     /**
@@ -767,6 +1081,10 @@ if (typeof module !== 'undefined' && module.exports) {
     (module.exports as any).StudyPlanCountdownRing = StudyPlanCountdownRing;
     (module.exports as any).StudyPlanActivePanel = StudyPlanActivePanel;
     (module.exports as any).StudyPlanScheduleTable = StudyPlanScheduleTable;
+    (module.exports as any).TopicMasteryRoadmap = TopicMasteryRoadmap;
+    (module.exports as any).normalizeTargetRetention = normalizeTargetRetention;
+    (module.exports as any).computeTopicRetentionPct = computeTopicRetentionPct;
+    (module.exports as any).getUnmetPrerequisites = getUnmetPrerequisites;
     (module.exports as any).StudyPlanApp = StudyPlanApp;
     (module.exports as any).initStudyPlan = initStudyPlan;
 }

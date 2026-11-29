@@ -11,6 +11,7 @@ import {
     PopupSettingsToggles,
     PopupStatusToast,
     DailyFocusCard,
+    computeTodayLearningMetrics,
     BentoCommandCenter,
     AchievementsModal,
     PopupApp
@@ -280,6 +281,66 @@ describe('Popup Preact Components', () => {
             expect(flamePath?.getAttribute('d')).toContain('M8.5 14.5A2.5 2.5 0 0 0 11 12');
 
             expect(container.querySelector('#gamification-panel')?.classList.contains('gamification-wrapper')).toBe(true);
+        });
+
+        it('displays learning-quality metrics alongside the daily review count ring (TASK-020)', () => {
+            render(
+                <DailyFocusCard
+                    completedToday={5}
+                    dailyGoalTarget={10}
+                    topicsPracticedToday={3}
+                    hardLapsedTackledToday={2}
+                />,
+                container
+            );
+
+            expect(container.querySelector('#learning-quality-metrics')).not.toBeNull();
+            expect(container.querySelector('#topics-practiced-today')?.textContent).toBe('3');
+            expect(container.querySelector('#hard-lapsed-tackled-today')?.textContent).toBe('2');
+            expect(container.textContent).toContain('Topics Practiced Today');
+            expect(container.textContent).toContain('Hard/Lapsed Tackled');
+        });
+
+        it('computes today learning metrics accurately from cards and historyLog', () => {
+            const now = new Date('2026-11-29T14:00:00Z').getTime();
+            const cards = [
+                {
+                    id: 'c1',
+                    problemTitle: 'Two Sum',
+                    problemUrl: 'https://leetcode.com/problems/two-sum',
+                    due: now,
+                    stability: 5,
+                    difficulty: 4,
+                    elapsed_days: 1,
+                    scheduled_days: 5,
+                    learning_steps: 0,
+                    reps: 2,
+                    lapses: 0,
+                    state: 2,
+                    tags: ['Array', 'Hash Table'],
+                    historyLog: [{ date: now - 1000, rating: 3, state: 2 }]
+                },
+                {
+                    id: 'c2',
+                    problemTitle: 'Word Break',
+                    problemUrl: 'https://leetcode.com/problems/word-break',
+                    due: now,
+                    stability: 1,
+                    difficulty: 8,
+                    elapsed_days: 1,
+                    scheduled_days: 1,
+                    learning_steps: 0,
+                    reps: 3,
+                    lapses: 1,
+                    state: 3,
+                    tags: ['DP'],
+                    historyLog: [{ date: now - 2000, rating: 2, state: 3 }]
+                }
+            ];
+
+            const metrics = computeTodayLearningMetrics(cards as any, [], now);
+            expect(metrics.topicsPracticedToday).toBe(3);
+            expect(metrics.hardLapsedTackledToday).toBe(1);
         });
     });
 

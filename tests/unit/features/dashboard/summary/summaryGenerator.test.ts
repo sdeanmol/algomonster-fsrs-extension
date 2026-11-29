@@ -89,4 +89,80 @@ describe('summaryGenerator Utility', () => {
     expect(report.newCardsLearned).toBe(0);
     expect(report.insights.some(i => i.title === 'Quiet Study Period')).toBe(true);
   });
+
+  it('detects massed practice when >25% of Review-state reviews occur <4h apart on the same card (TASK-012)', () => {
+    const massedCards: Card[] = [
+      {
+        id: 'massed-1',
+        problemTitle: '3Sum',
+        problemUrl: 'https://leetcode.com/problems/3sum',
+        due: fixedNow + 86400000,
+        stability: 5,
+        difficulty: 5,
+        elapsed_days: 1,
+        scheduled_days: 5,
+        learning_steps: 0,
+        reps: 4,
+        lapses: 0,
+        state: 2,
+        tags: ['Two Pointers'],
+        historyLog: [
+          { date: fixedNow - 3 * 3600000, rating: 3, state: 2 },
+          { date: fixedNow - 2 * 3600000, rating: 3, state: 2 },
+          { date: fixedNow - 1 * 3600000, rating: 4, state: 2 }
+        ]
+      }
+    ];
+
+    const report = generateSummaryReport(massedCards, {}, 'weekly', fixedNow);
+    expect(report.massedPracticeSessions).toBe(2);
+    expect(report.insights.some(i => i.title === 'Massed Practice Detected')).toBe(true);
+  });
+
+  it('does not emit massed practice insight when Review-state reviews are spaced >=4h apart', () => {
+    const spacedCards: Card[] = [
+      {
+        id: 'spaced-1',
+        problemTitle: 'Valid Parentheses',
+        problemUrl: 'https://leetcode.com/problems/valid-parentheses',
+        due: fixedNow + 86400000,
+        stability: 5,
+        difficulty: 4,
+        elapsed_days: 2,
+        scheduled_days: 5,
+        learning_steps: 0,
+        reps: 3,
+        lapses: 0,
+        state: 2,
+        tags: ['Stack'],
+        historyLog: [
+          { date: fixedNow - 48 * 3600000, rating: 3, state: 2 },
+          { date: fixedNow - 24 * 3600000, rating: 3, state: 2 }
+        ]
+      }
+    ];
+
+    const report = generateSummaryReport(spacedCards, {}, 'weekly', fixedNow);
+    expect(report.massedPracticeSessions).toBe(0);
+    expect(report.insights.some(i => i.title === 'Massed Practice Detected')).toBe(false);
+  });
+
+  it('surfaces leech cards (lapses >= 3) with latest lapseReason (TASK-017)', () => {
+    const cardsWithLeech: Card[] = [
+      {
+        ...sampleCards[1],
+        lapses: 4,
+        historyLog: [
+          { date: fixedNow - 2 * 86400000, rating: 1, lapseReason: 'wrong_pattern' },
+          { date: fixedNow - 1 * 86400000, rating: 1, lapseReason: 'edge_case' }
+        ]
+      }
+    ];
+
+    const report = generateSummaryReport(cardsWithLeech, {}, 'weekly', fixedNow);
+    expect(report.leechCards.length).toBe(1);
+    expect(report.leechCards[0].id).toBe('card-2');
+    expect(report.leechCards[0].lapses).toBe(4);
+    expect(report.leechCards[0].latestLapseReason).toBe('edge_case');
+  });
 });
