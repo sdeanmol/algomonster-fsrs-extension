@@ -21,7 +21,7 @@ import { Logger } from '@common/logger';
 import { getLastReviewDate } from '../../../common/utils/cardUtils';
 import { Card, ReviewLog, TagEntry } from '../../../../types/domain';
 import { TagRegistry } from '../../../common/tags/tagRegistry';
-import { MS_PER_DAY, MS_PER_WEEK, RECOVERED_STABILITY_THRESHOLD, GRADUATED_STABILITY_THRESHOLD, RECALL_THRESHOLD_GOOD, RECALL_THRESHOLD_WARNING } from '../../../common/constants';
+import { MS_PER_DAY, MS_PER_HOUR, MS_PER_WEEK, MASSED_PRACTICE_WINDOW_MS, RECOVERED_STABILITY_THRESHOLD, GRADUATED_STABILITY_THRESHOLD, RECALL_THRESHOLD_GOOD, RECALL_THRESHOLD_WARNING } from '../../../common/constants';
 import AbstractScheduler from '../../../tracker/scheduler/scheduler';
 
 /**
@@ -204,6 +204,28 @@ export interface FutureMemorySimulationStats {
     totalCards: number;
     /** Number of reviewed cards included in the simulation. */
     reviewedCards: number;
+}
+
+/**
+ * Behavioral practice-pattern metrics measuring topic interleaving and spacing intervals.
+ */
+export interface PracticePatternInsights {
+    /** Total timestamped reviews analyzed across all cards. */
+    totalReviews: number;
+    /** Number of consecutive review pairs evaluated for topic switching. */
+    transitionCount: number;
+    /** Percentage (0-100) of consecutive reviews switching primary topic tag. */
+    interleavingIndex: number;
+    /** Median spacing gap in hours between consecutive reviews of the same card. */
+    medianSpacingHours: number;
+    /** Average spacing gap in hours between consecutive reviews of the same card. */
+    avgSpacingHours: number;
+    /** Number of same-card repeat-review intervals measured. */
+    spacingSampleCount: number;
+    /** Qualitative interleaving assessment. */
+    interleavingStatus: 'high' | 'moderate' | 'low' | 'insufficient_data';
+    /** Qualitative spacing assessment. */
+    spacingStatus: 'healthy' | 'massed' | 'insufficient_data';
 }
 
 /**
@@ -942,6 +964,106 @@ export class DataUtils {
                 totalCards: this.cards ? this.cards.length : 0,
                 reviewedCards: 0
             };
+        }
+    }
+
+    /**
+     * Computes Interleaving Index (% of consecutive reviews switching primary topic tag)
+     * and median/average spacing gap in hours between repeated reviews of the same card.
+     * @returns {@link PracticePatternInsights} summary of interleaving and spacing habits.
+     */
+    getPracticePatternInsights(): PracticePatternInsights {
+        const empty: PracticePatternInsights = {
+            totalReviews: 0,
+            transitionCount: 0,
+            interleavingIndex: 0,
+            medianSpacingHours: 0,
+            avgSpacingHours: 0,
+            spacingSampleCount: 0,
+            interleavingStatus: 'insufficient_data',
+            spacingStatus: 'insufficient_data'
+        };
+
+        try {
+            const events: Array<{ date: number; primaryTag: string }> = [];
+            const spacingGapsHours: number[] = [];
+
+            this.cards.forEach(card => {
+                if (!card.historyLog || card.historyLog.length === 0) return;
+                const hydrated = this.hydrateTags(card.tags);
+                const primaryTag = hydrated.length > 0 ? hydrated[0] : 'Untagged';
+
+                const cardDates: number[] = [];
+                card.historyLog.forEach((log: ReviewLog | number) => {
+                    const logDate = typeof log === 'object' && log !== null ? log.date : log;
+                    const ratingNum = typeof log === 'object' && log !== null ? Number(log.rating) : 1;
+                    if (typeof logDate === 'number' && logDate > 0 && ratingNum > 0) {
+                        events.push({ date: logDate, primaryTag });
+                        cardDates.push(logDate);
+                    }
+                });
+
+                cardDates.sort((a, b) => a - b);
+                for (let i = 1; i < cardDates.length; i++) {
+                    const gapHours = Math.max(0, (cardDates[i] - cardDates[i - 1]) / MS_PER_HOUR);
+                    spacingGapsHours.push(gapHours);
+                }
+            });
+
+            events.sort((a, b) => a.date - b.date);
+            const transitionCount = Math.max(0, events.length - 1);
+            let switches = 0;
+            for (let i = 1; i < events.length; i++) {
+                if (events[i].primaryTag !== events[i - 1].primaryTag) {
+                    switches++;
+                }
+            }
+
+            const interleavingIndex = transitionCount > 0 ? Math.round((switches / transitionCount) * 100) : 0;
+
+            let medianSpacingHours = 0;
+            let avgSpacingHours = 0;
+            if (spacingGapsHours.length > 0) {
+                const sorted = spacingGapsHours.slice().sort((a, b) => a - b);
+                const mid = Math.floor(sorted.length / 2);
+                const rawMedian = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+                medianSpacingHours = Math.round(rawMedian * 10) / 10;
+
+                const sum = spacingGapsHours.reduce((acc, v) => acc + v, 0);
+                avgSpacingHours = Math.round((sum / spacingGapsHours.length) * 10) / 10;
+            }
+
+            const interleavingStatus: PracticePatternInsights['interleavingStatus'] =
+                transitionCount < 5
+                    ? 'insufficient_data'
+                    : interleavingIndex >= 60
+                        ? 'high'
+                        : interleavingIndex >= 35
+                            ? 'moderate'
+                            : 'low';
+
+            const massedThresholdHours = MASSED_PRACTICE_WINDOW_MS / MS_PER_HOUR;
+            const spacingStatus: PracticePatternInsights['spacingStatus'] =
+                spacingGapsHours.length < 3
+                    ? 'insufficient_data'
+                    : medianSpacingHours < massedThresholdHours
+                        ? 'massed'
+                        : 'healthy';
+
+            return {
+                totalReviews: events.length,
+                transitionCount,
+                interleavingIndex,
+                medianSpacingHours,
+                avgSpacingHours,
+                spacingSampleCount: spacingGapsHours.length,
+                interleavingStatus,
+                spacingStatus
+            };
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('DataUtils', `Error computing practice pattern insights: ${errorMessage}`, { err });
+            return empty;
         }
     }
 }

@@ -147,5 +147,19 @@ describe('RecoveryTracking', () => {
 
       expect(() => component.render('recovery-tracking-container')).not.toThrow();
     });
+
+    it('renders Rewrite & Elaborate link on leech cards (lapses >= 3) and omits for lapses < 3', () => {
+      component.render('recovery-tracking-container');
+
+      const container = document.getElementById('recovery-tracking-container');
+      const links = container?.querySelectorAll('.rewrite-elaborate-link');
+      // lapsedCard (c1) has lapses=3 -> gets link; recoveredCard (c2) has lapses=2 -> no link
+      expect(links?.length).toBe(1);
+      const href = links?.[0].getAttribute('href') || '';
+      expect(href).toContain('editor.html');
+      expect(href).toContain('cardId=c1');
+      expect(href).toContain('url=');
+      expect(links?.[0].textContent).toContain('Rewrite & Elaborate');
+    });
   });
 });

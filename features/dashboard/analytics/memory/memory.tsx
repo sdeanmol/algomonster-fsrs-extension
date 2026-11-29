@@ -12,6 +12,7 @@ import { flushSync } from 'preact/compat';
 import { UIUtils } from '../../../common/utils/uiUtils';
 import { RetentionChart, RetentionChartView } from './retentionChart';
 import { PredictionComparison, PredictionComparisonChart } from './predictionComparison';
+import { CalibrationChart } from './calibrationChart';
 import { DataUtils } from '../utils/dataUtils';
 import { resolveContainer } from '../utils/resolveContainer';
 import { Card, StorageData } from '../../../../types/domain';
@@ -99,6 +100,16 @@ export const MemoryTabContent: FunctionalComponent = () => {
                     </span>
                 </div>
                 <div id="prediction-comparison-container" class="ana-chart-area" />
+            </div>
+
+            <div class="memory-panel ana-panel-wide">
+                <div class="ana-panel-header">
+                    <span class="ana-panel-title">
+                        Metacognitive Calibration
+                        <span class="help-icon" data-tooltip="Compares your pre-reveal confidence (Low/Medium/High) against actual recall accuracy to expose illusions of knowing.">?</span>
+                    </span>
+                </div>
+                <div id="calibration-chart-container" class="ana-chart-area" />
             </div>
         </div>
     );
@@ -279,6 +290,18 @@ export const MemoryTabComponent: FunctionalComponent<MemoryTabProps> = ({
                     </div>
                     <div id="prediction-comparison-container" class="ana-chart-area">
                         <PredictionComparisonChart dataUtils={dataUtils} />
+                    </div>
+                </div>
+
+                <div class="memory-panel ana-panel-wide">
+                    <div class="ana-panel-header">
+                        <span class="ana-panel-title">
+                            Metacognitive Calibration
+                            <span class="help-icon" data-tooltip="Compares your pre-reveal confidence (Low/Medium/High) against actual recall accuracy to expose illusions of knowing.">?</span>
+                        </span>
+                    </div>
+                    <div id="calibration-chart-container" class="ana-chart-area">
+                        <CalibrationChart dataUtils={dataUtils} />
                     </div>
                 </div>
             </div>

@@ -13,6 +13,17 @@ import { DataUtils } from '../utils/dataUtils';
 import { resolveContainer } from '../utils/resolveContainer';
 import { Card, ReviewLog } from '../../../../types/domain';
 
+export const LEECH_LAPSE_THRESHOLD = 3;
+
+/**
+ * Builds the editor.html URL for guided leech remediation on a card.
+ */
+export function buildEditorRemediationUrl(card: Card): string {
+    const cardId = encodeURIComponent(card.id || '');
+    const urlPart = card.problemUrl ? `&url=${encodeURIComponent(card.problemUrl)}` : '';
+    return `../../tracker/editor/editor.html?cardId=${cardId}${urlPart}`;
+}
+
 export interface RecoveryTableProps {
     cards: Card[];
     isRecovered: boolean;
@@ -33,6 +44,7 @@ export const RecoveryTable: FunctionalComponent<RecoveryTableProps> = ({ cards, 
                         <th>Since Lapse</th>
                         <th>Stability</th>
                         <th>Status</th>
+                        <th>Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -80,6 +92,21 @@ export const RecoveryTable: FunctionalComponent<RecoveryTableProps> = ({ cards, 
                                             <span style={{ color: 'var(--md-success)' }}>✓</span>
                                         ) : (
                                             <span style={{ color: 'var(--md-danger)' }}>⚠</span>
+                                        )}
+                                    </td>
+                                    <td>
+                                        {lapses >= LEECH_LAPSE_THRESHOLD ? (
+                                            <a
+                                                href={buildEditorRemediationUrl(c)}
+                                                target="_blank"
+                                                class="btn btn-secondary rewrite-elaborate-link"
+                                                style={{ padding: '4px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                                                title="Rewrite mental model, trigger cue, and approach in Editor"
+                                            >
+                                                Rewrite &amp; Elaborate
+                                            </a>
+                                        ) : (
+                                            <span style={{ color: 'var(--md-text-low)' }}>-</span>
                                         )}
                                     </td>
                                 </tr>

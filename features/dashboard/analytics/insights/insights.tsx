@@ -14,7 +14,7 @@ import { h, Fragment, FunctionalComponent, render as preactRender } from 'preact
 import { UIUtils } from '../../../common/utils/uiUtils';
 import { Card } from '../../../../types/domain';
 import { ReviewTimeAnalytics, ReviewTimeAnalyticsView } from './reviewTimeAnalytics';
-import { DataUtils } from '../utils/dataUtils';
+import { DataUtils, PracticePatternInsights } from '../utils/dataUtils';
 import { resolveContainer } from '../utils/resolveContainer';
 
 export interface InsightsNextActionBannerProps {
@@ -68,6 +68,124 @@ export const InsightsNextActionBanner: FunctionalComponent<InsightsNextActionBan
     );
 };
 
+export function formatSpacingGap(hours: number): string {
+    if (!hours || hours <= 0) return '0h';
+    if (hours >= 24) {
+        return `${(hours / 24).toFixed(1)}d`;
+    }
+    return `${hours.toFixed(1)}h`;
+}
+
+export interface PracticePatternPanelProps {
+    insights: PracticePatternInsights;
+}
+
+export const PracticePatternPanel: FunctionalComponent<PracticePatternPanelProps> = ({ insights }) => {
+    const interleavingLabel =
+        insights.interleavingStatus === 'high'
+            ? 'High Interleaving'
+            : insights.interleavingStatus === 'moderate'
+                ? 'Moderate Mix'
+                : insights.interleavingStatus === 'low'
+                    ? 'Blocked Practice'
+                    : 'Need More Data';
+
+    const interleavingBadgeStyle =
+        insights.interleavingStatus === 'high'
+            ? { background: 'rgba(129, 201, 149, 0.2)', color: 'var(--md-success)' }
+            : insights.interleavingStatus === 'low'
+                ? { background: 'rgba(242, 139, 130, 0.2)', color: 'var(--md-danger)' }
+                : { background: 'var(--md-surface-variant)', color: 'var(--md-text-low)' };
+
+    const spacingLabel =
+        insights.spacingStatus === 'healthy'
+            ? 'Healthy Spacing'
+            : insights.spacingStatus === 'massed'
+                ? 'Massed Practice Risk'
+                : 'Need More Data';
+
+    const spacingBadgeStyle =
+        insights.spacingStatus === 'healthy'
+            ? { background: 'rgba(129, 201, 149, 0.2)', color: 'var(--md-success)' }
+            : insights.spacingStatus === 'massed'
+                ? { background: 'rgba(242, 139, 130, 0.2)', color: 'var(--md-danger)' }
+                : { background: 'var(--md-surface-variant)', color: 'var(--md-text-low)' };
+
+    let patternBanner: h.JSX.Element | null = null;
+    if (insights.interleavingStatus === 'low') {
+        patternBanner = (
+            <div class="actionable-insight-banner warning" style={{ marginTop: '12px', marginBottom: 0 }}>
+                <div class="insight-content">
+                    <h3>Practice Pattern Tip: Mix Up Your Topics</h3>
+                    <p>
+                        Only <strong>{insights.interleavingIndex}%</strong> of consecutive reviews switch topics. Try reviewing in <strong>All Topics (Interleaved)</strong> mode to sharpen pattern discrimination.
+                    </p>
+                </div>
+            </div>
+        );
+    } else if (insights.spacingStatus === 'massed') {
+        patternBanner = (
+            <div class="actionable-insight-banner warning" style={{ marginTop: '12px', marginBottom: 0 }}>
+                <div class="insight-content">
+                    <h3>Practice Pattern Tip: Space Out Repeat Reviews</h3>
+                    <p>
+                        Your median repeat-review gap is <strong>{formatSpacingGap(insights.medianSpacingHours)}</strong>. Waiting at least 4+ hours between reviews builds stronger long-term retention than cramming.
+                    </p>
+                </div>
+            </div>
+        );
+    } else if (insights.interleavingStatus === 'high' && insights.spacingStatus === 'healthy') {
+        patternBanner = (
+            <div class="actionable-insight-banner success" style={{ marginTop: '12px', marginBottom: 0 }}>
+                <div class="insight-content">
+                    <h3>Strong Learning Habits</h3>
+                    <p>
+                        You switch topics on <strong>{insights.interleavingIndex}%</strong> of reviews with a healthy <strong>{formatSpacingGap(insights.medianSpacingHours)}</strong> median spacing gap.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div class="insights-panel ana-panel-wide practice-patterns-panel">
+            <div class="ana-panel-header">
+                <span class="ana-panel-title">
+                    Interleaving &amp; Spacing Health
+                    <span class="help-icon" data-tooltip="Measures how often you mix different topics between consecutive reviews (Interleaving Index) and how well you space out repeated reviews.">?</span>
+                </span>
+                <span class="ana-panel-hint">How do you study?</span>
+            </div>
+            <div class="practice-patterns-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                <div class="practice-metric-card" style={{ padding: '14px', borderRadius: '8px', background: 'var(--md-surface-variant)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '12px', color: 'var(--md-text-low)', textTransform: 'uppercase' }}>Interleaving Index</span>
+                        <span class="tag-badge" style={{ ...interleavingBadgeStyle, fontSize: '11px', padding: '2px 8px' }}>{interleavingLabel}</span>
+                    </div>
+                    <div class="interleaving-index-value" style={{ fontSize: '24px', fontWeight: 700 }}>{insights.interleavingIndex}%</div>
+                    <div style={{ fontSize: '12px', color: 'var(--md-text-low)', marginTop: '4px' }}>
+                        Topic switches across {insights.transitionCount} review transitions
+                    </div>
+                </div>
+
+                <div class="practice-metric-card" style={{ padding: '14px', borderRadius: '8px', background: 'var(--md-surface-variant)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '12px', color: 'var(--md-text-low)', textTransform: 'uppercase' }}>Spacing Gap</span>
+                        <span class="tag-badge" style={{ ...spacingBadgeStyle, fontSize: '11px', padding: '2px 8px' }}>{spacingLabel}</span>
+                    </div>
+                    <div class="spacing-median-value" style={{ fontSize: '24px', fontWeight: 700 }}>
+                        {formatSpacingGap(insights.medianSpacingHours)} <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--md-text-low)' }}>median</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--md-text-low)', marginTop: '4px' }}>
+                        Avg {formatSpacingGap(insights.avgSpacingHours)} across {insights.spacingSampleCount} repeat intervals
+                    </div>
+                </div>
+            </div>
+            {patternBanner}
+        </div>
+    );
+};
+
 export interface InsightsTabProps {
     cards?: Card[];
     dataUtils?: DataUtils;
@@ -76,6 +194,9 @@ export interface InsightsTabProps {
 export const InsightsTabComponent: FunctionalComponent<InsightsTabProps> = ({ cards, dataUtils: propDataUtils }) => {
     const dataUtils = propDataUtils || new DataUtils(cards || [], {}, null);
     const timeInsights = dataUtils.getReviewTimeInsights();
+    const patternInsights = typeof dataUtils.getPracticePatternInsights === 'function'
+        ? dataUtils.getPracticePatternInsights()
+        : null;
     const { hasTimeData, data } = timeInsights;
 
     let bannerType: 'empty' | 'optimize' | 'collect' = 'empty';
@@ -112,6 +233,7 @@ export const InsightsTabComponent: FunctionalComponent<InsightsTabProps> = ({ ca
                     <ReviewTimeAnalyticsView timeInsights={timeInsights} />
                 </div>
             </div>
+            {patternInsights && <PracticePatternPanel insights={patternInsights} />}
         </div>
     );
 };
