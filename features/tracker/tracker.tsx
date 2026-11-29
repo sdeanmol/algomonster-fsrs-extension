@@ -1323,10 +1323,15 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         setTimeout(() => { tracker.isRatingDebounced = false; }, RATING_UI_DEBOUNCE_MS);
 
                         const timeTaken = tracker.cardStartTime ? Date.now() - tracker.cardStartTime : 0;
-                        tracker.handleRating(reviewCard, rating, timeTaken, {
-                            ...(preConfidence ? { preConfidence } : {}),
-                            ...(selectedLapseReason && (rating === 1 || rating === 2) ? { lapseReason: selectedLapseReason } : {})
-                        });
+                        const hasLapse = Boolean(selectedLapseReason && (rating === 1 || rating === 2));
+                        if (preConfidence || hasLapse) {
+                            tracker.handleRating(reviewCard, rating, timeTaken, {
+                                ...(preConfidence ? { preConfidence } : {}),
+                                ...(hasLapse && selectedLapseReason ? { lapseReason: selectedLapseReason } : {})
+                            });
+                        } else {
+                            tracker.handleRating(reviewCard, rating, timeTaken);
+                        }
                         tracker.showCard();
                     }
                 }
@@ -1516,10 +1521,15 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         setTimeout(() => { tracker.isRatingDebounced = false; }, RATING_UI_DEBOUNCE_MS);
 
         const timeTaken = tracker.cardStartTime ? Date.now() - tracker.cardStartTime : 0;
-        tracker.handleRating(card, rating, timeTaken, {
-            ...(preConfidence ? { preConfidence } : {}),
-            ...(selectedLapseReason && (rating === 1 || rating === 2) ? { lapseReason: selectedLapseReason } : {})
-        });
+        const hasLapse = Boolean(selectedLapseReason && (rating === 1 || rating === 2));
+        if (preConfidence || hasLapse) {
+            tracker.handleRating(card, rating, timeTaken, {
+                ...(preConfidence ? { preConfidence } : {}),
+                ...(hasLapse && selectedLapseReason ? { lapseReason: selectedLapseReason } : {})
+            });
+        } else {
+            tracker.handleRating(card, rating, timeTaken);
+        }
         tracker.showCard();
     };
 
