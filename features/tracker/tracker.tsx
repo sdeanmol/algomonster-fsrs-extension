@@ -18,8 +18,9 @@ import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl } from '../comm
 import { TagInputControl } from '../common/utils/tagInput';
 import { Card, StorageData, ExtensionSettings, TagEntry } from '../../types/domain';
 import { TagRegistry } from '../common/tags/tagRegistry';
-import { RATING_UI_DEBOUNCE_MS } from '../common/constants';
+import { RATING_UI_DEBOUNCE_MS, MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD } from '@common/constants';
 import FsrsScheduler from './scheduler/fsrsScheduler';
+import { interleaveDueCards } from '@tracker/scheduler/queueInterleaver';
 import { Logger } from '@common/logger';
 import { Notifier } from '../../content/notifications';
 import {
@@ -76,6 +77,8 @@ interface DraftEntry {
     tags?: string;
     timeComplexity?: string;
     spaceComplexity?: string;
+    triggerCue?: string;
+    mentalModel?: string;
     [key: string]: unknown;
 }
 
@@ -129,6 +132,25 @@ function getRenderMarkdown(): ((text: string) => string) | undefined {
         return undefined;
     }
 }
+
+export const LAPSE_REASONS: ReadonlyArray<{ id: string; label: string }> = [
+    { id: 'wrong_pattern', label: 'Wrong Pattern' },
+    { id: 'edge_case', label: 'Edge Case' },
+    { id: 'implementation', label: 'Implementation Bug' },
+    { id: 'complexity', label: 'Complexity/TLE' },
+    { id: 'forgot_invariant', label: 'Forgot Invariant' }
+];
+
+export const SOLVE_IT_TEMPLATE = [
+    '## Problem Signal',
+    '',
+    '## Constraints & Edge Cases',
+    '',
+    '## Decomposition / Invariant',
+    '',
+    '## Complexity & Tradeoffs',
+    ''
+].join('\n');
 
 // ==========================================
 // PREACT UI COMPONENTS
@@ -337,10 +359,10 @@ export const TrackerRatingBar: FunctionalComponent<TrackerRatingBarProps> = ({
     savedRatingSuccess
 }) => {
     const ratings = [
-        { rating: 1, label: 'Again', className: 'fsrs-btn-again', title: 'Hard to remember (Shortcut: 1)' },
-        { rating: 2, label: 'Hard', className: 'fsrs-btn-hard', title: 'Remembered with effort (Shortcut: 2)' },
-        { rating: 3, label: 'Good', className: 'fsrs-btn-good', title: 'Remembered easily (Shortcut: 3)' },
-        { rating: 4, label: 'Easy', className: 'fsrs-btn-easy', title: 'Too easy (Shortcut: 4)' }
+        { rating: 1, label: 'Again', className: 'fsrs-btn-again', title: 'Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)' },
+        { rating: 2, label: 'Hard', className: 'fsrs-btn-hard', title: 'Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)' },
+        { rating: 3, label: 'Good', className: 'fsrs-btn-good', title: 'Remembered cleanly (Shortcut: 3)' },
+        { rating: 4, label: 'Easy', className: 'fsrs-btn-easy', title: 'Instant recall (Shortcut: 4)' }
     ];
 
     return (
@@ -379,6 +401,19 @@ export interface TrackerCardReviewViewProps {
     onShowAnswer?: () => void;
     onBack?: () => void;
     onRate?: (rating: number) => void;
+    requireGeneration?: boolean;
+    recallAttempt?: string;
+    onRecallAttemptChange?: (val: string) => void;
+    preConfidence?: 1 | 2 | 3 | null;
+    onPreConfidenceChange?: (level: 1 | 2 | 3 | null) => void;
+    selectedLapseReason?: string | null;
+    onSelectLapseReason?: (reason: string | null) => void;
+    hideTagsUntilReveal?: boolean;
+    isInterleaved?: boolean;
+    allCards?: Card[];
+    massedPracticeWarning?: boolean;
+    onDismissMassedWarning?: () => void;
+    onSwitchToInterleaved?: () => void;
 }
 
 export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewProps> = ({
@@ -390,8 +425,27 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     isAnswerShown = false,
     onShowAnswer,
     onBack,
-    onRate
+    onRate,
+    requireGeneration = true,
+    recallAttempt = '',
+    onRecallAttemptChange,
+    preConfidence = null,
+    onPreConfidenceChange,
+    selectedLapseReason = null,
+    onSelectLapseReason,
+    hideTagsUntilReveal = false,
+    isInterleaved = true,
+    allCards = [],
+    massedPracticeWarning = false,
+    onDismissMassedWarning,
+    onSwitchToInterleaved
 }) => {
+    const [showTriggerHint, setShowTriggerHint] = useState(false);
+
+    useEffect(() => {
+        setShowTriggerHint(false);
+    }, [card.id]);
+
     const progressPct = total > 0 ? Math.round((index / total) * 100) : 0;
     const renderFn = getRenderMarkdown();
     const approachHtml = typeof renderFn === 'function'
@@ -403,6 +457,17 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     const hydratedTags = card.tags && card.tags.length > 0
         ? (tagRegistry.length > 0 ? TagRegistry.hydrate(card.tags, tagRegistry) : card.tags)
         : [];
+    const sessionLabel = !activeFilter && isInterleaved !== false ? 'Interleaved Session' : 'Focused Topic Session';
+
+    const confusableCards = (card.confusableCardIds || [])
+        .map(cid => allCards.find(c => c.id === cid))
+        .filter((c): c is Card => Boolean(c));
+
+    const confidenceLevels: Array<{ level: 1 | 2 | 3; label: string }> = [
+        { level: 1, label: 'Low / Guessing' },
+        { level: 2, label: 'Medium' },
+        { level: 3, label: 'High / Certain' }
+    ];
 
     return (
         <Fragment>
@@ -435,19 +500,68 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             <div class="fsrs-progress-bar">
                 <div class="fsrs-progress-fill" style={{ width: `${progressPct}%` }} />
             </div>
-            <div class="fsrs-review-meta">
+            <div class="fsrs-review-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span class="fsrs-progress-text">{index} of {total}</span>
+                <span class="fsrs-session-badge" style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)', color: 'var(--md-text-low, #aaa)' }}>
+                    {sessionLabel}
+                </span>
             </div>
-            {hydratedTags.length > 0 ? (
-                <div style={{ fontSize: '11px', color: '#888', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ stroke: '#888', width: '13px', height: '13px' }}>
-                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-                        <line x1="7" y1="7" x2="7.01" y2="7" />
-                    </svg>
-                    <span>{hydratedTags.join(', ')}</span>
+            {massedPracticeWarning ? (
+                <div
+                    class="fsrs-massed-practice-banner"
+                    role="status"
+                    style={{
+                        fontSize: '11px',
+                        padding: '8px 10px',
+                        margin: '6px 0',
+                        borderRadius: '6px',
+                        background: 'rgba(243, 156, 18, 0.14)',
+                        border: '1px solid rgba(243, 156, 18, 0.4)',
+                        color: '#f5b041',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px'
+                    }}
+                >
+                    <span>Massed Practice Alert: You have reviewed &gt;{MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD} cards on the same topic in a row. Switching topics or taking a spacing break improves long-term discrimination.</span>
+                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                        {activeFilter && onSwitchToInterleaved ? (
+                            <button
+                                type="button"
+                                class="fsrs-secondary-btn"
+                                onClick={onSwitchToInterleaved}
+                            >
+                                Switch to Interleaved
+                            </button>
+                        ) : null}
+                        {onDismissMassedWarning ? (
+                            <button
+                                type="button"
+                                class="fsrs-secondary-btn"
+                                onClick={onDismissMassedWarning}
+                            >
+                                Dismiss
+                            </button>
+                        ) : null}
+                    </div>
                 </div>
             ) : null}
-            <p style={{ marginBottom: '15px' }}>
+            {hydratedTags.length > 0 ? (
+                hideTagsUntilReveal && !isAnswerShown ? (
+                    <div class="fsrs-blind-tags-hidden" style={{ fontSize: '11px', color: '#888', marginBottom: '8px', fontStyle: 'italic' }}>
+                        Blind Mode: Topic tags hidden until reveal
+                    </div>
+                ) : (
+                    <div class="fsrs-review-tags" style={{ fontSize: '11px', color: '#888', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ stroke: '#888', width: '13px', height: '13px' }}>
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                            <line x1="7" y1="7" x2="7.01" y2="7" />
+                        </svg>
+                        <span>{hydratedTags.join(', ')}</span>
+                    </div>
+                )
+            ) : null}
+            <p style={{ marginBottom: '12px' }}>
                 <a href={card.problemUrl} target="_blank" style={{ color: '#4CAF50', textDecoration: 'none', fontWeight: 'bold', borderBottom: '1px solid #4CAF50', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <svg class="svg-icon" viewBox="0 0 24 24" style={{ stroke: '#4CAF50', width: '13px', height: '13px' }}>
                         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
@@ -456,26 +570,161 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                     Open Problem Page
                 </a>
             </p>
+            {!isAnswerShown ? (
+                <div class="fsrs-pre-reveal-section" style={{ marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {card.triggerCue ? (
+                        <div class="fsrs-hint-container">
+                            <button
+                                id="fsrs-hint-toggle-btn"
+                                type="button"
+                                class="fsrs-secondary-btn"
+                                onClick={() => setShowTriggerHint(prev => !prev)}
+                            >
+                                {showTriggerHint ? 'Hide Trigger Hint' : 'Show Trigger Hint'}
+                            </button>
+                            {showTriggerHint ? (
+                                <div class="fsrs-hint-box" style={{ marginTop: '6px', padding: '6px 8px', fontSize: '12px', borderRadius: '4px', background: 'rgba(52, 152, 219, 0.12)', border: '1px solid rgba(52, 152, 219, 0.3)' }}>
+                                    <strong>Trigger Cue:</strong> {card.triggerCue}
+                                </div>
+                            ) : null}
+                        </div>
+                    ) : null}
+                    <div class="fsrs-confidence-selector" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '11px', color: 'var(--md-text-low, #aaa)' }}>Confidence:</span>
+                        {confidenceLevels.map(c => {
+                            const active = preConfidence === c.level;
+                            return (
+                                <button
+                                    key={c.level}
+                                    type="button"
+                                    data-confidence={String(c.level)}
+                                    class={`fsrs-secondary-btn ${active ? 'fsrs-confidence-active' : ''}`}
+                                    aria-pressed={active}
+                                    style={{
+                                        fontSize: '11px',
+                                        padding: '3px 7px',
+                                        border: active ? '1px solid #3498db' : undefined,
+                                        background: active ? 'rgba(52, 152, 219, 0.25)' : undefined
+                                    }}
+                                    onClick={() => onPreConfidenceChange && onPreConfidenceChange(active ? null : c.level)}
+                                >
+                                    {c.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    {requireGeneration ? (
+                        <div class="fsrs-recall-gate">
+                            <label htmlFor="fsrs-recall-attempt" style={{ display: 'block', fontSize: '11px', marginBottom: '4px', color: 'var(--md-text-low, #aaa)' }}>
+                                Your Recall Attempt:
+                            </label>
+                            <textarea
+                                id="fsrs-recall-attempt"
+                                class="fsrs-textarea"
+                                placeholder="Outline your approach, key invariant, and Big-O before revealing..."
+                                value={recallAttempt}
+                                onInput={(e) => onRecallAttemptChange && onRecallAttemptChange((e.currentTarget as HTMLTextAreaElement).value)}
+                                style={{ minHeight: '64px' }}
+                            />
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
             <div id="fsrs-approach-answer" style={{ display: isAnswerShown ? 'block' : 'none' }}>
-                <div class="fsrs-markdown">
-                    <strong>Your Approach:</strong>
-                    <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                {card.plainSummary ? (
+                    <div class="fsrs-plain-summary-box" style={{ padding: '8px 10px', marginBottom: '8px', borderRadius: '6px', background: 'rgba(46, 204, 113, 0.12)', border: '1px solid rgba(46, 204, 113, 0.35)', fontSize: '12px' }}>
+                        <strong>Core Idea:</strong> {card.plainSummary}
+                    </div>
+                ) : null}
+                {(card.timeComplexity || card.spaceComplexity) ? (
+                    <div class="fsrs-complexity-badges" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                        {card.timeComplexity ? (
+                            <span class="fsrs-complexity-badge" style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)' }}>
+                                Time: {card.timeComplexity}
+                            </span>
+                        ) : null}
+                        {card.spaceComplexity ? (
+                            <span class="fsrs-complexity-badge" style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)' }}>
+                                Space: {card.spaceComplexity}
+                            </span>
+                        ) : null}
+                    </div>
+                ) : null}
+                {(card.triggerCue || card.mentalModel) ? (
+                    <div class="fsrs-mental-model-box" style={{ fontSize: '12px', padding: '6px 8px', marginBottom: '8px', borderRadius: '4px', background: 'rgba(255,255,255,0.05)' }}>
+                        {card.triggerCue ? <div><strong>Trigger:</strong> {card.triggerCue}</div> : null}
+                        {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
+                    </div>
+                ) : null}
+                {requireGeneration && recallAttempt.trim() ? (
+                    <div class="fsrs-recall-comparison" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                        <div class="fsrs-recall-attempt-box" style={{ padding: '8px', borderRadius: '6px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', fontSize: '12px' }}>
+                            <strong>Your Recall Attempt:</strong>
+                            <div style={{ whiteSpace: 'pre-wrap', marginTop: '4px' }}>{recallAttempt}</div>
+                        </div>
+                        <div class="fsrs-markdown" style={{ padding: '8px', borderRadius: '6px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                            <strong>Your Approach:</strong>
+                            <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                        </div>
+                    </div>
+                ) : (
+                    <div class="fsrs-markdown">
+                        <strong>Your Approach:</strong>
+                        <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                    </div>
+                )}
+                {confusableCards.length > 0 ? (
+                    <div class="fsrs-confusable-comparison" style={{ marginTop: '8px', marginBottom: '8px', padding: '8px', borderRadius: '6px', background: 'rgba(155, 89, 182, 0.12)', border: '1px solid rgba(155, 89, 182, 0.35)', fontSize: '12px' }}>
+                        <strong>Compare with Counterpart (Why this instead?):</strong>
+                        <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
+                            {confusableCards.map(cc => (
+                                <li key={cc.id}>
+                                    <strong>{cc.problemTitle}</strong>
+                                    {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ) : null}
+                <div class="fsrs-lapse-reasons" style={{ marginTop: '8px', marginBottom: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--md-text-low, #aaa)' }}>Lapse reason (if Again/Hard):</span>
+                    {LAPSE_REASONS.map(reason => {
+                        const active = selectedLapseReason === reason.id;
+                        return (
+                            <button
+                                key={reason.id}
+                                type="button"
+                                data-lapse-reason={reason.id}
+                                class={`fsrs-secondary-btn ${active ? 'fsrs-lapse-chip-active' : ''}`}
+                                aria-pressed={active}
+                                style={{
+                                    fontSize: '10px',
+                                    padding: '2px 6px',
+                                    border: active ? '1px solid #e74c3c' : undefined,
+                                    background: active ? 'rgba(231, 76, 60, 0.25)' : undefined
+                                }}
+                                onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
+                            >
+                                {reason.label}
+                            </button>
+                        );
+                    })}
                 </div>
                 <div class="fsrs-rating-buttons">
                     <div class="fsrs-rating-btn-wrapper">
-                        <button data-rating="1" style={{ background: '#e74c3c' }} onClick={() => onRate && onRate(1)}>Again</button>
+                        <button data-rating="1" title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" style={{ background: '#e74c3c' }} onClick={() => onRate && onRate(1)}>Again</button>
                         <kbd class="fsrs-kbd-hint">1</kbd>
                     </div>
                     <div class="fsrs-rating-btn-wrapper">
-                        <button data-rating="2" style={{ background: '#e67e22' }} onClick={() => onRate && onRate(2)}>Hard</button>
+                        <button data-rating="2" title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" style={{ background: '#e67e22' }} onClick={() => onRate && onRate(2)}>Hard</button>
                         <kbd class="fsrs-kbd-hint">2</kbd>
                     </div>
                     <div class="fsrs-rating-btn-wrapper">
-                        <button data-rating="3" style={{ background: '#2ecc71' }} onClick={() => onRate && onRate(3)}>Good</button>
+                        <button data-rating="3" title="Remembered cleanly (Shortcut: 3)" style={{ background: '#2ecc71' }} onClick={() => onRate && onRate(3)}>Good</button>
                         <kbd class="fsrs-kbd-hint">3</kbd>
                     </div>
                     <div class="fsrs-rating-btn-wrapper">
-                        <button data-rating="4" style={{ background: '#3498db' }} onClick={() => onRate && onRate(4)}>Easy</button>
+                        <button data-rating="4" title="Instant recall (Shortcut: 4)" style={{ background: '#3498db' }} onClick={() => onRate && onRate(4)}>Easy</button>
                         <kbd class="fsrs-kbd-hint">4</kbd>
                     </div>
                 </div>
@@ -502,6 +751,8 @@ export interface TrackerTagPickerProps {
     onSelectTagChip: (tag: string) => void;
     onBack: () => void;
     onStartReview: () => void;
+    hideTagsDuringReview?: boolean;
+    onToggleBlindMode?: (enabled: boolean) => void;
 }
 
 export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
@@ -512,8 +763,12 @@ export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
     tagRegistry = [],
     onSelectTagChip,
     onBack,
-    onStartReview
+    onStartReview,
+    hideTagsDuringReview = false,
+    onToggleBlindMode
 }) => {
+    const showBlockedWarning = activeTagChip !== '__all__' && (tagCounts[activeTagChip] || 0) >= 3 && uniqueTags.length > 1;
+
     return (
         <div class="fsrs-tag-picker">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
@@ -548,6 +803,35 @@ export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
                     );
                 })}
             </div>
+            {showBlockedWarning ? (
+                <div
+                    class="fsrs-blocked-warning"
+                    role="note"
+                    style={{
+                        marginTop: '10px',
+                        padding: '8px',
+                        fontSize: '11px',
+                        borderRadius: '6px',
+                        background: 'rgba(243, 156, 18, 0.12)',
+                        border: '1px solid rgba(243, 156, 18, 0.35)',
+                        color: '#f5b041'
+                    }}
+                >
+                    Tip: Single-topic drills feel smoother but build weaker pattern discrimination. Consider &quot;All Topics&quot; for interleaved practice.
+                </div>
+            ) : null}
+            <label
+                class="fsrs-blind-mode-toggle"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '10px', fontSize: '12px', cursor: 'pointer' }}
+            >
+                <input
+                    id="fsrs-blind-mode-checkbox"
+                    type="checkbox"
+                    checked={Boolean(hideTagsDuringReview)}
+                    onChange={(e) => onToggleBlindMode && onToggleBlindMode((e.currentTarget as HTMLInputElement).checked)}
+                />
+                <span>Blind Mode (Hide tags until reveal)</span>
+            </label>
             <button id="fsrs-start-filtered-btn" class="fsrs-primary-btn" style={{ marginTop: '14px' }} onClick={onStartReview}>
                 <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', stroke: 'currentColor' }}>
                     <polygon points="5 3 19 12 5 21 5 3" />
@@ -568,6 +852,15 @@ export interface TrackerOverlayProps {
     onUpdateText?: () => void;
     onRate?: (rating: number) => void;
     onSaveDraft?: () => void;
+    onInsertTemplate?: () => void;
+    timeComplexity?: string;
+    spaceComplexity?: string;
+    triggerCue?: string;
+    mentalModel?: string;
+    onTimeComplexityChange?: (val: string) => void;
+    onSpaceComplexityChange?: (val: string) => void;
+    onTriggerCueChange?: (val: string) => void;
+    onMentalModelChange?: (val: string) => void;
     approachRef?: RefObject<HTMLTextAreaElement>;
     tagsRef?: RefObject<HTMLInputElement>;
 }
@@ -582,6 +875,15 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
     onUpdateText,
     onRate,
     onSaveDraft,
+    onInsertTemplate,
+    timeComplexity = '',
+    spaceComplexity = '',
+    triggerCue = '',
+    mentalModel = '',
+    onTimeComplexityChange,
+    onSpaceComplexityChange,
+    onTriggerCueChange,
+    onMentalModelChange,
     approachRef,
     tagsRef
 }) => {
@@ -630,9 +932,71 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
                         onInput={onSaveDraft}
                     />
                 </div>
+                <div class="fsrs-inline-complexity" style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
+                    <input
+                        type="text"
+                        id="fsrs-time-complexity"
+                        class="fsrs-tags-input"
+                        aria-label="Time complexity"
+                        placeholder="Time: O(n)"
+                        value={timeComplexity}
+                        onInput={(e) => {
+                            onTimeComplexityChange && onTimeComplexityChange((e.currentTarget as HTMLInputElement).value);
+                            onSaveDraft && onSaveDraft();
+                        }}
+                    />
+                    <input
+                        type="text"
+                        id="fsrs-space-complexity"
+                        class="fsrs-tags-input"
+                        aria-label="Space complexity"
+                        placeholder="Space: O(1)"
+                        value={spaceComplexity}
+                        onInput={(e) => {
+                            onSpaceComplexityChange && onSpaceComplexityChange((e.currentTarget as HTMLInputElement).value);
+                            onSaveDraft && onSaveDraft();
+                        }}
+                    />
+                </div>
+                <div class="fsrs-inline-mental-model" style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>
+                    <input
+                        type="text"
+                        id="fsrs-trigger-cue"
+                        class="fsrs-tags-input"
+                        aria-label="Recognition Trigger"
+                        placeholder="Recognition Trigger (when you see...)"
+                        value={triggerCue}
+                        onInput={(e) => {
+                            onTriggerCueChange && onTriggerCueChange((e.currentTarget as HTMLInputElement).value);
+                            onSaveDraft && onSaveDraft();
+                        }}
+                    />
+                    <input
+                        type="text"
+                        id="fsrs-mental-model"
+                        class="fsrs-tags-input"
+                        aria-label="Mental Model"
+                        placeholder="Mental Model / Core Invariant..."
+                        value={mentalModel}
+                        onInput={(e) => {
+                            onMentalModelChange && onMentalModelChange((e.currentTarget as HTMLInputElement).value);
+                            onSaveDraft && onSaveDraft();
+                        }}
+                    />
+                </div>
                 <div class="fsrs-approach-header">
                     <label>Your Approach:</label>
                     <div class="fsrs-header-buttons" style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                            id="fsrs-insert-template-btn"
+                            type="button"
+                            class="fsrs-secondary-btn"
+                            title="Insert Solve-It Template"
+                            aria-label="Insert Solve-It Template"
+                            onClick={onInsertTemplate}
+                        >
+                            Insert Solve-It Template
+                        </button>
                         <button
                             id="fsrs-fullscreen-btn"
                             class="fsrs-secondary-btn"
@@ -703,6 +1067,10 @@ interface TrackerAppControls {
     setActiveCardId: (id: string | null) => void;
     setApproachText: (text: string) => void;
     setTagsText: (text: string) => void;
+    setTimeComplexityText: (text: string) => void;
+    setSpaceComplexityText: (text: string) => void;
+    setTriggerCueText: (text: string) => void;
+    setMentalModelText: (text: string) => void;
     setActionLabelText: (text: string) => void;
     setShowUpdateBtn: (show: boolean) => void;
     setShowDeleteBtn: (show: boolean) => void;
@@ -714,10 +1082,16 @@ interface TrackerAppControls {
     setAllDueCount: (count: number) => void;
     setTagCounts: (counts: Record<string, number>) => void;
     setActiveTagChip: (tag: string) => void;
+    setHideTagsDuringReview: (hide: boolean) => void;
     setReviewCard: (card: Card | null) => void;
     setReviewIndex: (index: number) => void;
     setTotalToReview: (total: number) => void;
     setIsAnswerShown: (shown: boolean) => void;
+    setRecallAttempt: (text: string) => void;
+    setPreConfidence: (level: 1 | 2 | 3 | null) => void;
+    setSelectedLapseReason: (reason: string | null) => void;
+    setMassedPracticeWarning: (warn: boolean) => void;
+    setPendingLapseCardId: (cardId: string | null) => void;
     setFeedbackMsg: (msg: string) => void;
     setFeedbackVisible: (visible: boolean) => void;
     approachRef: RefObject<HTMLTextAreaElement | null>;
@@ -747,6 +1121,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [activeCardId, setActiveCardId] = useState<string | null>(tracker.activeCardId);
     const [approachText, setApproachText] = useState('');
     const [tagsText, setTagsText] = useState('');
+    const [timeComplexityText, setTimeComplexityText] = useState('');
+    const [spaceComplexityText, setSpaceComplexityText] = useState('');
+    const [triggerCueText, setTriggerCueText] = useState('');
+    const [mentalModelText, setMentalModelText] = useState('');
     const [actionLabelText, setActionLabelText] = useState('Save & Rate Initial Difficulty for New Card:');
     const [showUpdateBtn, setShowUpdateBtn] = useState(false);
     const [showDeleteBtn, setShowDeleteBtn] = useState(false);
@@ -760,16 +1138,24 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [allDueCount, setAllDueCount] = useState<number>(0);
     const [tagCounts, setTagCounts] = useState<Record<string, number>>({});
     const [activeTagChip, setActiveTagChip] = useState<string>('__all__');
+    const [hideTagsDuringReview, setHideTagsDuringReview] = useState<boolean>(
+        Boolean(tracker.state?.extensionSettings?.hideTagsDuringReview)
+    );
 
     // 5. Review mode state
     const [reviewCard, setReviewCard] = useState<Card | null>(null);
     const [reviewIndex, setReviewIndex] = useState(0);
     const [totalToReview, setTotalToReview] = useState(0);
     const [isAnswerShown, setIsAnswerShown] = useState(false);
+    const [recallAttempt, setRecallAttempt] = useState('');
+    const [preConfidence, setPreConfidence] = useState<1 | 2 | 3 | null>(null);
+    const [selectedLapseReason, setSelectedLapseReason] = useState<string | null>(null);
+    const [massedPracticeWarning, setMassedPracticeWarning] = useState(false);
 
     // 6. Post-review feedback banner state
     const [feedbackMsg, setFeedbackMsg] = useState('');
     const [feedbackVisible, setFeedbackVisible] = useState(false);
+    const [pendingLapseCardId, setPendingLapseCardId] = useState<string | null>(null);
 
     // Refs
     const launcherRef = useRef<HTMLDivElement>(null);
@@ -792,6 +1178,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             setActiveCardId,
             setApproachText,
             setTagsText,
+            setTimeComplexityText,
+            setSpaceComplexityText,
+            setTriggerCueText,
+            setMentalModelText,
             setActionLabelText,
             setShowUpdateBtn,
             setShowDeleteBtn,
@@ -803,10 +1193,16 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             setAllDueCount,
             setTagCounts,
             setActiveTagChip,
+            setHideTagsDuringReview,
             setReviewCard,
             setReviewIndex,
             setTotalToReview,
             setIsAnswerShown,
+            setRecallAttempt,
+            setPreConfidence,
+            setSelectedLapseReason,
+            setMassedPracticeWarning,
+            setPendingLapseCardId,
             setFeedbackMsg,
             setFeedbackVisible,
             approachRef,
@@ -901,7 +1297,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         const handleKeyDown = (e: KeyboardEvent) => {
             try {
                 const active = document.activeElement as HTMLElement | null;
-                if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+                const target = e.target as HTMLElement | null;
+                const isTypingEl = (el: HTMLElement | null) =>
+                    Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable));
+                if (isTypingEl(active) || isTypingEl(target)) return;
 
                 // Space or Enter to show answer
                 if ((e.code === 'Space' || e.code === 'Enter') && !isAnswerShown) {
@@ -924,7 +1323,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         setTimeout(() => { tracker.isRatingDebounced = false; }, RATING_UI_DEBOUNCE_MS);
 
                         const timeTaken = tracker.cardStartTime ? Date.now() - tracker.cardStartTime : 0;
-                        tracker.handleRating(reviewCard, rating, timeTaken);
+                        tracker.handleRating(reviewCard, rating, timeTaken, {
+                            ...(preConfidence ? { preConfidence } : {}),
+                            ...(selectedLapseReason && (rating === 1 || rating === 2) ? { lapseReason: selectedLapseReason } : {})
+                        });
                         tracker.showCard();
                     }
                 }
@@ -940,7 +1342,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             window.removeEventListener('keydown', handleKeyDown, true);
             tracker._reviewKeyHandler = null;
         };
-    }, [viewMode, reviewCard, isAnswerShown, tracker]);
+    }, [viewMode, reviewCard, isAnswerShown, preConfidence, selectedLapseReason, tracker]);
 
     const handlePointerDown = (e: PointerEvent | MouseEvent) => {
         try {
@@ -1114,8 +1516,31 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         setTimeout(() => { tracker.isRatingDebounced = false; }, RATING_UI_DEBOUNCE_MS);
 
         const timeTaken = tracker.cardStartTime ? Date.now() - tracker.cardStartTime : 0;
-        tracker.handleRating(card, rating, timeTaken);
+        tracker.handleRating(card, rating, timeTaken, {
+            ...(preConfidence ? { preConfidence } : {}),
+            ...(selectedLapseReason && (rating === 1 || rating === 2) ? { lapseReason: selectedLapseReason } : {})
+        });
         tracker.showCard();
+    };
+
+    const handleInsertTemplate = () => {
+        const currentVal = tracker.approachInputRef?.current ? tracker.approachInputRef.current.value : approachText;
+        if (currentVal.trim().length > 0) {
+            if (!confirm('Existing notes detected. Click OK to replace with the Solve-It template, or Cancel to keep your notes.')) {
+                return;
+            }
+        }
+        setApproachText(SOLVE_IT_TEMPLATE);
+        tracker.currentApproachText = SOLVE_IT_TEMPLATE;
+        if (approachRef.current) {
+            approachRef.current.value = SOLVE_IT_TEMPLATE;
+        }
+        tracker.saveDraft();
+    };
+
+    const handleToggleBlindMode = (enabled: boolean) => {
+        setHideTagsDuringReview(enabled);
+        tracker.setBlindMode(enabled);
     };
 
     const utilsAny = tracker.utils as any;
@@ -1176,7 +1601,24 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                     role="status"
                     aria-live="polite"
                 >
-                    {feedbackMsg}
+                    <div>{feedbackMsg}</div>
+                    {pendingLapseCardId ? (
+                        <div class="fsrs-post-lapse-chips" style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
+                            <span style={{ fontSize: '10px', opacity: 0.85 }}>Tag why it lapsed:</span>
+                            {LAPSE_REASONS.map(r => (
+                                <button
+                                    key={r.id}
+                                    type="button"
+                                    class="fsrs-secondary-btn"
+                                    data-post-lapse-reason={r.id}
+                                    style={{ fontSize: '10px', padding: '2px 6px' }}
+                                    onClick={() => tracker.recordLapseReasonForCard(pendingLapseCardId, r.id)}
+                                >
+                                    {r.label}
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
                 </div>
                 <div id="fsrs-body" style={{ display: viewMode === 'edit' ? 'block' : 'none' }}>
                     <div class="fsrs-tags-container">
@@ -1200,10 +1642,80 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             }}
                         />
                     </div>
+                    <div class="fsrs-inline-complexity" style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
+                        <input
+                            type="text"
+                            id="fsrs-time-complexity"
+                            class="fsrs-tags-input"
+                            aria-label="Time complexity"
+                            placeholder="Time: O(n)"
+                            value={timeComplexityText}
+                            onInput={(e) => {
+                                const val = (e.currentTarget as HTMLInputElement).value;
+                                setTimeComplexityText(val);
+                                tracker.currentTimeComplexity = val;
+                                tracker.saveDraft();
+                            }}
+                        />
+                        <input
+                            type="text"
+                            id="fsrs-space-complexity"
+                            class="fsrs-tags-input"
+                            aria-label="Space complexity"
+                            placeholder="Space: O(1)"
+                            value={spaceComplexityText}
+                            onInput={(e) => {
+                                const val = (e.currentTarget as HTMLInputElement).value;
+                                setSpaceComplexityText(val);
+                                tracker.currentSpaceComplexity = val;
+                                tracker.saveDraft();
+                            }}
+                        />
+                    </div>
+                    <div class="fsrs-inline-mental-model" style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>
+                        <input
+                            type="text"
+                            id="fsrs-trigger-cue"
+                            class="fsrs-tags-input"
+                            aria-label="Recognition Trigger"
+                            placeholder="Recognition Trigger (when you see...)"
+                            value={triggerCueText}
+                            onInput={(e) => {
+                                const val = (e.currentTarget as HTMLInputElement).value;
+                                setTriggerCueText(val);
+                                tracker.currentTriggerCue = val;
+                                tracker.saveDraft();
+                            }}
+                        />
+                        <input
+                            type="text"
+                            id="fsrs-mental-model"
+                            class="fsrs-tags-input"
+                            aria-label="Mental Model"
+                            placeholder="Mental Model / Core Invariant..."
+                            value={mentalModelText}
+                            onInput={(e) => {
+                                const val = (e.currentTarget as HTMLInputElement).value;
+                                setMentalModelText(val);
+                                tracker.currentMentalModel = val;
+                                tracker.saveDraft();
+                            }}
+                        />
+                    </div>
 
                     <div class="fsrs-approach-header">
                         <label>Your Approach:</label>
-                        <div class="fsrs-header-buttons" style={{ display: 'flex', gap: '6px' }}>
+                        <div class="fsrs-header-buttons" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            <button
+                                id="fsrs-insert-template-btn"
+                                type="button"
+                                class="fsrs-secondary-btn"
+                                title="Insert Solve-It Template"
+                                aria-label="Insert Solve-It Template"
+                                onClick={handleInsertTemplate}
+                            >
+                                Insert Solve-It Template
+                            </button>
                             <button
                                 id="fsrs-fullscreen-btn"
                                 class="fsrs-secondary-btn"
@@ -1285,6 +1797,8 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             tagCounts={tagCounts}
                             activeTagChip={activeTagChip}
                             tagRegistry={tracker.state.tagRegistry}
+                            hideTagsDuringReview={hideTagsDuringReview}
+                            onToggleBlindMode={handleToggleBlindMode}
                             onSelectTagChip={(tag) => {
                                 tracker.activeReviewFilter = tag === '__all__' ? null : tag;
                                 safeFlushSync(() => {
@@ -1304,6 +1818,24 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             activeFilter={tracker.activeReviewFilter}
                             tagRegistry={tracker.state.tagRegistry}
                             isAnswerShown={isAnswerShown}
+                            requireGeneration={tracker.state?.extensionSettings?.requireGenerationBeforeReveal !== false}
+                            recallAttempt={recallAttempt}
+                            onRecallAttemptChange={setRecallAttempt}
+                            preConfidence={preConfidence}
+                            onPreConfidenceChange={setPreConfidence}
+                            selectedLapseReason={selectedLapseReason}
+                            onSelectLapseReason={setSelectedLapseReason}
+                            hideTagsUntilReveal={hideTagsDuringReview}
+                            isInterleaved={tracker.state?.extensionSettings?.interleaveReviewQueue !== false}
+                            allCards={tracker.state?.cards || []}
+                            massedPracticeWarning={massedPracticeWarning}
+                            onDismissMassedWarning={() => setMassedPracticeWarning(false)}
+                            onSwitchToInterleaved={() => {
+                                tracker.activeReviewFilter = null;
+                                setMassedPracticeWarning(false);
+                                tracker.consecutiveSameTagCount = 0;
+                                tracker._startReviewSession();
+                            }}
                             onShowAnswer={() => {
                                 safeFlushSync(() => {
                                     setIsAnswerShown(true);
@@ -1351,6 +1883,18 @@ export class Tracker {
     currentApproachText: string;
     /** In-memory cache of current tags text input. */
     currentTagsText: string;
+    /** In-memory cache of current time complexity input. */
+    currentTimeComplexity: string;
+    /** In-memory cache of current space complexity input. */
+    currentSpaceComplexity: string;
+    /** In-memory cache of current trigger cue input. */
+    currentTriggerCue: string;
+    /** In-memory cache of current mental model input. */
+    currentMentalModel: string;
+    /** Consecutive review count sharing the same primary tag in the current session. */
+    consecutiveSameTagCount: number;
+    /** Primary tag ID of the most recently rated card in the current session. */
+    lastReviewedPrimaryTag: string | null;
 
     /** Component element references. */
     approachInputRef: RefObject<HTMLTextAreaElement | null> | null;
@@ -1379,6 +1923,12 @@ export class Tracker {
         this.isMounted = false;
         this.currentApproachText = '';
         this.currentTagsText = '';
+        this.currentTimeComplexity = '';
+        this.currentSpaceComplexity = '';
+        this.currentTriggerCue = '';
+        this.currentMentalModel = '';
+        this.consecutiveSameTagCount = 0;
+        this.lastReviewedPrimaryTag = null;
         this.approachInputRef = null;
         this.tagsInputRef = null;
         this.launcherRef = null;
@@ -1576,12 +2126,22 @@ export class Tracker {
                     this._appControls.setUrlCards(urlCards);
                     this._appControls.setActiveCardId(this.activeCardId);
 
+                    this._appControls.setHideTagsDuringReview(Boolean(this.state.extensionSettings?.hideTagsDuringReview));
+
                     if (activeCard) {
                         this.currentApproachText = activeCard.approach || '';
                         const tagNames = TagRegistry.hydrate(activeCard.tags || [], this.state.tagRegistry || []);
                         this.currentTagsText = tagNames.join(', ');
+                        this.currentTimeComplexity = activeCard.timeComplexity || '';
+                        this.currentSpaceComplexity = activeCard.spaceComplexity || '';
+                        this.currentTriggerCue = activeCard.triggerCue || '';
+                        this.currentMentalModel = activeCard.mentalModel || '';
                         this._appControls.setApproachText(this.currentApproachText);
                         this._appControls.setTagsText(this.currentTagsText);
+                        this._appControls.setTimeComplexityText(this.currentTimeComplexity);
+                        this._appControls.setSpaceComplexityText(this.currentSpaceComplexity);
+                        this._appControls.setTriggerCueText(this.currentTriggerCue);
+                        this._appControls.setMentalModelText(this.currentMentalModel);
                         if (this.approachInputRef?.current) {
                             this.approachInputRef.current.value = this.currentApproachText;
                         }
@@ -1612,8 +2172,16 @@ export class Tracker {
 
                                 let draftApproach = '';
                                 let draftTags = '';
+                                let draftTc = '';
+                                let draftSc = '';
+                                let draftTrigger = '';
+                                let draftModel = '';
                                 if (typeof draft === 'object' && draft !== null) {
                                     draftApproach = draft.approach || '';
+                                    draftTc = draft.timeComplexity || '';
+                                    draftSc = draft.spaceComplexity || '';
+                                    draftTrigger = draft.triggerCue || '';
+                                    draftModel = draft.mentalModel || '';
                                     if (draft.tags !== undefined) {
                                         draftTags = draft.tags;
                                     } else if (this.utils && typeof this.utils.getAutoTags === 'function') {
@@ -1631,9 +2199,17 @@ export class Tracker {
                                 safeFlushSync(() => {
                                     this.currentApproachText = draftApproach;
                                     this.currentTagsText = draftTags;
+                                    this.currentTimeComplexity = draftTc;
+                                    this.currentSpaceComplexity = draftSc;
+                                    this.currentTriggerCue = draftTrigger;
+                                    this.currentMentalModel = draftModel;
                                     if (this._appControls) {
                                         this._appControls.setApproachText(draftApproach);
                                         this._appControls.setTagsText(draftTags);
+                                        this._appControls.setTimeComplexityText(draftTc);
+                                        this._appControls.setSpaceComplexityText(draftSc);
+                                        this._appControls.setTriggerCueText(draftTrigger);
+                                        this._appControls.setMentalModelText(draftModel);
                                     }
                                     if (this.approachInputRef?.current) {
                                         this.approachInputRef.current.value = draftApproach;
@@ -1792,6 +2368,10 @@ export class Tracker {
                 if (card) {
                     card.approach = text;
                     card.tags = this.resolveTagIds(tagsText);
+                    card.timeComplexity = this.currentTimeComplexity.trim();
+                    card.spaceComplexity = this.currentSpaceComplexity.trim();
+                    card.triggerCue = this.currentTriggerCue.trim();
+                    card.mentalModel = this.currentMentalModel.trim();
                     this.saveCards();
                 }
             } else {
@@ -1803,7 +2383,14 @@ export class Tracker {
                             return;
                         }
                         const drafts = res.approachDrafts || {};
-                        drafts[targetCleanUrl] = { approach: text, tags: tagsText };
+                        drafts[targetCleanUrl] = {
+                            approach: text,
+                            tags: tagsText,
+                            timeComplexity: this.currentTimeComplexity.trim(),
+                            spaceComplexity: this.currentSpaceComplexity.trim(),
+                            triggerCue: this.currentTriggerCue.trim(),
+                            mentalModel: this.currentMentalModel.trim()
+                        };
                         chrome.storage.local.set({ approachDrafts: drafts }, () => {
                             if (chrome.runtime.lastError) {
                                 const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
@@ -1835,6 +2422,10 @@ export class Tracker {
             let due = (this.state.cards || []).filter((c: Card) => c && c.due <= now);
             if (filterTag && filterTag !== '__all__') {
                 due = due.filter((c: Card) => c.tags && c.tags.includes(filterTag));
+                return due.sort((a: Card, b: Card) => a.due - b.due);
+            }
+            if (this.state.extensionSettings?.interleaveReviewQueue !== false) {
+                return interleaveDueCards(due, this.state.tagRegistry);
             }
             return due.sort((a: Card, b: Card) => a.due - b.due);
         } catch (err) {
@@ -1944,6 +2535,12 @@ export class Tracker {
 
             this.totalToReview = dueCards.length;
             this.reviewIndex = 0;
+            this.consecutiveSameTagCount = 0;
+            this.lastReviewedPrimaryTag = null;
+            if (this._appControls) {
+                this._appControls.setMassedPracticeWarning(false);
+                this._appControls.setPendingLapseCardId(null);
+            }
             this.showCard();
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1986,6 +2583,9 @@ export class Tracker {
                     this._appControls.setReviewIndex(this.reviewIndex);
                     this._appControls.setTotalToReview(this.totalToReview);
                     this._appControls.setIsAnswerShown(false);
+                    this._appControls.setRecallAttempt('');
+                    this._appControls.setPreConfidence(null);
+                    this._appControls.setSelectedLapseReason(null);
                 }
             });
         } catch (err) {
@@ -2013,9 +2613,60 @@ export class Tracker {
     }
 
     /**
-     * Displays a transient post-review feedback banner with daily goal progress.
+     * Persists Blind Mode (hideTagsDuringReview) preference to extensionSettings.
      */
-    showReviewFeedback(): void {
+    setBlindMode(enabled: boolean): void {
+        try {
+            this.state.extensionSettings = {
+                ...(this.state.extensionSettings || {}),
+                hideTagsDuringReview: enabled
+            };
+            if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+                chrome.storage.local.get(['extensionSettings'], (res: StorageData) => {
+                    try {
+                        const nextSettings: ExtensionSettings = {
+                            ...(res?.extensionSettings || {}),
+                            hideTagsDuringReview: enabled
+                        };
+                        chrome.storage.local.set({ extensionSettings: nextSettings });
+                    } catch { }
+                });
+            }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to update Blind Mode setting: ${errorMessage}`, { err });
+        }
+    }
+
+    /**
+     * Attaches a diagnostic lapse reason to the most recent ReviewLog entry of a card.
+     */
+    recordLapseReasonForCard(cardId: string, reason: string): void {
+        try {
+            const card = (this.state.cards || []).find((c: Card) => c.id === cardId);
+            if (!card || !Array.isArray(card.historyLog) || card.historyLog.length === 0) return;
+            const lastLog = card.historyLog[card.historyLog.length - 1];
+            if (typeof lastLog === 'object' && lastLog !== null) {
+                lastLog.lapseReason = reason;
+                this.saveCards();
+            }
+            if (this._appControls) {
+                safeFlushSync(() => {
+                    this._appControls?.setPendingLapseCardId(null);
+                    const label = LAPSE_REASONS.find(r => r.id === reason)?.label || reason;
+                    this._appControls?.setFeedbackMsg(`Lapse tagged: ${label}`);
+                });
+            }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to record lapse reason: ${errorMessage}`, { cardId, reason, err });
+        }
+    }
+
+    /**
+     * Displays a transient post-review feedback banner with daily goal progress and cognitive reframing.
+     */
+    showReviewFeedback(rating?: number, preConfidence?: 1 | 2 | 3 | null): void {
         try {
             if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
             chrome.storage.local.get(['fsrsActivity', 'dailyGoalTarget'], (res: StorageData & { dailyGoalTarget?: number }) => {
@@ -2027,7 +2678,13 @@ export class Tracker {
                     const todayCount = activity[dateString] || 1;
 
                     let msg = `✨ Review saved • ${todayCount} today`;
-                    if (todayCount === target) {
+                    if (preConfidence === 3 && rating === 1) {
+                        msg = `⚠️ Illusion of Knowing: High confidence vs Again — resetting to rebuild stability • ${todayCount} today`;
+                    } else if (rating === 1) {
+                        msg = `💪 Struggle strengthens reconsolidation — scheduled for a closer follow-up • ${todayCount} today`;
+                    } else if (rating === 2) {
+                        msg = `🧠 Effortful recall builds durable memory — desirable difficulty • ${todayCount} today`;
+                    } else if (todayCount === target) {
                         msg = `🎯 Daily goal reached! (${todayCount}/${target})`;
                     } else if (todayCount > target) {
                         msg = `⭐ Goal completed! (${todayCount}/${target} today)`;
@@ -2078,7 +2735,12 @@ export class Tracker {
         }
     }
 
-    handleRating(card: Card, rating: number, timeTaken: number = 0): void {
+    handleRating(
+        card: Card,
+        rating: number,
+        timeTaken: number = 0,
+        metadata?: { lapseReason?: string; preConfidence?: 1 | 2 | 3 }
+    ): void {
         try {
             const index = this.state.cards.findIndex((c: Card) => c.id === card.id);
             if (index === -1) return;
@@ -2095,12 +2757,33 @@ export class Tracker {
                 }
             }
 
-            this.state.cards[index] = this.state.scheduler.reviewCard(card, rating, customWeightsToApply, Date.now(), timeTaken);
+            this.state.cards[index] = metadata !== undefined
+                ? this.state.scheduler.reviewCard(card, rating, customWeightsToApply, Date.now(), timeTaken, metadata)
+                : this.state.scheduler.reviewCard(card, rating, customWeightsToApply, Date.now(), timeTaken);
             (this.state.cards[index] as Card & { lastRating?: number }).lastRating = rating;
+
+            // Track consecutive same-tag reviews for massed-practice alert (TASK-012)
+            const primaryTag = card.tags && card.tags.length > 0 ? card.tags[0] : null;
+            if (primaryTag && primaryTag === this.lastReviewedPrimaryTag) {
+                this.consecutiveSameTagCount += 1;
+            } else {
+                this.lastReviewedPrimaryTag = primaryTag;
+                this.consecutiveSameTagCount = primaryTag ? 1 : 0;
+            }
+            if (this._appControls) {
+                if (this.consecutiveSameTagCount > MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD) {
+                    this._appControls.setMassedPracticeWarning(true);
+                }
+                if ((rating === 1 || rating === 2) && !metadata?.lapseReason) {
+                    this._appControls.setPendingLapseCardId(card.id);
+                } else {
+                    this._appControls.setPendingLapseCardId(null);
+                }
+            }
 
             this.saveCards();
             this.logReviewActivity();
-            this.showReviewFeedback();
+            this.showReviewFeedback(rating, metadata?.preConfidence);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to handle card rating: ${errorMessage}`, { cardId: card.id, rating, err });
@@ -2144,6 +2827,10 @@ export class Tracker {
                     const tagsVal = this.tagsInputRef?.current ? this.tagsInputRef.current.value : this.currentTagsText;
                     this.state.cards[index].approach = text;
                     this.state.cards[index].tags = this.resolveTagIds(tagsVal);
+                    this.state.cards[index].timeComplexity = this.currentTimeComplexity.trim();
+                    this.state.cards[index].spaceComplexity = this.currentSpaceComplexity.trim();
+                    this.state.cards[index].triggerCue = this.currentTriggerCue.trim();
+                    this.state.cards[index].mentalModel = this.currentMentalModel.trim();
                     this.saveCards();
 
                     safeFlushSync(() => {
@@ -2188,6 +2875,10 @@ export class Tracker {
                 if (index > -1) {
                     this.state.cards[index].approach = currentText;
                     this.state.cards[index].tags = this.resolveTagIds(currentTagsText);
+                    this.state.cards[index].timeComplexity = this.currentTimeComplexity.trim();
+                    this.state.cards[index].spaceComplexity = this.currentSpaceComplexity.trim();
+                    this.state.cards[index].triggerCue = this.currentTriggerCue.trim();
+                    this.state.cards[index].mentalModel = this.currentMentalModel.trim();
                     this.saveCards();
                 }
                 chrome.runtime.sendMessage({
@@ -2209,7 +2900,14 @@ export class Tracker {
                             return;
                         }
                         const drafts = res.approachDrafts || {};
-                        drafts[targetCleanUrl] = { approach: currentText, tags: currentTagsText };
+                        drafts[targetCleanUrl] = {
+                            approach: currentText,
+                            tags: currentTagsText,
+                            timeComplexity: this.currentTimeComplexity.trim(),
+                            spaceComplexity: this.currentSpaceComplexity.trim(),
+                            triggerCue: this.currentTriggerCue.trim(),
+                            mentalModel: this.currentMentalModel.trim()
+                        };
                         chrome.storage.local.set({ approachDrafts: drafts }, () => {
                             try {
                                 if (chrome.runtime.lastError) {
@@ -2282,6 +2980,10 @@ export class Tracker {
                 if (index > -1) {
                     this.state.cards[index].approach = approach;
                     this.state.cards[index].tags = parsedTags;
+                    this.state.cards[index].timeComplexity = this.currentTimeComplexity.trim();
+                    this.state.cards[index].spaceComplexity = this.currentSpaceComplexity.trim();
+                    this.state.cards[index].triggerCue = this.currentTriggerCue.trim();
+                    this.state.cards[index].mentalModel = this.currentMentalModel.trim();
                     this.state.cards[index] = this.state.scheduler.reviewCard(this.state.cards[index], rating, customWeights);
                     (this.state.cards[index] as Card & { lastRating?: number }).lastRating = rating;
                     this.activeCardId = existingId;
@@ -2289,6 +2991,10 @@ export class Tracker {
             } else {
                 let newCard = this.state.scheduler.createCard(problemTitle, targetCleanUrl, "", approach, parsedTags);
                 newCard.id = generateCardId();
+                newCard.timeComplexity = this.currentTimeComplexity.trim();
+                newCard.spaceComplexity = this.currentSpaceComplexity.trim();
+                newCard.triggerCue = this.currentTriggerCue.trim();
+                newCard.mentalModel = this.currentMentalModel.trim();
                 newCard = this.state.scheduler.reviewCard(newCard, rating, customWeights);
                 (newCard as Card & { lastRating?: number }).lastRating = rating;
                 this.state.cards.push(newCard);
@@ -2389,6 +3095,8 @@ if (typeof module !== 'undefined' && module.exports) {
     (module.exports as any).TrackerTagPicker = TrackerTagPicker;
     (module.exports as any).TrackerOverlay = TrackerOverlay;
     (module.exports as any).TrackerApp = TrackerApp;
+    (module.exports as any).SOLVE_IT_TEMPLATE = SOLVE_IT_TEMPLATE;
+    (module.exports as any).LAPSE_REASONS = LAPSE_REASONS;
 }
 
 export default Tracker;
