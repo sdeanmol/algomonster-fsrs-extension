@@ -899,6 +899,50 @@ describe('BackgroundServiceWorker', () => {
       expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ success: true, dueCount: 1 }));
     });
   });
+
+  describe('Optimal retrievability window notifications (TASK-019)', () => {
+    it('includes optimal 80-92% recall window count in checkDueCards notification message', async () => {
+      const now = Date.now();
+      const tenDaysMs = 10 * 24 * 60 * 60 * 1000;
+      const optimalCard = {
+        id: 'opt-1',
+        problemTitle: 'Optimal Card',
+        problemUrl: 'https://leetcode.com/problems/opt-1',
+        due: now - 1000,
+        stability: 10,
+        difficulty: 5,
+        elapsed_days: 10,
+        scheduled_days: 10,
+        learning_steps: 0,
+        reps: 2,
+        lapses: 0,
+        state: 2,
+        last_review: now - tenDaysMs,
+        tags: ['dp'],
+        historyLog: [{ rating: 3, date: now - tenDaysMs }]
+      };
+
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const data = {
+          notificationSettings: { enabled: true, frequency: '30', priority: '2', requireInteraction: true },
+          fsrsCards: [optimalCard],
+          whitelistedWebsites: [{ domain: 'algo.monster' }]
+        };
+        if (typeof cb === 'function') cb(data);
+        return Promise.resolve(data);
+      });
+
+      await worker.checkDueCards('manual');
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(
+        101,
+        expect.objectContaining({
+          action: 'show_custom_notification',
+          message: expect.stringContaining('1 in optimal 80–92% recall window')
+        }),
+        expect.any(Function)
+      );
+    });
+  });
 });
 });
 

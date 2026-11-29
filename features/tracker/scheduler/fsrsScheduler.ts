@@ -40,6 +40,16 @@ function getLogger(): AppLogger {
 }
 
 /**
+ * Optional cognitive/diagnostic metadata attached to a review log entry.
+ */
+export interface ReviewLogMetadata {
+    /** Diagnostic failure mode recorded when rating Again or Hard */
+    lapseReason?: string;
+    /** Pre-reveal metacognitive confidence rating (1=Low, 2=Medium, 3=High) */
+    preConfidence?: 1 | 2 | 3;
+}
+
+/**
  * Concrete FSRS scheduling algorithm engine wrapping `ts-fsrs`.
  */
 export class FsrsScheduler extends AbstractScheduler {
@@ -135,10 +145,18 @@ export class FsrsScheduler extends AbstractScheduler {
      * @param {number[] | null} [customWeights=null] - Optional 17-parameter weights override.
      * @param {number} [now=Date.now()] - Timestamp of the review.
      * @param {number | null} [timeTaken=null] - Optional elapsed active review duration in milliseconds.
+     * @param {ReviewLogMetadata} [metadata] - Optional diagnostic lapse reason and pre-reveal confidence.
      * @returns {Card} New card instance updated with recalculated FSRS metrics and scheduled due timestamp.
      * @throws {Error} If `card` argument is missing.
      */
-    reviewCard(card?: Card, rating: Rating | number = Rating.Good, customWeights: number[] | null = null, now: number = Date.now(), timeTaken: number | null = null): Card {
+    reviewCard(
+        card?: Card,
+        rating: Rating | number = Rating.Good,
+        customWeights: number[] | null = null,
+        now: number = Date.now(),
+        timeTaken: number | null = null,
+        metadata?: ReviewLogMetadata
+    ): Card {
         if (!card) {
             throw new Error("Card is required for reviewCard");
         }
@@ -152,7 +170,7 @@ export class FsrsScheduler extends AbstractScheduler {
 
         // Step 2: Check for rapid re-review algorithmic debouncing (< 1 minute window).
         // If debounced or corrected within 1 minute, _handleAlgorithmicDebounce returns the updated card directly.
-        const debouncedCard = this._handleAlgorithmicDebounce(card, rating, customWeights, now, timeTaken, lastReview);
+        const debouncedCard = this._handleAlgorithmicDebounce(card, rating, customWeights, now, timeTaken, lastReview, metadata);
         if (debouncedCard) {
             return debouncedCard;
         }
@@ -161,7 +179,7 @@ export class FsrsScheduler extends AbstractScheduler {
         const newCard: Card = { ...card };
         newCard.previousDue = card.due;
         newCard.historyLog = newCard.historyLog ? [...newCard.historyLog] : [];
-        newCard.historyLog.push(this._createReviewLogEntry(card, rating, now, timeTaken));
+        newCard.historyLog.push(this._createReviewLogEntry(card, rating, now, timeTaken, metadata));
 
         // Step 4: Compute next FSRS state metrics (stability, difficulty, reps, lapses, due date) using ts-fsrs
         try {
@@ -192,7 +210,8 @@ export class FsrsScheduler extends AbstractScheduler {
         customWeights: number[] | null,
         now: number,
         timeTaken: number | null,
-        lastReview: number | null
+        lastReview: number | null,
+        metadata?: ReviewLogMetadata
     ): Card | null {
         // Step 2a: Bypass debouncing if card has never been reviewed or review occurred outside the 1-minute window
         if (lastReview === null || (now - lastReview) >= ALGORITHMIC_DEBOUNCE_WINDOW_MS) {
@@ -225,9 +244,15 @@ export class FsrsScheduler extends AbstractScheduler {
             if (logger) {
                 logger.debug('FSRS', `Algorithmic Debounce: Suppressing duplicate rapid review rating (${rating}) for card ${card.id}`);
             }
-            if (timeTaken !== null && typeof lastLog === 'object' && lastLog !== null) {
+            const hasMetaUpdate = metadata?.lapseReason !== undefined || metadata?.preConfidence !== undefined;
+            if ((timeTaken !== null || hasMetaUpdate) && typeof lastLog === 'object' && lastLog !== null) {
                 const updatedCard = { ...card };
-                const updatedLog = { ...lastLog, duration: ((lastLog.duration as number) || 0) + timeTaken };
+                const updatedLog: ReviewLog = {
+                    ...lastLog,
+                    ...(timeTaken !== null ? { duration: ((lastLog.duration as number) || 0) + timeTaken } : {}),
+                    ...(metadata?.lapseReason !== undefined ? { lapseReason: metadata.lapseReason } : {}),
+                    ...(metadata?.preConfidence !== undefined ? { preConfidence: metadata.preConfidence } : {})
+                };
                 updatedCard.historyLog = [...(card.historyLog.slice(0, -1)), updatedLog];
                 return updatedCard;
             }
@@ -270,18 +295,19 @@ export class FsrsScheduler extends AbstractScheduler {
         }
 
         // Re-execute reviewCard starting from restored baseCard state with the newly selected rating
-        return this.reviewCard(baseCard, rating, customWeights, now, timeTaken);
+        return this.reviewCard(baseCard, rating, customWeights, now, timeTaken, metadata);
     }
 
     /**
-     * Constructs a review history log entry containing rating, date, duration, and preState snapshot.
+     * Constructs a review history log entry containing rating, date, duration, optional metadata, and preState snapshot.
      * Storing preState allows seamless rollbacks/corrections if a user changes their rating within 1 minute.
      */
     private _createReviewLogEntry(
         card: Card,
         rating: Rating | number,
         now: number,
-        timeTaken: number | null
+        timeTaken: number | null,
+        metadata?: ReviewLogMetadata
     ): ReviewLog {
         const logEntry: ReviewLog = {
             rating,
@@ -301,6 +327,12 @@ export class FsrsScheduler extends AbstractScheduler {
         };
         if (timeTaken !== null) {
             logEntry.duration = timeTaken;
+        }
+        if (metadata?.lapseReason !== undefined) {
+            logEntry.lapseReason = metadata.lapseReason;
+        }
+        if (metadata?.preConfidence !== undefined) {
+            logEntry.preConfidence = metadata.preConfidence;
         }
         return logEntry;
     }

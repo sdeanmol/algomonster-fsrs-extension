@@ -296,4 +296,43 @@ describe('FsrsScheduler', () => {
       expect(fsrs.isGraduated({ state: State.Learning, stability: 25 } as Card)).toBe(false);
     });
   });
+
+  describe('reviewCard metadata (TASK-006 & TASK-007)', () => {
+    it('records optional lapseReason and preConfidence on reviewCard without breaking existing callers', () => {
+      const now = 1_700_000_000_000;
+      const card = fsrs.createCard('Two Sum', 'https://leetcode.com/problems/two-sum');
+      const reviewed = fsrs.reviewCard(card, Rating.Again, null, now, 12000, {
+        lapseReason: 'wrong_pattern',
+        preConfidence: 3
+      });
+
+      const lastEntry = reviewed.historyLog![reviewed.historyLog!.length - 1];
+      expect(lastEntry.rating).toBe(Rating.Again);
+      expect(lastEntry.duration).toBe(12000);
+      expect(lastEntry.lapseReason).toBe('wrong_pattern');
+      expect(lastEntry.preConfidence).toBe(3);
+    });
+
+    it('preserves metadata across 1-minute debounce rating correction and updates on duplicate rating', () => {
+      const now = 1_700_000_000_000;
+      const card = fsrs.createCard('Valid Parentheses', 'https://leetcode.com/problems/valid-parentheses');
+
+      // Initial review
+      const first = fsrs.reviewCard(card, Rating.Good, null, now, 5000, { preConfidence: 2 });
+      // Duplicate rating within 1 minute adding lapseReason/preConfidence update
+      const dup = fsrs.reviewCard(first, Rating.Good, null, now + 5000, 1000, { preConfidence: 3 });
+      expect(dup.historyLog!.length).toBe(first.historyLog!.length);
+      expect(dup.historyLog![dup.historyLog!.length - 1].preConfidence).toBe(3);
+
+      // Corrected rating within 1 minute (Good -> Again) with lapseReason
+      const corrected = fsrs.reviewCard(dup, Rating.Again, null, now + 10000, 2000, {
+        lapseReason: 'edge_case',
+        preConfidence: 1
+      });
+      const latest = corrected.historyLog![corrected.historyLog!.length - 1];
+      expect(latest.rating).toBe(Rating.Again);
+      expect(latest.lapseReason).toBe('edge_case');
+      expect(latest.preConfidence).toBe(1);
+    });
+  });
 });

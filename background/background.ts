@@ -37,6 +37,7 @@ import {
 } from '../features/common/constants';
 import { BROWSER_CONFIG } from '../features/common/browserConfig';
 import { ActionService, CommandActionId } from '../features/common/services/actionService';
+import { FsrsScheduler } from '@tracker/scheduler/fsrsScheduler';
 
 (self as unknown as { onerror: (message: string | Event, source?: string, lineno?: number, colno?: number, error?: Error) => boolean }).onerror = function (message: string | Event, source?: string, lineno?: number, colno?: number, error?: Error) {
     try {
@@ -731,7 +732,7 @@ export class AlgoRecallBackground {
         }
         this.isCheckingDueCards = true;
         try {
-            const result = (await chrome.storage.local.get(['fsrsCards', 'tagRegistry', 'notificationSettings', 'whitelistedWebsites', 'lastNotificationTime'])) as StorageData & {
+            const result = (await chrome.storage.local.get(['fsrsCards', 'tagRegistry', 'notificationSettings', 'whitelistedWebsites', 'lastNotificationTime', 'fsrsGlobalParams'])) as StorageData & {
                 notificationSettings?: NotificationSettings;
                 whitelistedWebsites?: WhitelistedWebsite[];
                 lastNotificationTime?: number;
@@ -810,9 +811,21 @@ export class AlgoRecallBackground {
                     .slice(0, 3) // top 3 tags
                     .map(([tag, count]) => `${count} ${tag}`);
 
-                const groupMessage = tagStrs.length > 0
+                const scheduler = new FsrsScheduler(result.fsrsGlobalParams || null);
+                let optimalWindowCount = 0;
+                for (const c of dueCards) {
+                    const retrievability = scheduler.getRetrievability(c, now);
+                    if (retrievability >= 0.80 && retrievability <= 0.92) {
+                        optimalWindowCount++;
+                    }
+                }
+
+                const optimalSuffix = optimalWindowCount > 0
+                    ? ` (${optimalWindowCount} in optimal 80–92% recall window)`
+                    : '';
+                const groupMessage = (tagStrs.length > 0
                     ? `You have ${tagStrs.join(', ')} patterns ready for review.`
-                    : `You have ${dueCards.length} pattern(s) ready for review.`;
+                    : `You have ${dueCards.length} pattern(s) ready for review.`) + optimalSuffix;
 
                 // Record the time of this notification to enforce intervals across MV3 service worker restarts
                 await chrome.storage.local.set({ lastNotificationTime: Date.now() });

@@ -56,6 +56,10 @@ export interface ReviewLog {
     duration?: number;
     /** Card's learning state (`New`, `Learning`, `Review`, `Relearning`) at the time of review */
     state?: State;
+    /** Diagnostic failure mode recorded when rating Again or Hard */
+    lapseReason?: 'wrong_pattern' | 'edge_case' | 'implementation' | 'complexity' | 'forgot_invariant' | string;
+    /** Pre-reveal metacognitive confidence rating (1=Low/Guessing, 2=Medium, 3=High/Certain) */
+    preConfidence?: 1 | 2 | 3;
     /** Additional metadata or custom fields stored alongside the review */
     [key: string]: unknown;
 }
@@ -113,6 +117,14 @@ export interface Card extends FSRSCardState {
     previousDue?: number;
     /** Most recent user rating submitted for this card */
     lastRating?: number;
+    /** Problem signal or constraint that triggers pattern recognition */
+    triggerCue?: string;
+    /** Core algorithmic pattern or invariant mental model */
+    mentalModel?: string;
+    /** Linked confusable counterpart card IDs for discrimination practice */
+    confusableCardIds?: string[];
+    /** Concise plain-English summary of the core insight without code syntax */
+    plainSummary?: string;
     /** Extensible metadata key-value store */
     [key: string]: unknown;
 }
@@ -306,6 +318,12 @@ export interface ExtensionSettings {
     showMarkerPopup?: boolean;
     /** Whether to display the floating launcher button on target problem pages */
     showLauncher?: boolean;
+    /** Whether to require a recall generation attempt before revealing the approach */
+    requireGenerationBeforeReveal?: boolean;
+    /** Whether to interleave due cards across topics during review sessions */
+    interleaveReviewQueue?: boolean;
+    /** Whether to hide topic tags until the approach is revealed (Blind Mode) */
+    hideTagsDuringReview?: boolean;
 }
 
 /**
@@ -405,6 +423,38 @@ export interface TagEntry {
 }
 
 /**
+ * Post-Pomodoro structured reflection journal entry combining retrieval and elaboration.
+ */
+export interface ReflectionEntry {
+    /** Unique identifier for this reflection entry */
+    id: string;
+    /** Unix timestamp (milliseconds) when the reflection was recorded */
+    timestamp: number;
+    /** Duration of the completed focus session in minutes */
+    focusDurationMinutes: number;
+    /** What pattern or concept clicked during the session */
+    whatClicked: string;
+    /** What tripped the learner up or what to try next */
+    whatToImprove: string;
+    /** Extensible reflection properties */
+    [key: string]: unknown;
+}
+
+/**
+ * Curriculum mastery goal and prerequisite ordering for a single topic tag.
+ */
+export interface TopicGoal {
+    /** Tag UUID (from `tagRegistry`) or tag name */
+    tagId: string;
+    /** Target FSRS retention rate (e.g., 0.85 or 85) */
+    targetRetention: number;
+    /** Curriculum ordering index */
+    order: number;
+    /** Tag IDs of prerequisite topics that should be mastered first */
+    prerequisiteTagIds: string[];
+}
+
+/**
  * Root schema definition for all entities persisted in `chrome.storage.local`.
  */
 export interface StorageData {
@@ -446,6 +496,10 @@ export interface StorageData {
     unlockedAchievements?: string[];
     /** Consolidated user settings wrapper */
     userSettings?: UserSettings;
+    /** Post-Pomodoro reflection journal entries */
+    reflectionLogs?: ReflectionEntry[];
+    /** Curriculum topic mastery goals and prerequisite ordering */
+    topicGoals?: TopicGoal[];
     /** Extensible storage properties */
     [key: string]: unknown;
 }

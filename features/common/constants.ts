@@ -95,6 +95,12 @@ export const RATING_UI_DEBOUNCE_MS = 400;
 /** Time window in milliseconds (1 minute) to ignore duplicate review rating requests */
 export const ALGORITHMIC_DEBOUNCE_WINDOW_MS = 60 * 1000;
 
+/** Consecutive same-tag reviews threshold triggering a massed-practice interleaving alert */
+export const MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD = 5;
+
+/** Time window in milliseconds (4 hours) below which repeated Review-state reviews count as massed practice */
+export const MASSED_PRACTICE_WINDOW_MS = 4 * 60 * 60 * 1000;
+
 /** Default factory-whitelisted algorithmic coding platforms */
 export const DEFAULT_WHITELISTED_WEBSITES = [
     { domain: "algo.monster", name: "AlgoMonster" },
