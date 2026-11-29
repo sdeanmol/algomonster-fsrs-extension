@@ -44,9 +44,9 @@ export function OverviewTabContent(): JSX.Element {
             </div>
 
             <div id="learning-science-section" className="card card-accent" style={{ marginBottom: '20px', borderLeft: '4px solid var(--md-primary)' }}>
-                <h3>🧠 Why AlgoRecall Feels Harder (And Works Better)</h3>
+                <h3>🧠 The Science Behind Smarter, Longer-Lasting Recall</h3>
                 <p className="mb-2" style={{ fontSize: '13px', color: 'var(--md-text-med)' }}>
-                    Effective learning often feels slower and less comfortable than passive re-reading or massed cramming. AlgoRecall is built on cognitive science principles from <em>Make It Stick</em>:
+                    Effective learning often feels slower and less comfortable than passive re-reading or massed cramming. AlgoRecall is built on proven cognitive science principles:
                 </p>
                 <div className="grid-3">
                     <div className="card" style={{ padding: '12px' }}>

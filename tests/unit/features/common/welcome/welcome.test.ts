@@ -98,11 +98,10 @@ describe('OnboardingWelcome & WelcomeApp', () => {
       expect(window.location.href).toBe('../help/help.html');
     });
 
-    it('UX-007: renders step 4 with extension pinning guide and LeetCode start practicing link', () => {
+    it('UX-007: renders step 4 with extension pinning guide and documentation link', () => {
       expect(container.querySelector('#step-4')).not.toBeNull();
       expect(container.textContent).toContain('Pin Extension & Start Practicing!');
-      expect(container.querySelector('#start-practicing-btn')).not.toBeNull();
-      expect(container.querySelector('#start-practicing-btn')?.getAttribute('href')).toBe('https://leetcode.com/problemset/all/');
+      expect(container.querySelector('#start-practicing-btn')).toBeNull();
       expect(container.querySelector('#welcome-docs-link')).not.toBeNull();
       expect(container.querySelector('#welcome-pin-instructions')).not.toBeNull();
     });
@@ -281,13 +280,9 @@ describe('OnboardingWelcome & WelcomeApp', () => {
       expect(window.close).toHaveBeenCalled();
     });
 
-    it('TASK-024: renders cognitive science callout in Step 2 without hardcoded store URLs', () => {
+    it('does not render welcome-learning-science callout in Step 2', () => {
       const callout = document.getElementById('welcome-learning-science');
-      expect(callout).not.toBeNull();
-      expect(callout?.textContent).toContain('Why AlgoRecall Feels Harder (And Works Better)');
-      expect(callout?.textContent).toContain('Desirable Difficulties');
-      expect(callout?.textContent).toContain('Interleaving');
-      expect(callout?.textContent).toContain('Familiarity Trap');
+      expect(callout).toBeNull();
     });
   });
 });

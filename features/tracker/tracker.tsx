@@ -991,11 +991,11 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
                             id="fsrs-insert-template-btn"
                             type="button"
                             class="fsrs-secondary-btn"
-                            title="Insert Solve-It Template"
-                            aria-label="Insert Solve-It Template"
+                            title="Insert Structured Template"
+                            aria-label="Insert Structured Template"
                             onClick={onInsertTemplate}
                         >
-                            Insert Solve-It Template
+                            Insert Structured Template
                         </button>
                         <button
                             id="fsrs-fullscreen-btn"
@@ -1536,7 +1536,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const handleInsertTemplate = () => {
         const currentVal = tracker.approachInputRef?.current ? tracker.approachInputRef.current.value : approachText;
         if (currentVal.trim().length > 0) {
-            if (!confirm('Existing notes detected. Click OK to replace with the Solve-It template, or Cancel to keep your notes.')) {
+            if (!confirm('Existing notes detected. Click OK to replace with the structured template, or Cancel to keep your notes.')) {
                 return;
             }
         }
@@ -1720,11 +1720,11 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 id="fsrs-insert-template-btn"
                                 type="button"
                                 class="fsrs-secondary-btn"
-                                title="Insert Solve-It Template"
-                                aria-label="Insert Solve-It Template"
+                                title="Insert Structured Template"
+                                aria-label="Insert Structured Template"
                                 onClick={handleInsertTemplate}
                             >
-                                Insert Solve-It Template
+                                Insert Structured Template
                             </button>
                             <button
                                 id="fsrs-fullscreen-btn"

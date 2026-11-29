@@ -407,9 +407,20 @@ export function TopicMasteryRoadmap({
     const [tagInput, setTagInput] = useState('');
     const [targetInput, setTargetInput] = useState(85);
     const [prereqInput, setPrereqInput] = useState('');
+    const [isTagDropdownOpen, setIsTagDropdownOpen] = useState(false);
 
-    const sortedGoals = [...topicGoals].sort((a, b) => a.order - b.order);
+    const sortedGoals = [...topicGoals].sort(
+        (a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER)
+    );
     const now = Date.now();
+
+    const filteredTags = useMemo(() => {
+        const query = tagInput.trim().toLowerCase();
+        const unique = Array.from(new Set(availableTags.filter(t => t && t !== '(deleted)')));
+        unique.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+        if (!query) return unique;
+        return unique.filter(tag => tag.toLowerCase().includes(query));
+    }, [availableTags, tagInput]);
 
     const handleAddSubmit = (e: Event) => {
         e.preventDefault();
@@ -425,6 +436,7 @@ export function TopicMasteryRoadmap({
         setTagInput('');
         setTargetInput(85);
         setPrereqInput('');
+        setIsTagDropdownOpen(false);
     };
 
     return (
@@ -437,20 +449,57 @@ export function TopicMasteryRoadmap({
             <form id="add-topic-goal-form" className="roadmap-add-form" onSubmit={handleAddSubmit}>
                 <div className="form-group input-group">
                     <label htmlFor="goal-tag-input">Topic Tag</label>
-                    <input
-                        id="goal-tag-input"
-                        type="text"
-                        className="input-field"
-                        list="roadmap-tag-options"
-                        placeholder="e.g., Arrays, Dynamic Programming"
-                        value={tagInput}
-                        onInput={(e) => setTagInput((e.target as HTMLInputElement).value)}
-                    />
-                    <datalist id="roadmap-tag-options">
-                        {availableTags.map(tag => (
-                            <option key={tag} value={tag} />
-                        ))}
-                    </datalist>
+                    <div className="topic-tag-combobox">
+                        <input
+                            id="goal-tag-input"
+                            type="text"
+                            className="input-field topic-tag-input"
+                            role="combobox"
+                            aria-expanded={isTagDropdownOpen}
+                            aria-controls="topic-tag-dropdown"
+                            aria-autocomplete="list"
+                            autoComplete="off"
+                            placeholder="e.g., Arrays, Dynamic Programming"
+                            value={tagInput}
+                            onFocus={() => setIsTagDropdownOpen(true)}
+                            onBlur={() => setTimeout(() => setIsTagDropdownOpen(false), 150)}
+                            onInput={(e) => {
+                                setTagInput((e.target as HTMLInputElement).value);
+                                setIsTagDropdownOpen(true);
+                            }}
+                        />
+                        <button
+                            type="button"
+                            className="topic-tag-toggle-btn"
+                            aria-label="Toggle topic tag options"
+                            tabIndex={-1}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                setIsTagDropdownOpen(prev => !prev);
+                            }}
+                        >
+                            ▾
+                        </button>
+                        {isTagDropdownOpen && filteredTags.length > 0 && (
+                            <ul id="topic-tag-dropdown" className="topic-tag-dropdown" role="listbox">
+                                {filteredTags.map(tag => (
+                                    <li
+                                        key={tag}
+                                        role="option"
+                                        aria-selected={tagInput === tag}
+                                        className={`topic-tag-option ${tagInput === tag ? 'selected' : ''}`}
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            setTagInput(tag);
+                                            setIsTagDropdownOpen(false);
+                                        }}
+                                    >
+                                        {tag}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                 </div>
                 <div className="form-group input-group">
                     <label htmlFor="goal-target-input">Target Retention (%)</label>
@@ -481,7 +530,7 @@ export function TopicMasteryRoadmap({
                         })}
                     </select>
                 </div>
-                <button type="submit" id="add-goal-btn" className="btn btn-primary">
+                <button type="submit" id="add-goal-btn" className="btn btn-primary roadmap-add-btn">
                     Add Topic Goal
                 </button>
             </form>
@@ -520,6 +569,8 @@ export function TopicMasteryRoadmap({
                                         type="button"
                                         className="btn btn-secondary goal-move-up-btn"
                                         disabled={idx === 0}
+                                        title={idx === 0 ? 'Already at top' : 'Move topic up'}
+                                        aria-label={`Move ${label} up`}
                                         onClick={() => onMoveGoal(goal.tagId, 'up')}
                                     >
                                         ↑
@@ -528,6 +579,8 @@ export function TopicMasteryRoadmap({
                                         type="button"
                                         className="btn btn-secondary goal-move-down-btn"
                                         disabled={idx === sortedGoals.length - 1}
+                                        title={idx === sortedGoals.length - 1 ? 'Already at bottom' : 'Move topic down'}
+                                        aria-label={`Move ${label} down`}
                                         onClick={() => onMoveGoal(goal.tagId, 'down')}
                                     >
                                         ↓
@@ -535,6 +588,7 @@ export function TopicMasteryRoadmap({
                                     <button
                                         type="button"
                                         className="btn btn-danger goal-remove-btn"
+                                        aria-label={`Remove ${label}`}
                                         onClick={() => onRemoveGoal(goal.tagId)}
                                     >
                                         Remove
@@ -774,7 +828,12 @@ export class StudyPlanController {
 
                         this.allCards = result.fsrsCards || [];
                         this.settings = result.studyPlanSettings || null;
-                        this.topicGoals = Array.isArray(result.topicGoals) ? result.topicGoals : [];
+                        this.topicGoals = Array.isArray(result.topicGoals)
+                            ? result.topicGoals
+                                .slice()
+                                .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
+                                .map((g, idx) => ({ ...g, order: idx }))
+                            : [];
                         this.tagRegistry = Array.isArray(result.tagRegistry) ? result.tagRegistry : [];
 
                         if (this.settings && this.settings.isActive) {
@@ -824,7 +883,9 @@ export class StudyPlanController {
      * Reorders a TopicGoal entry up or down in the roadmap.
      */
     moveTopicGoal(tagId: string, direction: 'up' | 'down'): void {
-        const sorted = [...this.topicGoals].sort((a, b) => a.order - b.order);
+        const sorted = [...this.topicGoals].sort(
+            (a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER)
+        );
         const idx = sorted.findIndex(g => g.tagId === tagId);
         if (idx === -1) return;
         const targetIdx = direction === 'up' ? idx - 1 : idx + 1;

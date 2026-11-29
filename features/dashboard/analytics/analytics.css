@@ -615,6 +615,7 @@
 
 .lapse-bar-track {
     flex: 1;
+    min-width: 60px;
     height: 6px;
     background: var(--md-border);
     border-radius: 3px;

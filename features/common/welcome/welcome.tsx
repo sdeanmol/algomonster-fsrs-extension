@@ -362,25 +362,6 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
                             </div>
                         </div>
                     </div>
-                    <div
-                        id="welcome-learning-science"
-                        className="learning-science-callout"
-                        style={{
-                            marginTop: '16px',
-                            padding: '12px 14px',
-                            borderRadius: '10px',
-                            borderLeft: '3px solid var(--md-primary, #4f46e5)',
-                            background: 'rgba(168, 199, 250, 0.08)',
-                            textAlign: 'left'
-                        }}
-                    >
-                        <h3 style={{ margin: '0 0 6px 0', fontSize: '14px' }}>Why AlgoRecall Feels Harder (And Works Better)</h3>
-                        <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', lineHeight: '1.5' }}>
-                            <li><strong>Desirable Difficulties:</strong> Struggling to recall an approach before peeking feels slower, but strengthens long-term memory.</li>
-                            <li><strong>Interleaving:</strong> Mixing topics builds pattern-recognition discrimination instead of short-term cramming fluency.</li>
-                            <li><strong>Avoiding the Familiarity Trap:</strong> Generating your own attempt first prevents mistaking recognition for true interview recall.</li>
-                        </ul>
-                    </div>
                 </div>
 
                 {/* Step 3: Setup Notifications */}
@@ -443,16 +424,6 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
                         </div>
                     </div>
                     <div className="completion-actions" style={{ marginTop: '18px', display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
-                        <a
-                            href="https://leetcode.com/problemset/all/"
-                            target="_blank"
-                            rel="noreferrer"
-                            id="start-practicing-btn"
-                            className="btn btn-primary w-full"
-                            style={{ textAlign: 'center', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                        >
-                            Start Practicing on LeetCode 🚀
-                        </a>
                         <a href="../help/help.html" id="welcome-docs-link" className="btn btn-secondary w-full" style={{ textAlign: 'center', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             Browse Full Help & Documentation 📖
                         </a>

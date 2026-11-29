@@ -49,7 +49,7 @@ export function Toggle({
     };
 
     return (
-        <div className={`toggle-control-group ${className}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div className={`toggle-control-group ${className}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', width: '100%' }}>
             {label && (
                 <div className="toggle-text-label" style={{ display: 'flex', flexDirection: 'column' }}>
                     <label htmlFor={id} style={{ cursor: disabled ? 'not-allowed' : 'pointer', fontWeight: 500 }}>
@@ -62,11 +62,13 @@ export function Toggle({
                     )}
                 </div>
             )}
-            <label className="switch" style={{ position: 'relative', display: 'inline-block', width: '38px', height: '22px' }}>
+            <label className="switch" style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px', flexShrink: 0 }}>
                 <input
                     type="checkbox"
                     id={id}
+                    role="switch"
                     checked={checked}
+                    aria-checked={checked ? 'true' : 'false'}
                     onChange={handleChange}
                     disabled={disabled}
                     style={{ opacity: 0, width: 0, height: 0 }}
@@ -74,15 +76,7 @@ export function Toggle({
                 <span
                     className="slider round"
                     style={{
-                        position: 'absolute',
-                        cursor: disabled ? 'not-allowed' : 'pointer',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: checked ? 'var(--primary-color, #4f46e5)' : '#ccc',
-                        borderRadius: '22px',
-                        transition: '.3s'
+                        cursor: disabled ? 'not-allowed' : 'pointer'
                     }}
                 />
             </label>

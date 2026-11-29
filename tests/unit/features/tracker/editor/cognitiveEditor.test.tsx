@@ -86,7 +86,7 @@ describe('Editor Cognitive Enhancements', () => {
         expect(container.querySelector('#plain-summary-counter')?.textContent).toBe('32/280');
     });
 
-    it('TASK-009: Insert Solve-It Template populates empty notes and confirms before overwriting existing notes', () => {
+    it('TASK-009: Insert Structured Template populates empty notes and confirms before overwriting existing notes', () => {
         const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
         const manager = new EditorManager();
         manager.isCardExisting = true;

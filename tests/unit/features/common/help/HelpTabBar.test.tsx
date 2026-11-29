@@ -53,7 +53,7 @@ describe('HelpTabBar Preact Component', () => {
 
         const scienceSection = container.querySelector('#learning-science-section');
         expect(scienceSection).not.toBeNull();
-        expect(scienceSection?.textContent).toContain('Why AlgoRecall Feels Harder (And Works Better)');
+        expect(scienceSection?.textContent).toContain('The Science Behind Smarter, Longer-Lasting Recall');
         expect(scienceSection?.textContent).toContain('Desirable Difficulties');
         expect(scienceSection?.textContent).toContain('Interleaved Practice');
         expect(scienceSection?.textContent).toContain('Avoiding the Familiarity Trap');

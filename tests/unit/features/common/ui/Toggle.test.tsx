@@ -31,6 +31,13 @@ describe('Toggle Preact Component', () => {
         expect(input).not.toBeNull();
         expect(input.checked).toBe(false);
 
+        const switchEl = container.querySelector('label.switch') as HTMLElement;
+        expect(switchEl.style.width).toBe('44px');
+        expect(switchEl.style.height).toBe('24px');
+
+        const sliderEl = container.querySelector('.slider') as HTMLElement;
+        expect(sliderEl.style.backgroundColor).toBe('');
+
         const label = container.querySelector('label[for="my-toggle"]');
         expect(label?.textContent).toBe('Enable Feature');
 

@@ -466,7 +466,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                     <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                             <label htmlFor="plain-summary-input" style={{ fontSize: '12px' }}>
-                                1-Sentence Core Idea (Feynman Check):
+                                1-Sentence Core Idea (Feynman Check Plain English):
                             </label>
                             <span
                                 id="plain-summary-counter"
@@ -566,7 +566,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                         className="btn btn-secondary btn-sm"
                         onClick={() => props.onInsertTemplate && props.onInsertTemplate()}
                     >
-                        Insert Solve-It Template
+                        Insert Structured Template
                     </button>
                     <button
                         type="button"
@@ -1078,7 +1078,7 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
     const handleInsertTemplate = () => {
         const currentVal = textareaRef.current ? textareaRef.current.value : approach;
         if (currentVal.trim().length > 0) {
-            if (!confirm('Existing notes detected. Click OK to replace with the Solve-It template, or Cancel to keep your notes.')) {
+            if (!confirm('Existing notes detected. Click OK to replace with the structured template, or Cancel to keep your notes.')) {
                 return;
             }
         }
@@ -1356,7 +1356,7 @@ export class EditorManager {
             if (root) {
                 try {
                     render(null, root);
-                } catch {}
+                } catch { }
                 while (root.firstChild) {
                     (root.firstChild as any).remove();
                 }
@@ -1470,7 +1470,7 @@ export class EditorManager {
         }
     }
 
-    bindEvents(): void {}
+    bindEvents(): void { }
 
     /**
      * Persists current markdown text and complexity notes to `chrome.storage.local`.

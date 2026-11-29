@@ -47,6 +47,7 @@ export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = (
                 <tbody>
                     {stats.map(s => {
                         const pct = totalCards > 0 ? Math.round((s.count / totalCards) * 100) : 0;
+                        const retentionPct = Math.min(100, Math.max(0, Math.round(s.trueRetention)));
                         const colorClass = getTagColorClass(s.due);
 
                         return (
@@ -69,7 +70,14 @@ export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = (
                                         <div class="lapse-bar-fill cov-fill" style={{ width: `${pct}%` }} />
                                     </div>
                                 </td>
-                                <td>{s.trueRetention}%</td>
+                                <td class="retrievability-bar-cell">
+                                    <div class="coverage-bar-cell">
+                                        <div class="cov-val">{s.trueRetention}%</div>
+                                        <div class="lapse-bar-track">
+                                            <div class="lapse-bar-fill" style={{ width: `${retentionPct}%` }} />
+                                        </div>
+                                    </div>
+                                </td>
                                 <td>{s.avgStability.toFixed(1)}d</td>
                                 <td class={s.due > 0 ? 'due-alert' : ''}>{s.due}</td>
                             </tr>

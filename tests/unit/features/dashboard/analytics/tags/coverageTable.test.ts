@@ -80,6 +80,7 @@ describe('CoverageTable', () => {
       expect(container?.innerHTML).toContain('tag-color-5'); // due 8
       expect(container?.innerHTML).toContain('tag-color-1'); // due 15
       expect(container?.innerHTML).toContain('tag-color-6'); // due 25
+      expect(document.querySelectorAll('.retrievability-bar-cell .lapse-bar-track').length).toBe(5);
     });
 
     it('handles tag badge click event to open data tab with tag query parameter', () => {

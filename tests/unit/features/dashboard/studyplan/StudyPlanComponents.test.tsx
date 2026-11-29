@@ -311,8 +311,15 @@ describe('StudyPlan Preact Components', () => {
             (items[0].querySelector('.goal-remove-btn') as HTMLButtonElement).click();
             expect(onRemoveGoal).toHaveBeenCalledWith('Arrays');
 
-            // Adding a goal submits form
+            // Custom combobox dropdown opens on focus and selects a tag without <datalist>
+            expect(container.querySelector('datalist')).toBeNull();
             const tagInput = container.querySelector('#goal-tag-input') as HTMLInputElement;
+            tagInput.dispatchEvent(new Event('focus', { bubbles: true }));
+            await Promise.resolve();
+            const dropdownOptions = container.querySelectorAll('#topic-tag-dropdown .topic-tag-option');
+            expect(dropdownOptions.length).toBe(3);
+
+            // Adding a goal submits form
             tagInput.value = 'Binary Search';
             tagInput.dispatchEvent(new Event('input', { bubbles: true }));
             await Promise.resolve();
@@ -347,6 +354,49 @@ describe('StudyPlan Preact Components', () => {
                 expect.objectContaining({ topicGoals: expect.any(Array) }),
                 expect.any(Function)
             );
+        });
+
+        it('reorders topic goals in the DOM when clicking goal-move-up-btn and goal-move-down-btn in StudyPlanApp', async () => {
+            const mockSet = jest.fn();
+            (globalThis as any).chrome = {
+                ...(globalThis as any).chrome,
+                storage: {
+                    local: {
+                        get: jest.fn((_keys: any, cb: any) => cb({
+                            fsrsCards: [],
+                            studyPlanSettings: null,
+                            topicGoals: [
+                                { tagId: 'Arrays', targetRetention: 85, order: 0, prerequisiteTagIds: [] },
+                                { tagId: 'Trees', targetRetention: 80, order: 1, prerequisiteTagIds: [] }
+                            ],
+                            tagRegistry: []
+                        })),
+                        set: mockSet
+                    }
+                },
+                runtime: {}
+            };
+
+            const controller = new StudyPlanController();
+            render(<StudyPlanApp controller={controller} />, container);
+            await new Promise(r => setTimeout(r, 50));
+
+            const getNames = () => Array.from(container.querySelectorAll('.topic-goal-name')).map(el => el.textContent);
+            expect(getNames()).toEqual(['Arrays', 'Trees']);
+
+            // Click move-down on first item (Arrays)
+            const firstDownBtn = container.querySelectorAll('.goal-move-down-btn')[0] as HTMLButtonElement;
+            expect(firstDownBtn.disabled).toBe(false);
+            firstDownBtn.click();
+            await new Promise(r => setTimeout(r, 20));
+            expect(getNames()).toEqual(['Trees', 'Arrays']);
+
+            // Click move-up on second item (Arrays)
+            const secondUpBtn = container.querySelectorAll('.goal-move-up-btn')[1] as HTMLButtonElement;
+            expect(secondUpBtn.disabled).toBe(false);
+            secondUpBtn.click();
+            await new Promise(r => setTimeout(r, 20));
+            expect(getNames()).toEqual(['Arrays', 'Trees']);
         });
     });
 });
