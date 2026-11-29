@@ -62,9 +62,51 @@ export interface DraftEntry {
     timeComplexity?: string;
     /** Big-O space complexity notation (e.g., 'O(1)'). */
     spaceComplexity?: string;
+    /** Problem signal or constraint that triggers pattern recognition. */
+    triggerCue?: string;
+    /** Core algorithmic pattern or invariant mental model. */
+    mentalModel?: string;
+    /** Concise plain-English summary of the core insight without code syntax. */
+    plainSummary?: string;
+    /** Linked confusable counterpart card IDs. */
+    confusableCardIds?: string[];
     /** Catch-all for forward compatibility with future metadata. */
     [key: string]: unknown;
 }
+
+export const SOLVE_IT_TEMPLATE = [
+    '## Problem Signal',
+    '',
+    '## Constraints & Edge Cases',
+    '',
+    '## Decomposition / Invariant',
+    '',
+    '## Complexity & Tradeoffs',
+    ''
+].join('\n');
+
+export const THINKING_PROMPTS: ReadonlyArray<{ id: string; title: string; prompt: string }> = [
+    {
+        id: 'inversion',
+        title: 'Inversion',
+        prompt: 'What input or constraint would guarantee a naive brute-force solution fails or TLEs?'
+    },
+    {
+        id: 'first-principles',
+        title: 'First Principles',
+        prompt: 'What is the irreducible core invariant or data relationship in this problem?'
+    },
+    {
+        id: 'boundary-case',
+        title: 'Boundary / Base Case',
+        prompt: 'What happens on empty input, size 1, duplicates, negative values, or extreme bounds?'
+    },
+    {
+        id: 'time-space-tradeoff',
+        title: 'Time-Space Tradeoff',
+        prompt: 'What extra state or data structure (hash map, heap, monotonic stack, DP) eliminates repeated work?'
+    }
+];
 
 /**
  * Minimal representation of a bookmarked problem entry for title resolution.
@@ -316,12 +358,38 @@ export interface EditorWorkspaceProps {
     textareaRef?: RefObject<HTMLTextAreaElement | null>;
     tcInputRef?: RefObject<HTMLInputElement | null>;
     scInputRef?: RefObject<HTMLInputElement | null>;
+    triggerCue?: string;
+    mentalModel?: string;
+    plainSummary?: string;
+    confusableCardIds?: string[];
+    availableCards?: Card[];
+    leechInfo?: { lapses: number; reasons: string[] } | null;
+    onTriggerCueChange?: (val: string) => void;
+    onMentalModelChange?: (val: string) => void;
+    onPlainSummaryChange?: (val: string) => void;
+    onAddConfusableCard?: (cardId: string) => void;
+    onRemoveConfusableCard?: (cardId: string) => void;
+    onInsertTemplate?: () => void;
+    onInsertThinkingPrompt?: (title: string, prompt: string) => void;
 }
 
 /**
  * Preact container component uniting the header, workspace, and footer sections.
  */
 export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
+    const [isPromptsOpen, setIsPromptsOpen] = useState(false);
+    const [confusableQuery, setConfusableQuery] = useState('');
+
+    const plainSummary = props.plainSummary ?? '';
+    const confusableIds = props.confusableCardIds ?? [];
+    const availableCards = props.availableCards ?? [];
+    const matchingCards = confusableQuery.trim()
+        ? availableCards.filter(c =>
+            !confusableIds.includes(c.id) &&
+            (c.problemTitle || '').toLowerCase().includes(confusableQuery.trim().toLowerCase())
+        ).slice(0, 6)
+        : [];
+
     return (
         <div className="editor-container">
             <EditorHeader
@@ -334,6 +402,28 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
             />
 
             <div className="workspace">
+                {props.leechInfo ? (
+                    <div
+                        id="leech-remediation-banner"
+                        className="leech-remediation-banner"
+                        role="status"
+                        style={{
+                            padding: '10px 12px',
+                            marginBottom: '10px',
+                            borderRadius: '6px',
+                            background: 'rgba(231, 76, 60, 0.12)',
+                            border: '1px solid rgba(231, 76, 60, 0.35)',
+                            fontSize: '12px'
+                        }}
+                    >
+                        <strong>Leech Remediation ({props.leechInfo.lapses} lapses):</strong>{' '}
+                        Refine the Recognition Trigger, Mental Model, and Plain-English Core Idea below to break the lapse cycle.
+                        {props.leechInfo.reasons.length > 0 ? (
+                            <span> Recorded lapse reasons: {props.leechInfo.reasons.join(', ')}.</span>
+                        ) : null}
+                    </div>
+                ) : null}
+
                 <ComplexityInputs
                     timeComplexity={props.timeComplexity}
                     spaceComplexity={props.spaceComplexity}
@@ -342,6 +432,182 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                     tcInputRef={props.tcInputRef}
                     scInputRef={props.scInputRef}
                 />
+
+                <div className="cognitive-fields" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
+                    <div className="cognitive-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                        <div>
+                            <label htmlFor="trigger-cue-input" style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>
+                                Recognition Trigger:
+                            </label>
+                            <input
+                                type="text"
+                                id="trigger-cue-input"
+                                className="input-field"
+                                placeholder="When you see X constraint/signal..."
+                                value={props.triggerCue ?? ''}
+                                onInput={(e) => props.onTriggerCueChange && props.onTriggerCueChange((e.target as HTMLInputElement).value)}
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="mental-model-input" style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>
+                                Mental Model / Invariant:
+                            </label>
+                            <input
+                                type="text"
+                                id="mental-model-input"
+                                className="input-field"
+                                placeholder="Apply Y pattern / core invariant..."
+                                value={props.mentalModel ?? ''}
+                                onInput={(e) => props.onMentalModelChange && props.onMentalModelChange((e.target as HTMLInputElement).value)}
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                            <label htmlFor="plain-summary-input" style={{ fontSize: '12px' }}>
+                                1-Sentence Core Idea (Feynman Check):
+                            </label>
+                            <span
+                                id="plain-summary-counter"
+                                style={{
+                                    fontSize: '11px',
+                                    color: plainSummary.length > 280 ? '#e74c3c' : 'var(--md-text-low, #888)'
+                                }}
+                            >
+                                {plainSummary.length}/280
+                            </span>
+                        </div>
+                        <input
+                            type="text"
+                            id="plain-summary-input"
+                            className="input-field"
+                            placeholder="Explain the core insight in 1 plain-English sentence without code syntax..."
+                            value={plainSummary}
+                            onInput={(e) => props.onPlainSummaryChange && props.onPlainSummaryChange((e.target as HTMLInputElement).value)}
+                        />
+                    </div>
+
+                    <div className="confusable-cards-section" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label htmlFor="confusable-search-input" style={{ fontSize: '12px' }}>
+                            Confusable Counterparts:
+                        </label>
+                        {confusableIds.length > 0 ? (
+                            <div className="confusable-chips" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                {confusableIds.map(cid => {
+                                    const match = availableCards.find(c => c.id === cid);
+                                    const label = match ? match.problemTitle : `Deleted Card (${cid})`;
+                                    return (
+                                        <span
+                                            key={cid}
+                                            className="confusable-chip"
+                                            data-confusable-id={cid}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '4px',
+                                                padding: '2px 8px',
+                                                borderRadius: '12px',
+                                                fontSize: '11px',
+                                                background: 'rgba(155, 89, 182, 0.2)',
+                                                border: '1px solid rgba(155, 89, 182, 0.4)'
+                                            }}
+                                        >
+                                            <span>{label}</span>
+                                            <button
+                                                type="button"
+                                                aria-label={`Remove ${label}`}
+                                                onClick={() => props.onRemoveConfusableCard && props.onRemoveConfusableCard(cid)}
+                                                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '0 2px' }}
+                                            >
+                                                ×
+                                            </button>
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        ) : null}
+                        <input
+                            type="text"
+                            id="confusable-search-input"
+                            className="input-field"
+                            placeholder="Search cards to link as confusable counterpart..."
+                            value={confusableQuery}
+                            onInput={(e) => {
+                                const val = (e.target as HTMLInputElement).value;
+                                safeFlushSync(() => setConfusableQuery(val));
+                            }}
+                        />
+                        {matchingCards.length > 0 ? (
+                            <div className="confusable-search-results" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                {matchingCards.map(c => (
+                                    <button
+                                        key={c.id}
+                                        type="button"
+                                        className="btn btn-secondary btn-sm"
+                                        data-link-card-id={c.id}
+                                        onClick={() => {
+                                            props.onAddConfusableCard && props.onAddConfusableCard(c.id);
+                                            setConfusableQuery('');
+                                        }}
+                                    >
+                                        + Link {c.problemTitle}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : null}
+                    </div>
+                </div>
+
+                <div className="editor-toolbar" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px' }}>
+                    <button
+                        type="button"
+                        id="insert-template-btn"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => props.onInsertTemplate && props.onInsertTemplate()}
+                    >
+                        Insert Solve-It Template
+                    </button>
+                    <button
+                        type="button"
+                        id="thinking-prompts-toggle-btn"
+                        className="btn btn-secondary btn-sm"
+                        aria-expanded={isPromptsOpen}
+                        onClick={() => safeFlushSync(() => setIsPromptsOpen(prev => !prev))}
+                    >
+                        Thinking Prompts {isPromptsOpen ? '▾' : '▸'}
+                    </button>
+                </div>
+
+                {isPromptsOpen ? (
+                    <div
+                        id="thinking-prompts-drawer"
+                        className="thinking-prompts-drawer"
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                            gap: '8px',
+                            padding: '10px',
+                            marginBottom: '10px',
+                            borderRadius: '6px',
+                            background: 'rgba(255,255,255,0.04)',
+                            border: '1px solid rgba(255,255,255,0.1)'
+                        }}
+                    >
+                        {THINKING_PROMPTS.map(item => (
+                            <button
+                                key={item.id}
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                data-thinking-prompt={item.id}
+                                style={{ textAlign: 'left', whiteSpace: 'normal', padding: '6px 8px' }}
+                                onClick={() => props.onInsertThinkingPrompt && props.onInsertThinkingPrompt(item.title, item.prompt)}
+                            >
+                                <strong>{item.title}:</strong> {item.prompt}
+                            </button>
+                        ))}
+                    </div>
+                ) : null}
 
                 <textarea
                     ref={props.textareaRef}
@@ -407,6 +673,12 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
     const [timeComplexity, setTimeComplexity] = useState<string>(() => manager.timeComplexity || '');
     const [spaceComplexity, setSpaceComplexity] = useState<string>(() => manager.spaceComplexity || '');
     const [approach, setApproach] = useState<string>(() => manager.approach || '');
+    const [triggerCue, setTriggerCue] = useState<string>(() => manager.triggerCue || '');
+    const [mentalModel, setMentalModel] = useState<string>(() => manager.mentalModel || '');
+    const [plainSummary, setPlainSummary] = useState<string>(() => manager.plainSummary || '');
+    const [confusableCardIds, setConfusableCardIds] = useState<string[]>(() => manager.confusableCardIds || []);
+    const [availableCards, setAvailableCards] = useState<Card[]>([]);
+    const [leechInfo, setLeechInfo] = useState<{ lapses: number; reasons: string[] } | null>(null);
     const [isPreviewMode, setIsPreviewMode] = useState<boolean>(() => manager.isPreviewMode || false);
     const [toastMessage, setToastMessage] = useState<string>('Progress saved!');
     const [isToastVisible, setIsToastVisible] = useState<boolean>(false);
@@ -440,7 +712,13 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         currentTc: string,
         currentSc: string,
         existingCard: boolean,
-        callback?: () => void
+        callback?: () => void,
+        extraFields?: {
+            triggerCue?: string;
+            mentalModel?: string;
+            plainSummary?: string;
+            confusableCardIds?: string[];
+        }
     ) => {
         if (typeof chrome === 'undefined' || !chrome.storage?.local) {
             if (callback) callback();
@@ -449,6 +727,10 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
 
         const clean = manager.cleanUrl;
         const cId = manager.cardId;
+        const resolvedTriggerCue = (extraFields?.triggerCue ?? manager.triggerCue ?? '').trim();
+        const resolvedMentalModel = (extraFields?.mentalModel ?? manager.mentalModel ?? '').trim();
+        const resolvedPlainSummary = (extraFields?.plainSummary ?? manager.plainSummary ?? '').trim();
+        const resolvedConfusables = extraFields?.confusableCardIds ?? manager.confusableCardIds ?? [];
 
         try {
             chrome.storage.local.get(['fsrsCards', 'approachDrafts'], (result: StorageData & { approachDrafts?: Record<string, DraftEntry> }) => {
@@ -472,6 +754,10 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                             cards[idx].approach = currentApproach;
                             cards[idx].timeComplexity = currentTc.trim();
                             cards[idx].spaceComplexity = currentSc.trim();
+                            cards[idx].triggerCue = resolvedTriggerCue;
+                            cards[idx].mentalModel = resolvedMentalModel;
+                            cards[idx].plainSummary = resolvedPlainSummary;
+                            cards[idx].confusableCardIds = [...resolvedConfusables];
                             chrome.storage.local.set({ fsrsCards: cards }, () => {
                                 if (callback) callback();
                             });
@@ -489,11 +775,19 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                         existingDraft.approach = currentApproach;
                         existingDraft.timeComplexity = currentTc.trim();
                         existingDraft.spaceComplexity = currentSc.trim();
+                        existingDraft.triggerCue = resolvedTriggerCue;
+                        existingDraft.mentalModel = resolvedMentalModel;
+                        existingDraft.plainSummary = resolvedPlainSummary;
+                        existingDraft.confusableCardIds = [...resolvedConfusables];
                     } else {
                         drafts[clean] = {
                             approach: currentApproach,
                             timeComplexity: currentTc.trim(),
-                            spaceComplexity: currentSc.trim()
+                            spaceComplexity: currentSc.trim(),
+                            triggerCue: resolvedTriggerCue,
+                            mentalModel: resolvedMentalModel,
+                            plainSummary: resolvedPlainSummary,
+                            confusableCardIds: [...resolvedConfusables]
                         };
                     }
                     chrome.storage.local.set({ approachDrafts: drafts }, () => {
@@ -508,7 +802,7 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
             Logger.error('EditorApp', 'Error writing saveContent', { err });
             if (callback) callback();
         }
-    }, [manager.cleanUrl, manager.cardId]);
+    }, [manager]);
 
     const loadContentFromStorage = useCallback(() => {
         if (typeof window === 'undefined') return;
@@ -522,7 +816,7 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         manager.cardId = cardIdParam;
         manager.cleanUrl = clean;
 
-        if (!problemUrlParam) {
+        if (!problemUrlParam && !cardIdParam) {
             setTitle("Error: No URL provided");
             setSaveStatus("Failed to load");
             manager.title = "Error: No URL provided";
@@ -530,8 +824,10 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
             return;
         }
 
-        setUrl(problemUrlParam);
-        manager.url = problemUrlParam;
+        if (problemUrlParam) {
+            setUrl(problemUrlParam);
+            manager.url = problemUrlParam;
+        }
 
         if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
 
@@ -554,22 +850,47 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     card = cards.find((c: Card) => c.problemUrl && c.problemUrl.split('?')[0].split('#')[0] === clean);
                 }
 
+                setAvailableCards(cards.filter(c => c.id !== card?.id));
+
                 if (card) {
                     setIsCardExisting(true);
                     manager.isCardExisting = true;
                     if (!manager.cardId && card.id) manager.cardId = card.id;
+                    if (!manager.problemUrl && card.problemUrl) {
+                        manager.problemUrl = card.problemUrl;
+                        manager.cleanUrl = card.problemUrl.split('?')[0].split('#')[0];
+                        manager.url = card.problemUrl;
+                        setUrl(card.problemUrl);
+                    }
 
                     const loadedTitle = card.problemTitle || (card as Card & { title?: string }).title || "FSRS Insights";
                     const loadedApproach = card.approach || "";
                     const loadedTc = (card as Card & { timeComplexity?: string }).timeComplexity || "";
                     const loadedSc = (card as Card & { spaceComplexity?: string }).spaceComplexity || "";
+                    const loadedTriggerCue = card.triggerCue || "";
+                    const loadedMentalModel = card.mentalModel || "";
+                    const loadedPlainSummary = card.plainSummary || "";
+                    const loadedConfusables = Array.isArray(card.confusableCardIds) ? [...card.confusableCardIds] : [];
                     const loadedStatus = "Loaded FSRS card";
+
+                    const lapsesCount = typeof card.lapses === 'number' ? card.lapses : 0;
+                    const recordedReasons = Array.from(new Set(
+                        (card.historyLog || [])
+                            .map(log => (typeof log === 'object' && log !== null && typeof log.lapseReason === 'string' ? log.lapseReason : ''))
+                            .filter(Boolean)
+                    ));
+                    const nextLeechInfo = lapsesCount >= 3 ? { lapses: lapsesCount, reasons: recordedReasons } : null;
 
                     safeFlushSync(() => {
                         setTitle(loadedTitle);
                         setApproach(loadedApproach);
                         setTimeComplexity(loadedTc);
                         setSpaceComplexity(loadedSc);
+                        setTriggerCue(loadedTriggerCue);
+                        setMentalModel(loadedMentalModel);
+                        setPlainSummary(loadedPlainSummary);
+                        setConfusableCardIds(loadedConfusables);
+                        setLeechInfo(nextLeechInfo);
                         setSaveStatus(loadedStatus);
                     });
 
@@ -577,6 +898,10 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     manager.approach = loadedApproach;
                     manager.timeComplexity = loadedTc;
                     manager.spaceComplexity = loadedSc;
+                    manager.triggerCue = loadedTriggerCue;
+                    manager.mentalModel = loadedMentalModel;
+                    manager.plainSummary = loadedPlainSummary;
+                    manager.confusableCardIds = loadedConfusables;
                     manager.saveStatus = loadedStatus;
                 } else {
                     setIsCardExisting(false);
@@ -589,11 +914,19 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     let draftText = "";
                     let tc = "";
                     let sc = "";
+                    let loadedTriggerCue = "";
+                    let loadedMentalModel = "";
+                    let loadedPlainSummary = "";
+                    let loadedConfusables: string[] = [];
                     if (draftVal) {
                         if (typeof draftVal === 'object' && draftVal !== null) {
                             draftText = draftVal.approach || "";
                             tc = draftVal.timeComplexity || "";
                             sc = draftVal.spaceComplexity || "";
+                            loadedTriggerCue = draftVal.triggerCue || "";
+                            loadedMentalModel = draftVal.mentalModel || "";
+                            loadedPlainSummary = draftVal.plainSummary || "";
+                            loadedConfusables = Array.isArray(draftVal.confusableCardIds) ? [...draftVal.confusableCardIds] : [];
                         } else {
                             draftText = String(draftVal);
                         }
@@ -605,6 +938,11 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                         setApproach(draftText);
                         setTimeComplexity(tc);
                         setSpaceComplexity(sc);
+                        setTriggerCue(loadedTriggerCue);
+                        setMentalModel(loadedMentalModel);
+                        setPlainSummary(loadedPlainSummary);
+                        setConfusableCardIds(loadedConfusables);
+                        setLeechInfo(null);
                         setSaveStatus(loadedStatus);
                     });
 
@@ -612,6 +950,10 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     manager.approach = draftText;
                     manager.timeComplexity = tc;
                     manager.spaceComplexity = sc;
+                    manager.triggerCue = loadedTriggerCue;
+                    manager.mentalModel = loadedMentalModel;
+                    manager.plainSummary = loadedPlainSummary;
+                    manager.confusableCardIds = loadedConfusables;
                     manager.saveStatus = loadedStatus;
                 }
             } catch (err) {
@@ -658,7 +1000,13 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
     const triggerAutoSave = useCallback((
         currentApproach: string,
         currentTc: string,
-        currentSc: string
+        currentSc: string,
+        extraFields?: {
+            triggerCue?: string;
+            mentalModel?: string;
+            plainSummary?: string;
+            confusableCardIds?: string[];
+        }
     ) => {
         safeFlushSync(() => {
             setSaveStatus("Typing...");
@@ -672,7 +1020,7 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     setSaveStatus("Changes saved automatically");
                     manager.saveStatus = "Changes saved automatically";
                 });
-            });
+            }, extraFields);
         }, 300);
     }, [manager, isCardExisting, saveContentToStorage]);
 
@@ -692,6 +1040,62 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         setApproach(val);
         manager.approach = val;
         triggerAutoSave(val, timeComplexity, spaceComplexity);
+    };
+
+    const handleTriggerCueChange = (val: string) => {
+        setTriggerCue(val);
+        manager.triggerCue = val;
+        triggerAutoSave(approach, timeComplexity, spaceComplexity, { triggerCue: val });
+    };
+
+    const handleMentalModelChange = (val: string) => {
+        setMentalModel(val);
+        manager.mentalModel = val;
+        triggerAutoSave(approach, timeComplexity, spaceComplexity, { mentalModel: val });
+    };
+
+    const handlePlainSummaryChange = (val: string) => {
+        setPlainSummary(val);
+        manager.plainSummary = val;
+        triggerAutoSave(approach, timeComplexity, spaceComplexity, { plainSummary: val });
+    };
+
+    const handleAddConfusableCard = (cardId: string) => {
+        if (confusableCardIds.includes(cardId)) return;
+        const next = [...confusableCardIds, cardId];
+        setConfusableCardIds(next);
+        manager.confusableCardIds = next;
+        triggerAutoSave(approach, timeComplexity, spaceComplexity, { confusableCardIds: next });
+    };
+
+    const handleRemoveConfusableCard = (cardId: string) => {
+        const next = confusableCardIds.filter(id => id !== cardId);
+        setConfusableCardIds(next);
+        manager.confusableCardIds = next;
+        triggerAutoSave(approach, timeComplexity, spaceComplexity, { confusableCardIds: next });
+    };
+
+    const handleInsertTemplate = () => {
+        const currentVal = textareaRef.current ? textareaRef.current.value : approach;
+        if (currentVal.trim().length > 0) {
+            if (!confirm('Existing notes detected. Click OK to replace with the Solve-It template, or Cancel to keep your notes.')) {
+                return;
+            }
+        }
+        setApproach(SOLVE_IT_TEMPLATE);
+        manager.approach = SOLVE_IT_TEMPLATE;
+        triggerAutoSave(SOLVE_IT_TEMPLATE, timeComplexity, spaceComplexity);
+    };
+
+    const handleInsertThinkingPrompt = (promptTitle: string, promptText: string) => {
+        const currentVal = textareaRef.current ? textareaRef.current.value : approach;
+        const snippet = `### ${promptTitle}\n${promptText}\n`;
+        const nextVal = currentVal.trim().length > 0
+            ? `${currentVal.trimEnd()}\n\n${snippet}`
+            : snippet;
+        setApproach(nextVal);
+        manager.approach = nextVal;
+        triggerAutoSave(nextVal, timeComplexity, spaceComplexity);
     };
 
     const handleTogglePreview = () => {
@@ -750,6 +1154,10 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
     manager.timeComplexity = timeComplexity;
     manager.spaceComplexity = spaceComplexity;
     manager.approach = approach;
+    manager.triggerCue = triggerCue;
+    manager.mentalModel = mentalModel;
+    manager.plainSummary = plainSummary;
+    manager.confusableCardIds = confusableCardIds;
     manager.isPreviewMode = isPreviewMode;
     manager.isCardExisting = isCardExisting;
 
@@ -781,6 +1189,10 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         if (data?.approach !== undefined) setApproach(String(data.approach));
         if (data?.timeComplexity !== undefined) setTimeComplexity(String(data.timeComplexity));
         if (data?.spaceComplexity !== undefined) setSpaceComplexity(String(data.spaceComplexity));
+        if (data?.triggerCue !== undefined) setTriggerCue(String(data.triggerCue));
+        if (data?.mentalModel !== undefined) setMentalModel(String(data.mentalModel));
+        if (data?.plainSummary !== undefined) setPlainSummary(String(data.plainSummary));
+        if (Array.isArray(data?.confusableCardIds)) setConfusableCardIds(data.confusableCardIds as string[]);
         if (data?.saveStatus !== undefined) setSaveStatus(String(data.saveStatus));
     };
 
@@ -792,12 +1204,25 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
             timeComplexity={timeComplexity}
             spaceComplexity={spaceComplexity}
             approach={approach}
+            triggerCue={triggerCue}
+            mentalModel={mentalModel}
+            plainSummary={plainSummary}
+            confusableCardIds={confusableCardIds}
+            availableCards={availableCards}
+            leechInfo={leechInfo}
             isPreviewMode={isPreviewMode}
             toastMessage={toastMessage}
             isToastVisible={isToastVisible}
             onTimeChange={handleTimeChange}
             onSpaceChange={handleSpaceChange}
             onApproachChange={handleApproachChange}
+            onTriggerCueChange={handleTriggerCueChange}
+            onMentalModelChange={handleMentalModelChange}
+            onPlainSummaryChange={handlePlainSummaryChange}
+            onAddConfusableCard={handleAddConfusableCard}
+            onRemoveConfusableCard={handleRemoveConfusableCard}
+            onInsertTemplate={handleInsertTemplate}
+            onInsertThinkingPrompt={handleInsertThinkingPrompt}
             onTogglePreview={handleTogglePreview}
             onSave={handleSave}
             onSaveAndClose={handleSaveAndClose}
@@ -837,6 +1262,14 @@ export class EditorManager {
     timeComplexity: string;
     /** Current space complexity note. */
     spaceComplexity: string;
+    /** Current recognition trigger cue. */
+    triggerCue: string;
+    /** Current mental model / core invariant. */
+    mentalModel: string;
+    /** Current 1-sentence plain-English summary. */
+    plainSummary: string;
+    /** Current linked confusable counterpart card IDs. */
+    confusableCardIds: string[];
     /** Current save status text. */
     saveStatus: string;
     /** Current displayed url. */
@@ -865,6 +1298,10 @@ export class EditorManager {
         this.approach = '';
         this.timeComplexity = '';
         this.spaceComplexity = '';
+        this.triggerCue = '';
+        this.mentalModel = '';
+        this.plainSummary = '';
+        this.confusableCardIds = [];
         this.saveStatus = '';
         this.url = '';
     }
