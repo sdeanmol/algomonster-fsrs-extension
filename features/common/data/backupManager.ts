@@ -14,6 +14,7 @@ import {
     hasMeaningfulDraftContent,
     isNewCardDraftKey,
     NEW_CARD_DRAFT_SUFFIX,
+    normalizeDraftEntry,
     normalizeDraftUrl
 } from '../utils/cardUtils';
 import { Card, DraftEntry, StorageData, UserSettings, WhitelistedWebsite, HighlightMark, BookmarkItem, TagEntry } from '../../../types/domain';
@@ -278,29 +279,30 @@ export class BackupManager {
                 return copy;
             });
 
-            const dupDrafts: BackupDraftData[] = meaningfulDrafts.map(([key, draft]) => {
+            const exportTimestamp = Date.now();
+            const dupDrafts: BackupDraftData[] = [];
+            for (const [key, draft] of meaningfulDrafts) {
                 const isNewSlot = isNewCardDraftKey(key);
                 const baseUrl = extractDraftBaseUrl(key);
                 const pageId = baseUrl ? (urlToPageId.get(baseUrl) ?? undefined) : undefined;
                 const normalizedKey = baseUrl
                     ? (isNewSlot ? `${baseUrl}${NEW_CARD_DRAFT_SUFFIX}` : baseUrl)
                     : key;
-                const updatedAt =
-                    typeof draft === 'object' && draft !== null && typeof (draft as Record<string, unknown>).updatedAt === 'number'
-                        ? ((draft as Record<string, unknown>).updatedAt as number)
-                        : undefined;
+                const normalizedDraft = normalizeDraftEntry(draft, baseUrl || key, exportTimestamp);
+                if (!normalizedDraft) continue;
+
                 const data: BackupDraftData = {
                     key: normalizedKey,
-                    draft
+                    draft: normalizedDraft
                 };
                 if (pageId !== undefined) {
                     data.u = pageId;
                 }
-                if (updatedAt !== undefined) {
-                    data.updatedAt = updatedAt;
+                if (typeof normalizedDraft.updatedAt === 'number') {
+                    data.updatedAt = normalizedDraft.updatedAt;
                 }
-                return data;
-            });
+                dupDrafts.push(data);
+            }
 
             // Generator yielding each serialized line
             function* generateLines(): Generator<string, void, unknown> {
@@ -664,16 +666,10 @@ export class BackupManager {
                 if (!baseUrl) continue;
                 const normalizedKey = isNewSlot ? `${baseUrl}${NEW_CARD_DRAFT_SUFFIX}` : baseUrl;
 
-                let draftVal = d.draft;
-                if (typeof d.updatedAt === 'number' && typeof draftVal === 'object' && draftVal !== null && !Array.isArray(draftVal)) {
-                    const obj = { ...(draftVal as Record<string, unknown>) };
-                    if (typeof obj.updatedAt !== 'number') {
-                        obj.updatedAt = d.updatedAt;
-                    }
-                    draftVal = obj;
-                }
-                if (hasMeaningfulDraftContent(draftVal)) {
-                    importedDrafts[normalizedKey] = draftVal;
+                const fallbackTs = typeof d.updatedAt === 'number' && Number.isFinite(d.updatedAt) ? d.updatedAt : undefined;
+                const normalizedDraft = normalizeDraftEntry(d.draft, baseUrl, fallbackTs);
+                if (normalizedDraft && hasMeaningfulDraftContent(normalizedDraft)) {
+                    importedDrafts[normalizedKey] = normalizedDraft;
                 }
             }
 
@@ -898,7 +894,10 @@ export class BackupManager {
                     if (!Array.isArray(imported) && imported.approachDrafts && typeof imported.approachDrafts === 'object' && !Array.isArray(imported.approachDrafts)) {
                         importedDrafts = {};
                         for (const [k, v] of getMeaningfulDraftEntries(imported.approachDrafts)) {
-                            importedDrafts[k] = v;
+                            const normalizedDraft = normalizeDraftEntry(v, extractDraftBaseUrl(k) || k);
+                            if (normalizedDraft) {
+                                importedDrafts[k] = normalizedDraft;
+                            }
                         }
                     }
 

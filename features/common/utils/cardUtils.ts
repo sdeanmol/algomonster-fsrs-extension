@@ -7,7 +7,7 @@
  */
 
 import { Logger } from '@common/logger';
-import { Card } from '../../../types/domain';
+import { Card, DraftEntry } from '../../../types/domain';
 import { UIUtils } from './uiUtils';
 
 /**
@@ -161,6 +161,137 @@ export function getDraftKey(url?: string | null, isNewCardSlot: boolean = false)
     const normalized = normalizeDraftUrl(url);
     if (!normalized) return '';
     return isNewCardSlot ? `${normalized}${NEW_CARD_DRAFT_SUFFIX}` : normalized;
+}
+
+/**
+ * Derives default auto-tags from a problem URL's final path segment,
+ * matching the content script's `Utils.getAutoTags()` convention.
+ * Falls back to `['AlgoRecall']` when the URL is missing, invalid, or has no path segments.
+ * @param url - Problem URL or draft key (may include `::__new__` suffix).
+ * @returns Non-empty array of derived tag strings.
+ */
+export function getAutoTagsForUrl(url?: string | null): string[] {
+    if (!url || typeof url !== 'string') {
+        return ['AlgoRecall'];
+    }
+    try {
+        const baseUrl = extractDraftBaseUrl(cleanUrl(url));
+        if (!baseUrl) {
+            return ['AlgoRecall'];
+        }
+        let pathname = '';
+        if (typeof URL === 'function') {
+            try {
+                pathname = new URL(baseUrl).pathname;
+            } catch {
+                pathname = '';
+            }
+        }
+        if (!pathname) {
+            const schemeMatch = baseUrl.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]*(.*)$/);
+            if (schemeMatch) {
+                pathname = schemeMatch[1] || '';
+            } else if (baseUrl.startsWith('/')) {
+                pathname = baseUrl;
+            } else {
+                return ['AlgoRecall'];
+            }
+        }
+        const segments = pathname.split('/').filter((p) => p.length > 0);
+        if (segments.length > 0) {
+            const rawTopic = segments[segments.length - 1];
+            const formatted = rawTopic
+                .split('_')
+                .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(' ')
+                .trim();
+            if (formatted.length > 0) {
+                return [formatted];
+            }
+        }
+    } catch (err) {
+        UIUtils.catchError('CardUtils', `Error deriving auto tags from URL '${url}'`, err, { url });
+    }
+    return ['AlgoRecall'];
+}
+
+/**
+ * Normalizes a draft's `tags` field (array, comma-separated string, or malformed/missing)
+ * into a deduplicated, trimmed `string[]`, falling back to `getAutoTagsForUrl(url)`
+ * when no valid tags are present.
+ * @param rawTags - Candidate tags value from a draft object.
+ * @param fallbackUrl - URL used to derive auto-tags when `rawTags` is empty or invalid.
+ * @returns Non-empty array of normalized tag strings.
+ */
+export function normalizeDraftTags(rawTags: unknown, fallbackUrl?: string | null): string[] {
+    const candidates: string[] = [];
+    if (Array.isArray(rawTags)) {
+        for (const item of rawTags) {
+            if (typeof item === 'string') {
+                candidates.push(item);
+            }
+        }
+    } else if (typeof rawTags === 'string') {
+        candidates.push(...rawTags.split(','));
+    }
+
+    const cleaned: string[] = [];
+    const seen = new Set<string>();
+    for (const item of candidates) {
+        const trimmed = item.trim();
+        if (trimmed && !seen.has(trimmed.toLowerCase())) {
+            seen.add(trimmed.toLowerCase());
+            cleaned.push(trimmed);
+        }
+    }
+
+    return cleaned.length > 0 ? cleaned : getAutoTagsForUrl(fallbackUrl);
+}
+
+/**
+ * Normalizes a raw draft entry (legacy string or structured object) into a `DraftEntry`
+ * with a valid `tags` array (populated via `getAutoTagsForUrl` when missing/empty/malformed)
+ * and `updatedAt` timestamp (preserved if finite, or set to `fallbackUpdatedAt` if provided).
+ * @param draft - Raw draft value from storage or backup.
+ * @param url - Associated problem URL or draft key for auto-tag derivation.
+ * @param fallbackUpdatedAt - Optional fallback timestamp (ms) when `draft.updatedAt` is absent/invalid.
+ * @returns Normalized `DraftEntry` object, or `null` if `draft` is not a valid string/object.
+ */
+export function normalizeDraftEntry(
+    draft: unknown,
+    url?: string | null,
+    fallbackUpdatedAt?: number
+): DraftEntry | null {
+    if (typeof draft === 'string') {
+        const entry: DraftEntry = {
+            approach: draft,
+            tags: getAutoTagsForUrl(url)
+        };
+        if (typeof fallbackUpdatedAt === 'number' && Number.isFinite(fallbackUpdatedAt)) {
+            entry.updatedAt = fallbackUpdatedAt;
+        }
+        return entry;
+    }
+
+    if (typeof draft !== 'object' || draft === null || Array.isArray(draft)) {
+        return null;
+    }
+
+    const record = draft as Record<string, unknown>;
+    const normalized: DraftEntry = {
+        ...record,
+        tags: normalizeDraftTags(record.tags, url)
+    };
+
+    if (typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt)) {
+        normalized.updatedAt = record.updatedAt;
+    } else if (typeof fallbackUpdatedAt === 'number' && Number.isFinite(fallbackUpdatedAt)) {
+        normalized.updatedAt = fallbackUpdatedAt;
+    } else {
+        delete normalized.updatedAt;
+    }
+
+    return normalized;
 }
 
 const MEANINGFUL_DRAFT_TEXT_FIELDS = [
