@@ -293,4 +293,66 @@ test.describe('FSRS Tracker & Fullscreen Card Editor E2E Workflows', () => {
 
     await context.close();
   });
+
+  test('Preview overflow: editor-preview scrolls vertically for long markdown and wraps long unbroken URLs', async () => {
+    const context = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const page = await context.newPage();
+
+    const longParagraphs = Array.from({ length: 40 }, (_, i) => `### Section ${i + 1}\nDetailed explanation line ${i + 1} for spaced repetition review.`).join('\n\n');
+    const longUrl = 'https://example.com/' + 'very-long-unbroken-segment-'.repeat(12);
+    const longCard = {
+      ...mockCardData[0],
+      approach: `${longParagraphs}\n\n${longUrl}`
+    };
+
+    await page.addInitScript(injectChromePolyfill, {
+      fsrsCards: [longCard],
+      bookmarks: mockBookmarks,
+      approachDrafts: {}
+    });
+
+    const editorHtmlPath = `${buildFileUrl('features/tracker/editor/editor.html')}?url=https%3A%2F%2Fleetcode.com%2Fproblems%2Ftwo-sum%2F&cardId=card-uuid-101`;
+    await page.goto(editorHtmlPath);
+
+    const previewEl = page.locator('#editor-preview');
+    await expect(previewEl).toBeVisible();
+
+    const metrics = await previewEl.evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      const beforeScroll = el.scrollTop;
+      el.scrollTop = 200;
+      return {
+        overflowY: style.overflowY,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        beforeScroll,
+        afterScroll: el.scrollTop
+      };
+    });
+
+    expect(metrics.overflowY).toBe('auto');
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+    expect(metrics.afterScroll).toBeGreaterThan(metrics.beforeScroll);
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+
+    // Footer must remain visible within the viewport
+    await expect(page.locator('#save-btn')).toBeInViewport();
+
+    // Toggling to Edit and back to Preview preserves scrolling
+    await page.locator('#preview-toggle-btn').click();
+    await expect(page.locator('#editor-textarea')).toBeVisible();
+    await page.locator('#preview-toggle-btn').click();
+    await expect(previewEl).toBeVisible();
+
+    const postToggleScroll = await previewEl.evaluate((el) => {
+      el.scrollTop = 150;
+      return { scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, scrollTop: el.scrollTop };
+    });
+    expect(postToggleScroll.scrollHeight).toBeGreaterThan(postToggleScroll.clientHeight);
+    expect(postToggleScroll.scrollTop).toBeGreaterThan(0);
+
+    await context.close();
+  });
 });

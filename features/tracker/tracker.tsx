@@ -22,6 +22,7 @@ import { RATING_UI_DEBOUNCE_MS, MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD } from
 import FsrsScheduler from './scheduler/fsrsScheduler';
 import { interleaveDueCards } from '@tracker/scheduler/queueInterleaver';
 import { Logger } from '@common/logger';
+import { Markdown } from '@common/markdown';
 import { Notifier } from '../../content/notifications';
 import {
     getOrCreateTrackerHost,
@@ -1000,18 +1001,18 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
                         </button>
                         <button
                             id="fsrs-update-text-btn"
+                            type="button"
                             class="fsrs-toolbar-btn"
                             style={{ display: 'none' }}
-                            title="Save edits without reviewing"
-                            aria-label="Save edits without reviewing"
+                            title="Edit approach notes"
+                            aria-label="Edit approach notes"
                             onClick={onUpdateText}
                         >
                             <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
-                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                                <polyline points="17 21 17 13 7 13 7 21" />
-                                <polyline points="7 3 7 8 15 8" />
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
-                            Save Edit
+                            Edit
                         </button>
                         <button
                             id="fsrs-fullscreen-btn"
@@ -1054,6 +1055,7 @@ interface TrackerAppControls {
     setMentalModelText: (text: string) => void;
     setActionLabelText: (text: string) => void;
     setShowUpdateBtn: (show: boolean) => void;
+    setApproachMode: (mode: 'edit' | 'preview') => void;
     setShowDeleteBtn: (show: boolean) => void;
     setExistingCardId: (id: string | undefined) => void;
     setLastRating: (rating: number | undefined) => void;
@@ -1108,6 +1110,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [mentalModelText, setMentalModelText] = useState('');
     const [actionLabelText, setActionLabelText] = useState('Save & Rate Initial Difficulty for New Card:');
     const [showUpdateBtn, setShowUpdateBtn] = useState(false);
+    const [approachMode, setApproachMode] = useState<'edit' | 'preview'>('edit');
     const [showDeleteBtn, setShowDeleteBtn] = useState(false);
     const [existingCardId, setExistingCardId] = useState<string | undefined>(undefined);
     const [lastRating, setLastRating] = useState<number | undefined>(undefined);
@@ -1142,6 +1145,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const launcherRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const approachRef = useRef<HTMLTextAreaElement>(null);
+    const shouldFocusApproachRef = useRef(false);
     const tagsRef = useRef<HTMLInputElement>(null);
     const previouslyFocused = useRef<HTMLElement | null>(null);
 
@@ -1165,6 +1169,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             setMentalModelText,
             setActionLabelText,
             setShowUpdateBtn,
+            setApproachMode,
             setShowDeleteBtn,
             setExistingCardId,
             setLastRating,
@@ -1195,6 +1200,14 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             tracker._unregisterApp();
         };
     }, [tracker]);
+
+    // Focus approach textarea after switching to Edit mode
+    useEffect(() => {
+        if (approachMode === 'edit' && shouldFocusApproachRef.current && approachRef.current) {
+            shouldFocusApproachRef.current = false;
+            approachRef.current.focus();
+        }
+    }, [approachMode]);
 
     // Tag autocomplete attachment
     useEffect(() => {
@@ -1363,9 +1376,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 setIsOpen(true);
             });
             previouslyFocused.current = document.activeElement as HTMLElement;
-            if (approachRef.current) {
-                approachRef.current.focus();
-            }
+            tracker._resetApproachMode();
             tracker.refreshWidgetState();
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1380,6 +1391,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 safeFlushSync(() => {
                     setIsOpen(true);
                 });
+                tracker._resetApproachMode();
                 tracker.refreshWidgetState();
             }
         } catch (err) {
@@ -1461,6 +1473,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
     const handleSelectCardTab = (cid: string) => {
         try {
+            tracker._resetApproachMode();
             tracker.activeCardId = cid;
             tracker.refreshWidgetState();
         } catch (tabErr) {
@@ -1471,6 +1484,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
     const handleAddCardTab = () => {
         try {
+            tracker._resetApproachMode();
             tracker.activeCardId = '__new__';
             tracker.refreshWidgetState();
         } catch (tabErr) {
@@ -1480,6 +1494,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     };
 
     const handlePickerBack = () => {
+        tracker._resetApproachMode();
         setViewMode('edit');
         tracker.refreshWidgetState();
     };
@@ -1491,6 +1506,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
     const handleReviewBack = () => {
         tracker._cleanupReviewKeyboard();
+        tracker._resetApproachMode();
         setViewMode('edit');
         tracker.activeReviewFilter = null;
         tracker.refreshWidgetState();
@@ -1526,6 +1542,8 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         if (approachRef.current) {
             approachRef.current.value = SOLVE_IT_TEMPLATE;
         }
+        shouldFocusApproachRef.current = true;
+        setApproachMode('edit');
         tracker.saveDraft();
     };
 
@@ -1533,6 +1551,36 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         setHideTagsDuringReview(enabled);
         tracker.setBlindMode(enabled);
     };
+
+    const handleToggleApproachMode = () => {
+        if (approachMode === 'preview') {
+            shouldFocusApproachRef.current = true;
+            safeFlushSync(() => {
+                setApproachMode('edit');
+            });
+            if (approachRef.current && approachRef.current.style.display !== 'none') {
+                shouldFocusApproachRef.current = false;
+                approachRef.current.focus();
+            }
+            return;
+        }
+
+        const latestText = approachRef.current ? approachRef.current.value : approachText;
+        tracker.currentApproachText = latestText;
+        tracker.saveDraft();
+        safeFlushSync(() => {
+            setApproachText(latestText);
+            setApproachMode('preview');
+        });
+    };
+
+    const isApproachPreview = approachMode === 'preview';
+    const renderMarkdownFn = getRenderMarkdown() || Markdown.render;
+    const approachPreviewHtml = isApproachPreview
+        ? (approachText.trim().length > 0
+            ? renderMarkdownFn(approachText)
+            : '<p class="fsrs-approach-preview-empty">No approach notes yet.</p>')
+        : '';
 
     const utilsAny = tracker.utils as any;
     const problem = utilsAny && typeof utilsAny.extractProblemDetails === 'function' ? utilsAny.extractProblemDetails() : null;
@@ -1645,6 +1693,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             ref={approachRef}
                             id="fsrs-approach"
                             class="fsrs-textarea"
+                            style={{ display: isApproachPreview ? 'none' : 'block' }}
                             placeholder="How did you solve this pattern? Jot down your key insights..."
                             value={approachText}
                             onInput={(e) => {
@@ -1654,6 +1703,13 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 tracker.saveDraft();
                             }}
                         />
+                        {isApproachPreview ? (
+                            <div
+                                id="fsrs-approach-preview"
+                                class="fsrs-approach-preview fsrs-markdown"
+                                dangerouslySetInnerHTML={{ __html: approachPreviewHtml }}
+                            />
+                        ) : null}
                         <div class="fsrs-approach-toolbar">
                             <button
                                 id="fsrs-insert-template-btn"
@@ -1673,22 +1729,30 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             </button>
                             <button
                                 id="fsrs-update-text-btn"
+                                type="button"
                                 class="fsrs-toolbar-btn"
-                                style={{
-                                    display: showUpdateBtn ? 'inline-flex' : 'none',
-                                    background: isSavedText ? '#2ecc71' : undefined,
-                                    color: isSavedText ? '#fff' : undefined
-                                }}
-                                title="Save edits without reviewing"
-                                aria-label="Save edits without reviewing"
-                                onClick={() => tracker.handleUpdateText()}
+                                style={{ display: 'inline-flex' }}
+                                title={isApproachPreview ? 'Edit approach notes' : 'Preview approach notes'}
+                                aria-label={isApproachPreview ? 'Edit approach notes' : 'Preview approach notes'}
+                                onClick={handleToggleApproachMode}
                             >
-                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
-                                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                                    <polyline points="17 21 17 13 7 13 7 21" />
-                                    <polyline points="7 3 7 8 15 8" />
-                                </svg>
-                                {isSavedText ? 'Saved ✓' : 'Save Edit'}
+                                {isApproachPreview ? (
+                                    <Fragment>
+                                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                        </svg>
+                                        Edit
+                                    </Fragment>
+                                ) : (
+                                    <Fragment>
+                                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
+                                        Preview
+                                    </Fragment>
+                                )}
                             </button>
                             <button
                                 id="fsrs-fullscreen-btn"
@@ -1838,6 +1902,9 @@ export class Tracker {
     /** Timer ID for auto-hiding the post-review feedback banner. */
     _feedbackTimeout: ReturnType<typeof setTimeout> | null;
 
+    /** Tracks the last hydrated URL+card key for default approach mode selection. */
+    _lastApproachModeKey: string | null;
+
     /**
      * Initializes default widget state and binds callback handlers.
      */
@@ -1865,9 +1932,19 @@ export class Tracker {
         this.containerRef = null;
         this._appControls = null;
         this._feedbackTimeout = null;
+        this._lastApproachModeKey = null;
 
         // Bind functions to avoid lexical context issues
         this.saveDraft = this.saveDraft.bind(this);
+    }
+
+    /**
+     * Resets the tracked approach mode hydration key so the next refresh applies
+     * the default Preview/Edit mode for the active card or draft.
+     * @internal
+     */
+    _resetApproachMode(): void {
+        this._lastApproachModeKey = null;
     }
 
     /**
@@ -2048,6 +2125,8 @@ export class Tracker {
             const activeCard = (this.activeCardId && this.activeCardId !== '__new__')
                 ? urlCards.find(c => c.id === this.activeCardId)
                 : null;
+            const modeKey = `${targetCleanUrl}::${this.activeCardId ?? '__none__'}`;
+            const shouldSyncDefaultMode = this._lastApproachModeKey !== modeKey;
 
             safeFlushSync(() => {
                 if (this._appControls) {
@@ -2072,11 +2151,15 @@ export class Tracker {
                         this._appControls.setSpaceComplexityText(this.currentSpaceComplexity);
                         this._appControls.setTriggerCueText(this.currentTriggerCue);
                         this._appControls.setMentalModelText(this.currentMentalModel);
-                        if (this.approachInputRef?.current) {
+                        if (this.approachInputRef?.current && this.approachInputRef.current.value !== this.currentApproachText) {
                             this.approachInputRef.current.value = this.currentApproachText;
                         }
-                        if (this.tagsInputRef?.current) {
+                        if (this.tagsInputRef?.current && this.tagsInputRef.current.value !== this.currentTagsText) {
                             this.tagsInputRef.current.value = this.currentTagsText;
+                        }
+                        if (shouldSyncDefaultMode) {
+                            this._lastApproachModeKey = modeKey;
+                            this._appControls.setApproachMode(this.currentApproachText.trim().length > 0 ? 'preview' : 'edit');
                         }
                         this._appControls.setActionLabelText(`Card ${urlCards.indexOf(activeCard) + 1} Exists. Review Early or Update Notes:`);
                         this._appControls.setShowUpdateBtn(true);
@@ -2095,6 +2178,10 @@ export class Tracker {
                                 if (chrome.runtime.lastError) {
                                     const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
                                     Logger.error('Tracker', `Chrome storage error getting approachDrafts: ${errorMessage}`, { error: chrome.runtime.lastError });
+                                    return;
+                                }
+                                const currentKey = `${cleanUrl(window.location.href)}::${this.activeCardId ?? '__none__'}`;
+                                if (currentKey !== modeKey) {
                                     return;
                                 }
                                 const drafts = res.approachDrafts || {};
@@ -2140,11 +2227,15 @@ export class Tracker {
                                         this._appControls.setSpaceComplexityText(draftSc);
                                         this._appControls.setTriggerCueText(draftTrigger);
                                         this._appControls.setMentalModelText(draftModel);
+                                        if (shouldSyncDefaultMode) {
+                                            this._lastApproachModeKey = modeKey;
+                                            this._appControls.setApproachMode(draftApproach.trim().length > 0 ? 'preview' : 'edit');
+                                        }
                                     }
-                                    if (this.approachInputRef?.current) {
+                                    if (this.approachInputRef?.current && this.approachInputRef.current.value !== draftApproach) {
                                         this.approachInputRef.current.value = draftApproach;
                                     }
-                                    if (this.tagsInputRef?.current) {
+                                    if (this.tagsInputRef?.current && this.tagsInputRef.current.value !== draftTags) {
                                         this.tagsInputRef.current.value = draftTags;
                                     }
                                 });

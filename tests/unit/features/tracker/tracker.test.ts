@@ -118,14 +118,19 @@ describe('Tracker Floating Widget', () => {
     expect(approachTextarea.value).toBe('Use hash map');
   });
 
-  it('handles saveEdit button click for existing card', () => {
+  it('loads non-empty approach in Preview mode with Edit button, switches to Edit mode on Edit click, shows Preview button in Edit mode, and persists on Preview click', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const markedLib = require('../../../../features/common/marked.min.js');
+    (global as any).marked = markedLib;
+    (window as any).marked = markedLib;
+
     tracker.createUI();
     tracker.state.cards = [
       {
         id: 'c1',
         problemTitle: 'Two Sum',
         problemUrl: 'https://algo.monster/problems/two_sum',
-        approach: 'Old approach',
+        approach: 'Old **approach**',
         tags: ['array'],
         due: Date.now() - 1000,
         stability: 2,
@@ -142,13 +147,89 @@ describe('Tracker Floating Widget', () => {
     tracker.refreshWidgetState();
 
     const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
-    approachTextarea.value = 'Updated approach text';
+    const previewEl = document.getElementById('fsrs-approach-preview') as HTMLElement;
+    const toggleBtn = document.getElementById('fsrs-update-text-btn') as HTMLElement;
 
-    const saveEditBtn = document.getElementById('fsrs-update-text-btn') as HTMLElement;
-    saveEditBtn.click();
+    // Req 1 & 4: Non-empty approach loads in Preview mode by default, showing Edit button
+    expect(previewEl).not.toBeNull();
+    expect(previewEl.innerHTML).toContain('<strong>approach</strong>');
+    expect(approachTextarea.style.display).toBe('none');
+    expect(toggleBtn.style.display).toBe('inline-flex');
+    expect(toggleBtn.textContent).toContain('Edit');
 
-    expect(tracker.state.cards[0].approach).toBe('Updated approach text');
+    // Req 2 & 3: Clicking Edit switches to Edit mode, focuses textarea, preserves text, and shows Preview button
+    (chrome.storage.local.set as jest.Mock).mockClear();
+    toggleBtn.click();
+    expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    expect(approachTextarea.style.display).toBe('block');
+    expect(approachTextarea.value).toBe('Old **approach**');
+    expect(document.getElementById('fsrs-approach-preview')).toBeNull();
+    expect(toggleBtn.style.display).toBe('inline-flex');
+    expect(toggleBtn.textContent).toContain('Preview');
+    expect(document.activeElement).toBe(approachTextarea);
+
+    // Typing updates and auto-saves; refreshWidgetState() during typing keeps Edit mode
+    approachTextarea.value = 'Updated **notes**';
+    approachTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(tracker.state.cards[0].approach).toBe('Updated **notes**');
     expect(chrome.storage.local.set).toHaveBeenCalled();
+
+    tracker.refreshWidgetState();
+    expect(approachTextarea.style.display).toBe('block');
+    expect(document.getElementById('fsrs-approach-preview')).toBeNull();
+
+    // Req 3 & 4: Clicking Preview persists latest text, switches to Preview mode, and shows Edit button
+    (chrome.storage.local.set as jest.Mock).mockClear();
+    toggleBtn.click();
+    expect(chrome.storage.local.set).toHaveBeenCalled();
+    expect(approachTextarea.style.display).toBe('none');
+    const updatedPreview = document.getElementById('fsrs-approach-preview') as HTMLElement;
+    expect(updatedPreview).not.toBeNull();
+    expect(updatedPreview.innerHTML).toContain('<strong>notes</strong>');
+    expect(toggleBtn.textContent).toContain('Edit');
+
+    delete (global as any).marked;
+    delete (window as any).marked;
+  });
+
+  it('defaults to Edit mode with Preview button when fsrs-approach is empty/whitespace and stays in Edit mode while typing', () => {
+    tracker.createUI();
+    tracker.state.cards = [
+      {
+        id: 'c1',
+        problemTitle: 'Two Sum',
+        problemUrl: 'https://algo.monster/problems/two_sum',
+        approach: '   \n  ',
+        tags: ['array'],
+        due: Date.now() - 1000,
+        stability: 2,
+        difficulty: 4,
+        elapsedDays: 1,
+        scheduledDays: 1,
+        reps: 1,
+        lapses: 0,
+        state: 1,
+        lastReview: Date.now() - 86400000
+      } as unknown as Card
+    ];
+
+    tracker.refreshWidgetState();
+
+    const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+    const toggleBtn = document.getElementById('fsrs-update-text-btn') as HTMLElement;
+
+    // Req 1 & 3: Empty/whitespace approach defaults to Edit mode and shows Preview button
+    expect(document.getElementById('fsrs-approach-preview')).toBeNull();
+    expect(approachTextarea.style.display).toBe('block');
+    expect(toggleBtn.style.display).toBe('inline-flex');
+    expect(toggleBtn.textContent).toContain('Preview');
+
+    // Typing into an initially empty textarea must stay in Edit mode
+    approachTextarea.value = 'First keystroke';
+    approachTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(approachTextarea.style.display).toBe('block');
+    expect(document.getElementById('fsrs-approach-preview')).toBeNull();
+    expect(toggleBtn.textContent).toContain('Preview');
   });
 
   it('handles delete card button click with confirmation', () => {
