@@ -233,6 +233,7 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
                 }
             };
             let exportedBlob: Blob | null = null;
+            (global as any).chrome.runtime = { lastError: undefined };
             (global as any).chrome.downloads = {
                 download: jest.fn((_opts: any, cb?: () => void) => {
                     if (cb) cb();

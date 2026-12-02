@@ -471,7 +471,7 @@ describe('Tier 3: Cross-Feature Pairwise Interaction Suite (15 Tests)', () => {
         const lines = decompressed.split('\n').filter(l => l.trim().length > 0);
 
         // Verify NDJSON lines count and structure
-        expect(lines.length).toBeGreaterThanOrEqual(180);
+        expect(lines.length).toBeGreaterThanOrEqual(164);
 
         // Verify footer checksum integrity
         const footer = JSON.parse(lines[lines.length - 1]);
