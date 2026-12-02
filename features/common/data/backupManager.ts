@@ -26,7 +26,6 @@ import {
     CardRecordData,
     MarkRecordData,
     BookmarkRecordData,
-    PageContentRecordData,
     BackupDraftData,
     SettingsData,
     FooterRecord
@@ -42,8 +41,6 @@ export type BackupCardData = CardRecordData;
 export type BackupBookmarkData = BookmarkRecordData;
 /** Serialized text highlight mark payload */
 export type BackupMarkData = MarkRecordData;
-/** Serialized page description cache payload */
-export type BackupPageContentData = PageContentRecordData;
 /** Serialized uncommitted approach draft payload */
 export type { BackupDraftData };
 /** Summary record count map from the backup header */
@@ -188,14 +185,13 @@ export class BackupManager {
             const raw = (await chrome.storage.local.get(null)) as StorageData & {
                 marks?: BackupMarkData[];
                 bookmarks?: BackupBookmarkData[];
-                pagecontents?: BackupPageContentData[];
                 ratingPromptState?: unknown;
                 dailyGoalTarget?: number | null;
                 longestStreak?: number;
                 weeklySummaryEnabled?: boolean;
             };
 
-            // Extract and deduplicate URLs across bookmarks, cards, marks, pagecontents
+            // Extract and deduplicate URLs across bookmarks, cards, marks, drafts
             const pages: BackupPageData[] = [];
             const urlToPageId = new Map<string, number>();
 
@@ -226,11 +222,6 @@ export class BackupManager {
             // Populate URLs from marks
             for (const m of raw.marks || []) {
                 getOrCreatePageId(m.url);
-            }
-
-            // Populate URLs from pagecontents
-            for (const pc of raw.pagecontents || []) {
-                getOrCreatePageId(pc.url);
             }
 
             // Populate URLs from meaningful approachDrafts
@@ -272,13 +263,6 @@ export class BackupManager {
                 return copy;
             });
 
-            const dupPageContents: BackupPageContentData[] = (raw.pagecontents || []).map((pc) => {
-                const copy: BackupPageContentData = { ...pc };
-                if (pc.url) copy.u = urlToPageId.get(pc.url) ?? undefined;
-                delete copy.url;
-                return copy;
-            });
-
             const exportTimestamp = Date.now();
             const dupDrafts: BackupDraftData[] = [];
             for (const [key, draft] of meaningfulDrafts) {
@@ -316,7 +300,6 @@ export class BackupManager {
                             cards: dupCards.length,
                             marks: dupMarks.length,
                             bookmarks: dupBookmarks.length,
-                            pagecontents: dupPageContents.length,
                             drafts: dupDrafts.length,
                             tagregistry: (raw.tagRegistry?.length ?? 0) > 0 ? 1 : 0
                         }
@@ -335,9 +318,6 @@ export class BackupManager {
                 }
                 for (const b of dupBookmarks) {
                     yield JSON.stringify({ type: "bookmark", data: b });
-                }
-                for (const pc of dupPageContents) {
-                    yield JSON.stringify({ type: "pagecontent", data: pc });
                 }
                 for (const d of dupDrafts) {
                     yield JSON.stringify({ type: "draft", data: d });
@@ -551,7 +531,6 @@ export class BackupManager {
             const cards: BackupCardData[] = [];
             const marks: BackupMarkData[] = [];
             const bookmarks: BackupBookmarkData[] = [];
-            const pagecontents: BackupPageContentData[] = [];
             const drafts: BackupDraftData[] = [];
             let activity: Record<string, number> = {};
             let weights: Record<string, number[]> = {};
@@ -586,9 +565,6 @@ export class BackupManager {
                         break;
                     case "bookmark":
                         bookmarks.push(parsed.data);
-                        break;
-                    case "pagecontent":
-                        pagecontents.push(parsed.data);
                         break;
                     case "draft":
                         drafts.push(parsed.data);
@@ -647,15 +623,6 @@ export class BackupManager {
                 return rm;
             });
 
-            const reconstructedPageContents = pagecontents.map(pc => {
-                const page = pc.u !== undefined ? pages[pc.u] : undefined;
-                if (!page) return pc;
-                const rpc = { ...pc };
-                rpc.url = page.url;
-                delete rpc.u;
-                return rpc;
-            });
-
             const importedDrafts: Record<string, unknown> = {};
             for (const d of drafts) {
                 const page = d.u !== undefined ? pages[d.u] : undefined;
@@ -681,7 +648,6 @@ export class BackupManager {
                 fsrsTopicWeights: weights,
                 marks: reconstructedMarks as unknown as HighlightMark[],
                 bookmarks: reconstructedBookmarks as unknown as BookmarkItem[],
-                pagecontents: reconstructedPageContents,
                 extensionSettings: settings.extensionSettings || {},
                 notificationSettings: settings.notificationSettings || {},
                 theme: (settings.theme as 'dark' | 'light') || 'dark',
@@ -841,7 +807,6 @@ export class BackupManager {
                         weights?: Record<string, number[]>;
                         marks?: BackupMarkData[];
                         bookmarks?: BackupBookmarkData[];
-                        pagecontents?: BackupPageContentData[];
                         extensionSettings?: Record<string, unknown>;
                         notificationSettings?: Record<string, unknown>;
                         theme?: 'dark' | 'light';
@@ -876,7 +841,6 @@ export class BackupManager {
                             });
                         }
                         if (imported.bookmarks) storageUpdate.bookmarks = imported.bookmarks as unknown as BookmarkItem[];
-                        if (imported.pagecontents) storageUpdate.pagecontents = imported.pagecontents;
                         if (imported.extensionSettings) storageUpdate.extensionSettings = imported.extensionSettings;
                         if (imported.notificationSettings) storageUpdate.notificationSettings = imported.notificationSettings;
 
