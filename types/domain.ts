@@ -455,11 +455,39 @@ export interface TopicGoal {
 }
 
 /**
+ * Shape of an uncommitted approach draft stored for a problem URL without an existing card.
+ */
+export interface DraftEntry {
+    /** Markdown text describing the algorithmic approach or solution notes. */
+    approach?: string;
+    /** Big-O time complexity notation (e.g., 'O(N log N)'). */
+    timeComplexity?: string;
+    /** Big-O space complexity notation (e.g., 'O(1)'). */
+    spaceComplexity?: string;
+    /** Problem signal or constraint that triggers pattern recognition. */
+    triggerCue?: string;
+    /** Core algorithmic pattern or invariant mental model. */
+    mentalModel?: string;
+    /** Concise plain-English summary of the core insight without code syntax. */
+    plainSummary?: string;
+    /** Linked confusable counterpart card IDs. */
+    confusableCardIds?: string[];
+    /** Categorical tags */
+    tags?: string[];
+    /** Last-modified epoch timestamp in milliseconds */
+    updatedAt?: number;
+    /** Catch-all for forward compatibility with future metadata. */
+    [key: string]: unknown;
+}
+
+/**
  * Root schema definition for all entities persisted in `chrome.storage.local`.
  */
 export interface StorageData {
     /** Collection of all tracked spaced repetition cards */
     fsrsCards?: Card[];
+    /** Uncommitted approach drafts keyed by normalized URL (or url::__new__) */
+    approachDrafts?: Record<string, DraftEntry | string>;
     /** Canonical tag registry mapping stable UUIDs to mutable display names */
     tagRegistry?: TagEntry[];
     /** Daily review count map indexed by ISO date string ("YYYY-MM-DD" -> count) */

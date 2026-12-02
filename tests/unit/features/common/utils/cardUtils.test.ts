@@ -4,6 +4,9 @@ import {
   generateCardId,
   cleanUrl,
   normalizeDraftUrl,
+  getDraftKey,
+  isNewCardDraftKey,
+  extractDraftBaseUrl,
   getCardsForUrl,
   ensureCardIds,
   hasMeaningfulDraftContent,
@@ -199,6 +202,28 @@ describe('cardUtils', () => {
     });
   });
 
+  describe('getDraftKey / isNewCardDraftKey / extractDraftBaseUrl', () => {
+    it('returns empty string for null, undefined, or empty url', () => {
+      expect(getDraftKey(null)).toBe('');
+      expect(getDraftKey(undefined, true)).toBe('');
+      expect(getDraftKey('')).toBe('');
+    });
+
+    it('builds normalized base draft key and isolated ::__new__ key', () => {
+      const rawUrl = 'https://leetcode.com/problems/two-sum/?envType=daily#desc';
+      expect(getDraftKey(rawUrl)).toBe('https://leetcode.com/problems/two-sum');
+      expect(getDraftKey(rawUrl, false)).toBe('https://leetcode.com/problems/two-sum');
+      expect(getDraftKey(rawUrl, true)).toBe('https://leetcode.com/problems/two-sum::__new__');
+    });
+
+    it('identifies ::__new__ keys and extracts normalized base URL', () => {
+      expect(isNewCardDraftKey('https://leetcode.com/problems/two-sum::__new__')).toBe(true);
+      expect(isNewCardDraftKey('https://leetcode.com/problems/two-sum')).toBe(false);
+      expect(extractDraftBaseUrl('https://leetcode.com/problems/two-sum/::__new__')).toBe('https://leetcode.com/problems/two-sum');
+      expect(extractDraftBaseUrl('https://leetcode.com/problems/two-sum/')).toBe('https://leetcode.com/problems/two-sum');
+    });
+  });
+
   describe('hasMeaningfulDraftContent', () => {
     it('returns false for null, undefined, empty strings, arrays, or empty objects', () => {
       expect(hasMeaningfulDraftContent(null)).toBe(false);
@@ -290,7 +315,7 @@ describe('cardUtils', () => {
 
       expect(store.approachDrafts).toEqual({
         'https://keep.com': { approach: 'Keep me' },
-        'https://new.com': { triggerCue: 'Prefix sum' }
+        'https://new.com': { triggerCue: 'Prefix sum', updatedAt: expect.any(Number) }
       });
     });
 
@@ -303,7 +328,7 @@ describe('cardUtils', () => {
       }));
 
       expect(store.approachDrafts).toEqual({
-        'https://replaced.com': { mentalModel: 'Two pointers' }
+        'https://replaced.com': { mentalModel: 'Two pointers', updatedAt: expect.any(Number) }
       });
     });
 
@@ -330,8 +355,8 @@ describe('cardUtils', () => {
       ]);
 
       expect(store.approachDrafts).toEqual({
-        'https://one.com': { approach: 'One' },
-        'https://two.com': { approach: 'Two' }
+        'https://one.com': { approach: 'One', updatedAt: expect.any(Number) },
+        'https://two.com': { approach: 'Two', updatedAt: expect.any(Number) }
       });
     });
 
@@ -351,7 +376,29 @@ describe('cardUtils', () => {
       ).resolves.toBeUndefined();
 
       expect(store.approachDrafts).toEqual({
-        'https://b.com': { approach: 'B' }
+        'https://b.com': { approach: 'B', updatedAt: expect.any(Number) }
+      });
+    });
+
+    it('preserves explicit updatedAt set by updater and skips storage.set on no-op updates', async () => {
+      store.approachDrafts = {
+        'https://same.com': { approach: 'Unchanged', updatedAt: 123456 }
+      };
+
+      // No-op update (re-writing identical content without updatedAt)
+      await updateApproachDrafts((drafts) => {
+        drafts['https://same.com'] = { approach: 'Unchanged' };
+      });
+      expect((global as any).chrome.storage.local.set).not.toHaveBeenCalled();
+
+      // Explicit updatedAt is preserved
+      await updateApproachDrafts((drafts) => {
+        drafts['https://explicit.com'] = { approach: 'Custom ts', updatedAt: 999999 };
+      });
+      expect((global as any).chrome.storage.local.set).toHaveBeenCalledTimes(1);
+      expect(store.approachDrafts['https://explicit.com']).toEqual({
+        approach: 'Custom ts',
+        updatedAt: 999999
       });
     });
   });
