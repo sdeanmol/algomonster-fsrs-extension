@@ -72,7 +72,6 @@ describe('Highlighter Component', () => {
         },
         marks: [] as any[],
         bookmarks: [] as any[],
-        pagecontents: [] as any[],
         activeMarkRanges: [] as any[],
         hoveredMarkId: null,
         hideTooltipTimer: null,
@@ -953,7 +952,7 @@ describe('Highlighter Component', () => {
   });
 
   // ─── saveHighlight ────────────────────────────────────────────────────
-  it('saves new highlight with bookmarks and pagecontents', () => {
+  it('saves new highlight with bookmarks', () => {
     const textNode = document.createTextNode('Sample selectable text for full save');
     document.body.appendChild(textNode);
     const range = document.createRange();
@@ -966,7 +965,6 @@ describe('Highlighter Component', () => {
 
     expect(highlighter.state.marks.length).toBe(1);
     expect(highlighter.state.bookmarks.length).toBe(1);
-    expect(highlighter.state.pagecontents.length).toBe(1);
     expect(chrome.storage.local.set).toHaveBeenCalled();
   });
 

@@ -138,7 +138,6 @@ describe('backupManager', () => {
         fsrsCards: [{ id: 'c1', problemTitle: 'Two Sum', problemUrl: 'https://leetcode.com/problems/two-sum' }],
         bookmarks: [{ id: 'b1', url: 'https://leetcode.com/problems/two-sum', title: 'Two Sum' }],
         marks: [{ id: 'm1', url: 'https://leetcode.com/problems/two-sum', type: 'highlight' }],
-        pagecontents: [{ id: 'pc1', url: 'https://leetcode.com/problems/two-sum', text: 'code' }],
         fsrsActivity: { '2026-08-01': 3 },
         fsrsTopicWeights: { Array: [0.1, 0.2] },
         theme: 'dark',
@@ -470,7 +469,6 @@ describe('backupManager', () => {
                 JSON.stringify({ type: 'card', data: { u: 0, stability: 10 } }) + '\n',
                 JSON.stringify({ type: 'bookmark', data: { u: 0 } }) + '\n',
                 JSON.stringify({ type: 'mark', data: { u: 0 } }) + '\n',
-                JSON.stringify({ type: 'pagecontent', data: { u: 0 } }) + '\n',
                 JSON.stringify({ type: 'activity', data: { '2026-08-01': 5 } }) + '\n',
                 JSON.stringify({ type: 'weights', data: { Array: [0.1] } }) + '\n',
                 JSON.stringify({ type: 'settings', data: { theme: 'light' } }) + '\n'
@@ -491,7 +489,7 @@ describe('backupManager', () => {
 
       jest.spyOn(BackupManager, 'validateStream').mockResolvedValue({
         isV2: true,
-        counts: { pages: 1, cards: 1, marks: 1, bookmarks: 1, pagecontents: 1 }
+        counts: { pages: 1, cards: 1, marks: 1, bookmarks: 1 }
       });
 
       const onStatus = jest.fn();
@@ -523,7 +521,6 @@ describe('backupManager', () => {
                     cards: [{ id: 'card1', problemTitle: 'Two Sum' }],
                     marks: [{ url: 'https://test.com', type: 'highlight' }],
                     bookmarks: [{ url: 'https://test.com' }],
-                    pagecontents: [{ url: 'https://test.com' }],
                     extensionSettings: { showMarkerPopup: true },
                     notificationSettings: { enabled: true },
                     theme: 'dark',

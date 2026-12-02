@@ -264,7 +264,7 @@ export const MARKDOWN_PURIFY_OPTIONS = {
 
 /** Set of valid NDJSON backup record type discriminator strings */
 export const VALID_BACKUP_RECORD_TYPES: ReadonlySet<string> = new Set<BackupRecordType>([
-    'header', 'page', 'card', 'mark', 'bookmark', 'pagecontent', 'draft', 'activity', 'weights', 'settings', 'tagregistry', 'footer'
+    'header', 'page', 'card', 'mark', 'bookmark', 'draft', 'activity', 'weights', 'settings', 'tagregistry', 'footer'
 ]);
 
 /** 32-bit FNV-1a hash algorithm offset basis initial value */

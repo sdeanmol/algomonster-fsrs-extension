@@ -19,7 +19,6 @@ export type BackupRecordType =
     | 'card'
     | 'mark'
     | 'bookmark'
-    | 'pagecontent'
     | 'draft'
     | 'activity'
     | 'weights'
@@ -35,7 +34,6 @@ export interface BackupCounts {
     cards?: number;
     marks?: number;
     bookmarks?: number;
-    pagecontents?: number;
     drafts?: number;
     tagregistry?: number;
     [key: string]: number | undefined;
@@ -209,32 +207,6 @@ export interface BookmarkRecord {
 }
 
 /**
- * Serialized summary or extracted text description of a problem webpage.
- */
-export interface PageContentRecordData {
-    /** Page URL */
-    url?: string;
-    /** Surrogate reference to a preceding `PageRecord` ID */
-    u?: number;
-    /** Extracted problem text description or overview */
-    description?: string;
-    /** Character length of the description */
-    length?: number;
-    /** Extensible fields */
-    [key: string]: unknown;
-}
-
-/**
- * Line record containing extracted page content or description cache.
- */
-export interface PageContentRecord {
-    /** Record type discriminator */
-    type: 'pagecontent';
-    /** Page content payload */
-    data: PageContentRecordData;
-}
-
-/**
  * Line record containing daily user activity counts ("YYYY-MM-DD" -> count).
  */
 export interface ActivityRecord {
@@ -352,7 +324,6 @@ export type BackupRecord =
     | CardRecord
     | MarkRecord
     | BookmarkRecord
-    | PageContentRecord
     | DraftRecord
     | ActivityRecord
     | WeightsRecord

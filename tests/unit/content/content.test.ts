@@ -91,7 +91,7 @@ describe('AlgoRecallOrchestrator', () => {
       await expect(orchestrator.init()).resolves.not.toThrow();
     });
 
-    it('loads fsrsGlobalParams, marks, bookmarks, and pagecontents', async () => {
+    it('loads fsrsGlobalParams, marks, and bookmarks', async () => {
       (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
         if (cb) {
           cb({
@@ -99,7 +99,6 @@ describe('AlgoRecallOrchestrator', () => {
             fsrsGlobalParams: { w: [0.1, 0.2], decay: 0.5, factor: 0.9, requestRetention: 0.85 },
             marks: [{ id: 'm1' }],
             bookmarks: [{ id: 'b1' }],
-            pagecontents: [{ id: 'p1' }],
             fsrsTopicWeights: { array: [1, 2] }
           });
         }
@@ -151,7 +150,6 @@ describe('AlgoRecallOrchestrator', () => {
           fsrsTopicWeights: { newValue: { dp: [1] } },
           marks: { newValue: ['mark1'] },
           bookmarks: { newValue: ['bm1'] },
-          pagecontents: { newValue: ['pc1'] },
           theme: { newValue: 'dark' },
           fsrsGlobalParams: { newValue: { w: [0.3], decay: 0.4, factor: 0.8, requestRetention: 0.9 } },
           approachDrafts: { newValue: {} }

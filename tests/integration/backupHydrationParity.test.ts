@@ -47,8 +47,8 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
     });
 
     describe('1. Backup Archive Structure & Integrity Checksum', () => {
-        it('contains exactly 189 NDJSON lines conforming to V2 streaming specification', () => {
-            expect(uncompressedLines.length).toBe(189);
+        it('contains exactly 165 NDJSON lines conforming to V2 streaming specification', () => {
+            expect(uncompressedLines.length).toBe(165);
         });
 
         it('verifies exact record counts per discriminated type', () => {
@@ -58,11 +58,11 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             });
 
             expect(counts.header).toBe(1);
-            expect(counts.page).toBe(64);
+            expect(counts.page).toBe(63);
             expect(counts.card).toBe(52);
             expect(counts.mark).toBe(23);
             expect(counts.bookmark).toBe(22);
-            expect(counts.pagecontent).toBe(23);
+            expect(counts.pagecontent).toBeUndefined();
             expect(counts.activity).toBe(1);
             expect(counts.weights).toBe(1);
             expect(counts.settings).toBe(1);
@@ -80,8 +80,8 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             expect(footerRecord.type).toBe('footer');
             if (footerRecord.type === 'footer') {
                 expect(computedDigest).toBe(footerRecord.data.checksum);
-                expect(footerRecord.data.checksum).toBe('97299100');
-                expect(footerRecord.data.count).toBe(188);
+                expect(footerRecord.data.checksum).toBe('bc2c6b28');
+                expect(footerRecord.data.count).toBe(164);
             }
         });
     });
@@ -160,7 +160,7 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
 
             jest.spyOn(BackupManager, 'validateStream').mockResolvedValue({
                 isV2: true,
-                counts: { pages: 64, cards: 52, marks: 23, bookmarks: 22, pagecontents: 23 }
+                counts: { pages: 63, cards: 52, marks: 23, bookmarks: 22 }
             });
 
             const onStatus = jest.fn();
@@ -187,10 +187,10 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             });
         });
 
-        it('hydrates marks, bookmarks, pagecontents, and activity logs accurately', () => {
+        it('hydrates marks, bookmarks, and activity logs accurately', () => {
             expect(storageState.marks.length).toBe(23);
             expect(storageState.bookmarks.length).toBe(22);
-            expect(storageState.pagecontents.length).toBe(23);
+            expect(storageState.pagecontents).toBeUndefined();
 
             // Activity log contains 31 dates and 112 reviews
             const activity = storageState.fsrsActivity;
@@ -215,6 +215,58 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             expect(storageState.ratingPromptState).toEqual({ snoozedUntil: 0, status: 'rated' });
             expect(storageState.theme).toBe('dark');
             expect(storageState.whitelistedWebsites).toHaveLength(10);
+        });
+
+        it('re-exports hydrated storage without pagecontent records and with valid FNV-1a checksum', async () => {
+            const webStream = require('stream/web');
+            (window as any).CompressionStream = class MockCompressionStream {
+                readable: any;
+                writable: any;
+                constructor() {
+                    const ts = new webStream.TransformStream({
+                        transform(chunk: any, controller: any) {
+                            controller.enqueue(chunk);
+                        }
+                    });
+                    this.readable = ts.readable;
+                    this.writable = ts.writable;
+                }
+            };
+            let exportedBlob: Blob | null = null;
+            (global as any).chrome.downloads = {
+                download: jest.fn((_opts: any, cb?: () => void) => {
+                    if (cb) cb();
+                })
+            };
+            (global as any).URL.createObjectURL = jest.fn((blob: Blob) => {
+                exportedBlob = blob;
+                return 'blob:mock-parity-export';
+            });
+            (global as any).URL.revokeObjectURL = jest.fn();
+
+            await BackupManager.exportBackup();
+            expect(exportedBlob).not.toBeNull();
+
+            const text = await (exportedBlob as any).text();
+            const lines = text.split('\n').filter((l: string) => l.trim().length > 0);
+            const records = lines.map((l: string) => JSON.parse(l));
+            expect(records.some((r: any) => r.type === 'pagecontent')).toBe(false);
+
+            const header = records[0];
+            expect(header.type).toBe('header');
+            expect(header.data.counts.cards).toBe(52);
+            expect(header.data.counts.marks).toBe(23);
+            expect(header.data.counts.bookmarks).toBe(22);
+
+            const footer = records[records.length - 1];
+            expect(footer.type).toBe('footer');
+            expect(footer.data.count).toBe(lines.length - 1);
+
+            const hasher = new Fnv1aHasher();
+            for (let i = 0; i < lines.length - 1; i++) {
+                hasher.update(lines[i] + '\n');
+            }
+            expect(hasher.digest()).toBe(footer.data.checksum);
         });
     });
 

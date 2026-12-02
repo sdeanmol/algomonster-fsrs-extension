@@ -18,7 +18,6 @@ export interface BackupHeaderRecord {
         cards: number;
         marks: number;
         bookmarks: number;
-        pagecontents: number;
     };
 }
 
@@ -35,7 +34,6 @@ export interface ParsedBackup {
     cards: Card[];
     marks: HighlightMark[];
     bookmarks: BookmarkItem[];
-    pagecontents: Array<{ url?: string; u?: number; description?: string; length?: number }>;
     activity: Record<string, number>;
     weights: Record<string, unknown>;
     settings: {
@@ -93,7 +91,6 @@ export function parseBackupArchive(buf: Buffer): ParsedBackup {
     const rawCards: Array<Record<string, unknown>> = [];
     const rawMarks: Array<Record<string, unknown>> = [];
     const rawBookmarks: Array<Record<string, unknown>> = [];
-    const rawPageContents: Array<{ url?: string; u?: number; description?: string; length?: number }> = [];
     let activity: Record<string, number> = {};
     let weights: Record<string, unknown> = {};
     let settings: ParsedBackup['settings'] = {};
@@ -117,9 +114,6 @@ export function parseBackupArchive(buf: Buffer): ParsedBackup {
                 break;
             case 'bookmark':
                 rawBookmarks.push(record.data);
-                break;
-            case 'pagecontent':
-                rawPageContents.push(record.data);
                 break;
             case 'activity':
                 activity = record.data;
@@ -188,7 +182,6 @@ export function parseBackupArchive(buf: Buffer): ParsedBackup {
         cards,
         marks,
         bookmarks,
-        pagecontents: rawPageContents,
         activity,
         weights,
         settings,
