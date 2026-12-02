@@ -52,6 +52,7 @@ module.exports = (env) => {
     'features/highlighter/manager/highlights': './features/highlighter/manager/highlights.tsx',
     'features/highlighter/options/highlightOptions': './features/highlighter/options/highlightOptions.tsx',
     'features/tracker/editor/editor': './features/tracker/editor/editor.tsx',
+    'features/tracker/drafts/drafts': './features/tracker/drafts/drafts.tsx',
 
     // Dashboard UIs
     'features/dashboard/popup/popup': './features/dashboard/popup/popup.tsx',

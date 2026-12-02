@@ -486,28 +486,10 @@ describe('SettingsApp & initSettings (Production Preact UI)', () => {
       expect(ActionService.executeAction).toHaveBeenCalledWith('export-anki');
     });
 
-    it('hides unsaved drafts warning when approachDrafts has no meaningful content', async () => {
-      mockStorage.approachDrafts = {
-        'https://leetcode.com/problems/two-sum/': { approach: '   ', tags: ['Array'] },
-        'https://leetcode.com/problems/empty/': ''
-      };
-
-      await act(async () => {
-        render(h(SettingsApp, { initialTab: 'data' }), container);
-        await Promise.resolve();
-      });
-
-      expect(container.querySelector('#settings-unsaved-drafts-warning')).toBeNull();
-    });
-
-    it('shows unsaved drafts warning for meaningful drafts even on existing card URLs', async () => {
-      mockStorage.fsrsCards = [
-        { id: 'c1', title: 'Two Sum', url: 'https://leetcode.com/problems/two-sum/', algorithm: 'fsrs', state: 'review' }
-      ];
+    it('does not render legacy unsaved drafts warning or clear drafts button even when drafts exist', async () => {
       mockStorage.approachDrafts = {
         'https://leetcode.com/problems/two-sum/': { approach: 'Second approach via hash map' },
-        'https://leetcode.com/problems/valid-parentheses/': { triggerCue: 'Use stack' },
-        'https://leetcode.com/problems/blank/': { approach: '  ' }
+        'https://leetcode.com/problems/valid-parentheses/': { triggerCue: 'Use stack' }
       };
 
       await act(async () => {
@@ -515,14 +497,11 @@ describe('SettingsApp & initSettings (Production Preact UI)', () => {
         await new Promise((r) => setTimeout(r, 20));
       });
 
-      const warning = container.querySelector('#settings-unsaved-drafts-warning');
-      expect(warning).not.toBeNull();
-      expect(warning?.textContent).toContain('2 saved approach drafts');
-      expect(warning?.textContent).toContain('not yet promoted to FSRS cards — included in backups');
-      expect(container.querySelector('#settings-clear-drafts-btn')).not.toBeNull();
+      expect(container.querySelector('#settings-unsaved-drafts-warning')).toBeNull();
+      expect(container.querySelector('#settings-clear-drafts-btn')).toBeNull();
     });
 
-    it('updates unsaved drafts warning live when chrome.storage.onChanged fires for approachDrafts or fsrsCards', async () => {
+    it('renders Saved Approach Drafts action box with live count and updates via chrome.storage.onChanged', async () => {
       let changeListener: any = null;
       (global as any).chrome.storage.onChanged = {
         addListener: jest.fn((listener: any) => { changeListener = listener; }),
@@ -530,7 +509,8 @@ describe('SettingsApp & initSettings (Production Preact UI)', () => {
       };
 
       mockStorage.approachDrafts = {
-        'https://leetcode.com/problems/two-sum/': { approach: 'Draft 1' }
+        'https://leetcode.com/problems/two-sum/': { approach: 'Draft 1' },
+        'https://leetcode.com/problems/blank/': { approach: '   ', tags: ['Array'] }
       };
 
       await act(async () => {
@@ -538,86 +518,78 @@ describe('SettingsApp & initSettings (Production Preact UI)', () => {
         await new Promise((r) => setTimeout(r, 20));
       });
 
-      let warning = container.querySelector('#settings-unsaved-drafts-warning');
-      expect(warning).not.toBeNull();
-      expect(warning?.textContent).toContain('1 saved approach draft (not yet promoted to FSRS cards — included in backups).');
+      const summary = container.querySelector('#settings-drafts-summary');
+      expect(summary?.textContent).toContain('1 saved approach draft (included in backups).');
+      expect(container.querySelector('#settings-view-drafts-btn')).not.toBeNull();
 
-      // Draft promoted to card and cleared from approachDrafts
       mockStorage.approachDrafts = {};
       await act(async () => {
         changeListener({ approachDrafts: { newValue: {} } }, 'local');
         await new Promise((r) => setTimeout(r, 20));
       });
 
-      expect(container.querySelector('#settings-unsaved-drafts-warning')).toBeNull();
+      expect(container.querySelector('#settings-drafts-summary')?.textContent).toContain(
+        'No saved approach drafts pending.'
+      );
 
-      // Another draft added, then fsrsCards changes
       mockStorage.approachDrafts = {
-        'https://leetcode.com/problems/three-sum/': 'Two pointers'
+        'https://leetcode.com/problems/three-sum/': 'Two pointers',
+        'https://leetcode.com/problems/four-sum/': { triggerCue: 'Sort first' }
       };
       await act(async () => {
         changeListener({ fsrsCards: { newValue: mockStorage.fsrsCards } }, 'local');
         await new Promise((r) => setTimeout(r, 20));
       });
 
-      warning = container.querySelector('#settings-unsaved-drafts-warning');
-      expect(warning).not.toBeNull();
-      expect(warning?.textContent).toContain('1 saved approach draft');
+      expect(container.querySelector('#settings-drafts-summary')?.textContent).toContain(
+        '2 saved approach drafts (included in backups).'
+      );
     });
 
-    it('does not clear approachDrafts when Clear Drafts confirm prompt is cancelled', async () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
-      mockStorage.approachDrafts = {
-        'https://leetcode.com/problems/two-sum/': { approach: 'Draft 1' }
-      };
+    it('navigates to drafts.html via chrome.tabs.create when View Drafts button is clicked', async () => {
+      (global as any).chrome.runtime.getURL = jest.fn((p: string) => `chrome-extension://mock-id/${p}`);
+      (global as any).chrome.tabs = { create: jest.fn() };
 
       await act(async () => {
         render(h(SettingsApp, { initialTab: 'data' }), container);
-        await new Promise((r) => setTimeout(r, 20));
+        await Promise.resolve();
       });
 
-      const clearBtn = container.querySelector('#settings-clear-drafts-btn') as HTMLButtonElement;
-      expect(clearBtn).not.toBeNull();
+      const viewBtn = container.querySelector('#settings-view-drafts-btn') as HTMLButtonElement;
+      expect(viewBtn).not.toBeNull();
 
       await act(async () => {
-        clearBtn.click();
-        await new Promise((r) => setTimeout(r, 20));
+        viewBtn.click();
+        await Promise.resolve();
       });
 
-      expect(confirmSpy).toHaveBeenCalledTimes(1);
-      expect(mockStorage.approachDrafts).toEqual({
-        'https://leetcode.com/problems/two-sum/': { approach: 'Draft 1' }
+      expect((global as any).chrome.runtime.getURL).toHaveBeenCalledWith('features/tracker/drafts/drafts.html');
+      expect((global as any).chrome.tabs.create).toHaveBeenCalledWith({
+        url: 'chrome-extension://mock-id/features/tracker/drafts/drafts.html'
       });
-      expect(container.querySelector('#settings-unsaved-drafts-warning')).not.toBeNull();
-      confirmSpy.mockRestore();
     });
 
-    it('clears approachDrafts and shows toast when Clear Drafts confirm prompt is accepted', async () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
-      mockStorage.approachDrafts = {
-        'https://leetcode.com/problems/two-sum/': { approach: 'Draft 1' },
-        'https://leetcode.com/problems/three-sum/': { triggerCue: 'Sort first' }
-      };
+    it('falls back to window.open when chrome.tabs.create is unavailable on View Drafts click', async () => {
+      const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+      (global as any).chrome.tabs = undefined;
+      (global as any).chrome.runtime.getURL = jest.fn((p: string) => `chrome-extension://mock-id/${p}`);
 
       await act(async () => {
         render(h(SettingsApp, { initialTab: 'data' }), container);
-        await new Promise((r) => setTimeout(r, 20));
+        await Promise.resolve();
       });
 
-      const clearBtn = container.querySelector('#settings-clear-drafts-btn') as HTMLButtonElement;
-      expect(clearBtn).not.toBeNull();
-
+      const viewBtn = container.querySelector('#settings-view-drafts-btn') as HTMLButtonElement;
       await act(async () => {
-        clearBtn.click();
-        await new Promise((r) => setTimeout(r, 20));
+        viewBtn.click();
+        await Promise.resolve();
       });
 
-      expect(confirmSpy).toHaveBeenCalledTimes(1);
-      expect(mockStorage.approachDrafts).toEqual({});
-      expect(container.querySelector('#settings-unsaved-drafts-warning')).toBeNull();
-      const toast = container.querySelector('#status-toast');
-      expect(toast?.textContent).toContain('Saved approach drafts cleared');
-      confirmSpy.mockRestore();
+      expect(openSpy).toHaveBeenCalledWith(
+        'chrome-extension://mock-id/features/tracker/drafts/drafts.html',
+        '_blank'
+      );
+      openSpy.mockRestore();
     });
   });
 

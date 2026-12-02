@@ -1,0 +1,302 @@
+/**
+ * @file features/tracker/drafts/drafts.css
+ * @context Standalone Saved Approach Drafts Page (features/tracker/drafts/drafts.html)
+ * @description Stylesheet for the Saved Approach Drafts browser, reusing Data Manager
+ * layout, filter panel, and card aesthetics with theme tokens from base.css.
+ */
+
+body {
+    background-color: var(--md-bg);
+    color: var(--md-text-high);
+    padding: 20px 10px;
+    font-family: var(--font-family);
+    line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+    body {
+        padding: 40px 20px;
+    }
+}
+
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+/* Header */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--md-border);
+    padding-bottom: 20px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.header-main h1 {
+    color: var(--md-text-high);
+    margin: 0 0 6px 0;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.subtitle {
+    color: var(--md-text-low);
+    font-size: 13.5px;
+    margin: 0;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.header-actions .btn {
+    text-decoration: none;
+}
+
+/* Search & Filters Panel */
+.filters-panel {
+    background-color: var(--md-surface);
+    border: 1px solid var(--md-border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-shadow: var(--shadow-1);
+}
+
+.search-box-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    stroke: var(--md-text-low);
+    pointer-events: none;
+}
+
+.search-input {
+    padding-left: 42px !important;
+}
+
+.filters-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.filter-group label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--md-text-low);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.reset-group {
+    margin-left: auto;
+}
+
+/* Drafts List */
+.drafts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 40px;
+}
+
+.draft-card {
+    background-color: var(--md-surface);
+    border: 1px solid var(--md-border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow-1);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color 0.15s ease;
+}
+
+.draft-card:hover {
+    border-color: var(--md-primary);
+}
+
+.draft-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.draft-title-block {
+    flex: 1;
+    min-width: 240px;
+}
+
+.draft-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.draft-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--md-text-high);
+}
+
+.draft-url-link {
+    font-size: 12.5px;
+    color: var(--md-primary);
+    text-decoration: none;
+    word-break: break-all;
+}
+
+.draft-url-link:hover {
+    text-decoration: underline;
+}
+
+.draft-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.draft-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background-color: var(--md-surface-variant);
+    color: var(--md-text-med);
+    border: 1px solid var(--md-border);
+}
+
+.draft-badge-new-slot {
+    background-color: rgba(168, 199, 250, 0.15);
+    color: var(--md-primary);
+    border-color: rgba(168, 199, 250, 0.35);
+}
+
+.draft-badge-platform {
+    color: var(--md-text-low);
+}
+
+.draft-meta-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    font-size: 12.5px;
+    color: var(--md-text-med);
+    background-color: var(--md-surface-variant);
+    border: 1px solid var(--md-border);
+    border-radius: 10px;
+    padding: 10px 14px;
+}
+
+.draft-meta-item strong {
+    color: var(--md-text-high);
+    font-weight: 600;
+}
+
+.draft-approach-preview {
+    background-color: var(--md-surface-variant);
+    border: 1px solid var(--md-border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: var(--md-text-high);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 180px;
+    overflow-y: auto;
+    line-height: 1.5;
+}
+
+.draft-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 4px;
+}
+
+.draft-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tag-badge {
+    background: rgba(168, 199, 250, 0.12);
+    color: var(--md-primary);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.draft-updated {
+    font-size: 12px;
+    color: var(--md-text-low);
+    margin-left: auto;
+}
+
+/* Empty State */
+.empty-state-card {
+    text-align: center;
+    padding: 48px 24px;
+    background: var(--md-surface);
+    border: 1px dashed var(--md-border);
+    border-radius: 14px;
+    margin: 20px 0;
+}
+
+.empty-state-icon {
+    width: 48px;
+    height: 48px;
+    stroke: var(--md-text-subtle);
+    margin-bottom: 12px;
+}
+
+.empty-state-title {
+    margin: 0 0 8px 0;
+    color: var(--md-text-high);
+    font-size: 16px;
+}
+
+.empty-state-desc {
+    margin: 0 auto;
+    color: var(--md-text-med);
+    font-size: 13px;
+    max-width: 420px;
+}
