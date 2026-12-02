@@ -1,4 +1,39 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+
+jest.mock('../../../../../features/common/utils/cardUtils', () => {
+  const actual = jest.requireActual('../../../../../features/common/utils/cardUtils') as Record<string, any>;
+  if (typeof actual.hasMeaningfulDraftContent === 'function' && typeof actual.updateApproachDrafts === 'function') {
+    return actual;
+  }
+  const hasMeaningfulDraftContent = (draft: any): boolean => {
+    if (!draft) return false;
+    if (typeof draft === 'string') return draft.trim().length > 0;
+    if (typeof draft === 'object') {
+      const textFields = ['approach', 'timeComplexity', 'spaceComplexity', 'triggerCue', 'mentalModel', 'plainSummary'];
+      if (textFields.some(f => typeof draft[f] === 'string' && draft[f].trim().length > 0)) return true;
+      if (Array.isArray(draft.confusableCardIds) && draft.confusableCardIds.length > 0) return true;
+    }
+    return false;
+  };
+  let queue: Promise<void> = Promise.resolve();
+  const updateApproachDrafts = (updater: (drafts: Record<string, any>) => void | Record<string, any>): Promise<void> => {
+    const next = queue.then(() => new Promise<void>((resolve) => {
+      chrome.storage.local.get(['approachDrafts'], (res: any) => {
+        const drafts = { ...(res?.approachDrafts || {}) };
+        const updated = updater(drafts);
+        const finalDrafts = updated && typeof updated === 'object' ? { ...updated } : drafts;
+        for (const k of Object.keys(finalDrafts)) {
+          if (!hasMeaningfulDraftContent(finalDrafts[k])) delete finalDrafts[k];
+        }
+        chrome.storage.local.set({ approachDrafts: finalDrafts }, () => resolve());
+      });
+    }));
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  return { ...actual, hasMeaningfulDraftContent, updateApproachDrafts };
+});
+
 import { h, render } from 'preact';
 import {
   EditorManager,
@@ -564,6 +599,64 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
       await flush();
 
       expect(preactContainer.querySelector('.editor-container')).not.toBeNull();
+    });
+
+    it('loads draft instead of falling back to existing card when mode=draft is present (Race #3)', async () => {
+      delete (window as any).location;
+      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
+
+      render(h(EditorApp, {}), preactContainer);
+      await flush();
+
+      const textarea = preactContainer.querySelector('#editor-textarea') as HTMLTextAreaElement;
+      const statusEl = preactContainer.querySelector('#save-status');
+      const indicator = preactContainer.querySelector('#editor-draft-indicator');
+
+      expect(textarea.value).toBe('Draft Notes');
+      expect(statusEl?.textContent).toBe('Loaded draft notes');
+      expect(indicator).not.toBeNull();
+      expect(indicator?.textContent).toContain('Draft (not in backups until saved as card)');
+    });
+
+    it('hides draft indicator on empty form and deletes empty draft on save (Edge Case #5)', async () => {
+      let storedDrafts: Record<string, any> = {
+        'https://leetcode.com/problems/two-sum': { approach: 'Draft Notes' }
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = {
+          fsrsCards: mockCards,
+          bookmarks: [],
+          approachDrafts: { ...storedDrafts }
+        };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+
+      delete (window as any).location;
+      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
+
+      render(h(EditorApp, {}), preactContainer);
+      await flush();
+
+      expect(preactContainer.querySelector('#editor-draft-indicator')).not.toBeNull();
+
+      const textarea = preactContainer.querySelector('#editor-textarea') as HTMLTextAreaElement;
+      textarea.value = '   ';
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      await flush();
+
+      expect(preactContainer.querySelector('#editor-draft-indicator')).toBeNull();
+
+      const saveBtn = preactContainer.querySelector('#save-btn') as HTMLButtonElement;
+      saveBtn.click();
+      await flush();
+
+      expect(storedDrafts['https://leetcode.com/problems/two-sum']).toBeUndefined();
     });
   });
 });

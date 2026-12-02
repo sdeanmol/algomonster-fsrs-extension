@@ -14,7 +14,7 @@
 import { h, Fragment, FunctionalComponent, render, options, RefObject } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
-import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl } from '../common/utils/cardUtils';
+import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl, hasMeaningfulDraftContent, updateApproachDrafts } from '../common/utils/cardUtils';
 import { TagInputControl } from '../common/utils/tagInput';
 import { Card, StorageData, ExtensionSettings, TagEntry } from '../../types/domain';
 import { TagRegistry } from '../common/tags/tagRegistry';
@@ -1473,6 +1473,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
     const handleSelectCardTab = (cid: string) => {
         try {
+            if (tracker._draftSaveTimer) {
+                void tracker.flushPendingDraftSave();
+            }
+            tracker._lastLocalDraftEditAt = 0;
             tracker._resetApproachMode();
             tracker.activeCardId = cid;
             tracker.refreshWidgetState();
@@ -1484,6 +1488,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
     const handleAddCardTab = () => {
         try {
+            if (tracker._draftSaveTimer) {
+                void tracker.flushPendingDraftSave();
+            }
+            tracker._lastLocalDraftEditAt = 0;
             tracker._resetApproachMode();
             tracker.activeCardId = '__new__';
             tracker.refreshWidgetState();
@@ -1544,7 +1552,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         }
         shouldFocusApproachRef.current = true;
         setApproachMode('edit');
-        tracker.saveDraft();
+        tracker.saveDraft(true);
     };
 
     const handleToggleBlindMode = (enabled: boolean) => {
@@ -1567,7 +1575,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
         const latestText = approachRef.current ? approachRef.current.value : approachText;
         tracker.currentApproachText = latestText;
-        tracker.saveDraft();
+        tracker.saveDraft(true);
         safeFlushSync(() => {
             setApproachText(latestText);
             setApproachMode('preview');
@@ -1686,6 +1694,26 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                     <div class="fsrs-approach-header">
                         <div class="fsrs-approach-header-top">
                             <label>Your Approach</label>
+                            {!existingCardId && hasMeaningfulDraftContent({
+                                approach: approachText,
+                                timeComplexity: timeComplexityText,
+                                spaceComplexity: spaceComplexityText,
+                                triggerCue: triggerCueText,
+                                mentalModel: mentalModelText
+                            }) ? (
+                                <span
+                                    id="fsrs-draft-indicator"
+                                    class="fsrs-draft-indicator"
+                                    style={{
+                                        fontSize: '10px',
+                                        color: 'var(--md-text-low, #999)',
+                                        fontStyle: 'italic',
+                                        marginLeft: '6px'
+                                    }}
+                                >
+                                    Draft (not in backups until saved as card)
+                                </span>
+                            ) : null}
                         </div>
                     </div>
                     <div class="fsrs-approach-wrapper">
@@ -1905,6 +1933,18 @@ export class Tracker {
     /** Tracks the last hydrated URL+card key for default approach mode selection. */
     _lastApproachModeKey: string | null;
 
+    /** Debounce timer for persisting draft changes. */
+    _draftSaveTimer: ReturnType<typeof setTimeout> | null;
+
+    /** Monotonic generation counter to discard stale async draft hydration callbacks. */
+    _draftRefreshGeneration: number;
+
+    /** Timestamp of the most recent local draft edit to guard against storage echo overwrites. */
+    _lastLocalDraftEditAt: number;
+
+    /** URL of a draft currently being deleted so immediate refreshWidgetState ignores stale storage reads. */
+    _pendingDeletedDraftUrl: string | null;
+
     /**
      * Initializes default widget state and binds callback handlers.
      */
@@ -1933,9 +1973,28 @@ export class Tracker {
         this._appControls = null;
         this._feedbackTimeout = null;
         this._lastApproachModeKey = null;
+        this._draftSaveTimer = null;
+        this._draftRefreshGeneration = 0;
+        this._lastLocalDraftEditAt = 0;
+        this._pendingDeletedDraftUrl = null;
 
         // Bind functions to avoid lexical context issues
         this.saveDraft = this.saveDraft.bind(this);
+    }
+
+    /**
+     * Returns true when the user is actively typing in the draft approach or tags inputs.
+     */
+    isActivelyEditingDraft(): boolean {
+        try {
+            if (this._draftSaveTimer !== null) return true;
+            if (this._lastLocalDraftEditAt > 0 && (Date.now() - this._lastLocalDraftEditAt) < 1000) return true;
+            const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+            if (activeEl && (activeEl === this.approachInputRef?.current || activeEl === this.tagsInputRef?.current)) {
+                return true;
+            }
+        } catch (_) { }
+        return false;
     }
 
     /**
@@ -2173,6 +2232,7 @@ export class Tracker {
                         this._appControls.setExistingCardId(undefined);
                         this._appControls.setLastRating(undefined);
 
+                        const refreshGen = ++this._draftRefreshGeneration;
                         chrome.storage.local.get(['approachDrafts'], (res: { approachDrafts?: Record<string, DraftEntry | string> }) => {
                             try {
                                 if (chrome.runtime.lastError) {
@@ -2180,12 +2240,15 @@ export class Tracker {
                                     Logger.error('Tracker', `Chrome storage error getting approachDrafts: ${errorMessage}`, { error: chrome.runtime.lastError });
                                     return;
                                 }
+                                if (refreshGen !== this._draftRefreshGeneration || this.isActivelyEditingDraft()) {
+                                    return;
+                                }
                                 const currentKey = `${cleanUrl(window.location.href)}::${this.activeCardId ?? '__none__'}`;
                                 if (currentKey !== modeKey) {
                                     return;
                                 }
                                 const drafts = res.approachDrafts || {};
-                                const draft = drafts[targetCleanUrl];
+                                const draft = this._pendingDeletedDraftUrl === targetCleanUrl ? undefined : drafts[targetCleanUrl];
 
                                 let draftApproach = '';
                                 let draftTags = '';
@@ -2376,9 +2439,10 @@ export class Tracker {
      * 
      * @returns {void}
      */
-    saveDraft(): void {
+    saveDraft(immediate = false): void {
         try {
-            const targetCleanUrl = cleanUrl(window.location.href);
+            this._draftRefreshGeneration++;
+            this._lastLocalDraftEditAt = Date.now();
             const existingId = this.activeCardId && this.activeCardId !== '__new__' ? this.activeCardId : undefined;
 
             const text = this.approachInputRef?.current ? this.approachInputRef.current.value : this.currentApproachText;
@@ -2396,37 +2460,70 @@ export class Tracker {
                     this.saveCards();
                 }
             } else {
-                chrome.storage.local.get(['approachDrafts'], (res: { approachDrafts?: Record<string, DraftEntry | string> }) => {
-                    try {
-                        if (chrome.runtime.lastError) {
-                            const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
-                            Logger.error('Tracker', `Chrome storage error fetching drafts in saveDraft: ${errorMessage}`, { error: chrome.runtime.lastError });
-                            return;
-                        }
-                        const drafts = res.approachDrafts || {};
-                        drafts[targetCleanUrl] = {
-                            approach: text,
-                            tags: tagsText,
-                            timeComplexity: this.currentTimeComplexity.trim(),
-                            spaceComplexity: this.currentSpaceComplexity.trim(),
-                            triggerCue: this.currentTriggerCue.trim(),
-                            mentalModel: this.currentMentalModel.trim()
-                        };
-                        chrome.storage.local.set({ approachDrafts: drafts }, () => {
-                            if (chrome.runtime.lastError) {
-                                const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
-                                Logger.error('Tracker', `Chrome storage error setting approachDrafts in saveDraft: ${errorMessage}`, { error: chrome.runtime.lastError });
-                            }
-                        });
-                    } catch (draftErr) {
-                        const errorMessage = draftErr instanceof Error ? draftErr.message : String(draftErr);
-                        Logger.error('Tracker', `Error in saveDraft storage callback: ${errorMessage}`, { draftErr });
-                    }
-                });
+                if (this._draftSaveTimer) {
+                    clearTimeout(this._draftSaveTimer);
+                    this._draftSaveTimer = null;
+                }
+                if (immediate) {
+                    void this._persistDraftNow();
+                } else {
+                    this._draftSaveTimer = setTimeout(() => {
+                        this._draftSaveTimer = null;
+                        void this._persistDraftNow();
+                    }, 150);
+                }
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to save draft: ${errorMessage}`, { err });
+        }
+    }
+
+    /**
+     * Flushes any pending debounced draft write immediately and resolves once persisted.
+     */
+    flushPendingDraftSave(): Promise<void> {
+        if (this._draftSaveTimer) {
+            clearTimeout(this._draftSaveTimer);
+            this._draftSaveTimer = null;
+        }
+        return this._persistDraftNow();
+    }
+
+    /**
+     * Persists the current in-progress draft fields to `approachDrafts` via serialized storage queue,
+     * removing the draft entry when all structured fields are empty.
+     */
+    _persistDraftNow(): Promise<void> {
+        try {
+            const targetCleanUrl = cleanUrl(window.location.href);
+            const existingId = this.activeCardId && this.activeCardId !== '__new__' ? this.activeCardId : undefined;
+            if (existingId || !targetCleanUrl) {
+                return Promise.resolve();
+            }
+
+            const text = this.approachInputRef?.current ? this.approachInputRef.current.value : this.currentApproachText;
+            const tagsText = this.tagsInputRef?.current ? this.tagsInputRef.current.value : this.currentTagsText;
+            const draftObj: DraftEntry = {
+                approach: text,
+                tags: tagsText,
+                timeComplexity: this.currentTimeComplexity.trim(),
+                spaceComplexity: this.currentSpaceComplexity.trim(),
+                triggerCue: this.currentTriggerCue.trim(),
+                mentalModel: this.currentMentalModel.trim()
+            };
+
+            return updateApproachDrafts((drafts) => {
+                if (!hasMeaningfulDraftContent(draftObj)) {
+                    delete drafts[targetCleanUrl];
+                } else {
+                    drafts[targetCleanUrl] = draftObj;
+                }
+            });
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to persist draft: ${errorMessage}`, { err });
+            return Promise.resolve();
         }
     }
 
@@ -2821,11 +2918,31 @@ export class Tracker {
             const targetId = cardId || (this.activeCardId && this.activeCardId !== '__new__' ? this.activeCardId : undefined);
             if (targetId) {
                 if (confirm("Remove this card from future reviews? This will delete the card and its repetition history.")) {
+                    const deletedCard = this.state.cards.find((c: Card) => c.id === targetId);
                     this.state.cards = this.state.cards.filter((c: Card) => c.id !== targetId);
                     if (this.activeCardId === targetId) {
                         this.activeCardId = null;
                     }
+                    this._lastLocalDraftEditAt = 0;
                     this.saveCards();
+
+                    const targetCleanUrl = deletedCard?.problemUrl ? cleanUrl(deletedCard.problemUrl) : cleanUrl(window.location.href);
+                    const remainingForUrl = targetCleanUrl ? getCardsForUrl(this.state.cards, targetCleanUrl) : [];
+                    if (remainingForUrl.length === 0 && targetCleanUrl) {
+                        if (this._draftSaveTimer) {
+                            clearTimeout(this._draftSaveTimer);
+                            this._draftSaveTimer = null;
+                        }
+                        this._pendingDeletedDraftUrl = targetCleanUrl;
+                        void updateApproachDrafts((drafts) => {
+                            delete drafts[targetCleanUrl];
+                        }).then(() => {
+                            if (this._pendingDeletedDraftUrl === targetCleanUrl) {
+                                this._pendingDeletedDraftUrl = null;
+                            }
+                        });
+                    }
+
                     this.refreshWidgetState();
                 }
             }
@@ -2915,45 +3032,21 @@ export class Tracker {
                     }
                 });
             } else {
-                chrome.storage.local.get(['approachDrafts'], (res: { approachDrafts?: Record<string, DraftEntry | string> }) => {
+                void this.flushPendingDraftSave().then(() => {
                     try {
-                        if (chrome.runtime.lastError) {
-                            const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
-                            Logger.error('Tracker', `Chrome storage error fetching drafts for fullscreen editor: ${errorMessage}`, { error: chrome.runtime.lastError });
-                            return;
-                        }
-                        const drafts = res.approachDrafts || {};
-                        drafts[targetCleanUrl] = {
-                            approach: currentText,
-                            tags: currentTagsText,
-                            timeComplexity: this.currentTimeComplexity.trim(),
-                            spaceComplexity: this.currentSpaceComplexity.trim(),
-                            triggerCue: this.currentTriggerCue.trim(),
-                            mentalModel: this.currentMentalModel.trim()
-                        };
-                        chrome.storage.local.set({ approachDrafts: drafts }, () => {
-                            try {
-                                if (chrome.runtime.lastError) {
-                                    const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
-                                    Logger.error('Tracker', `Chrome storage error saving draft for fullscreen editor: ${errorMessage}`, { error: chrome.runtime.lastError });
-                                }
-                                chrome.runtime.sendMessage({
-                                    action: "open_fullscreen_editor",
-                                    url: targetCleanUrl
-                                }, () => {
-                                    if (chrome.runtime.lastError) {
-                                        const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
-                                        Logger.error('Tracker', `Chrome runtime error sending open_fullscreen_editor message: ${errorMessage}`, { error: chrome.runtime.lastError });
-                                    }
-                                });
-                            } catch (msgErr) {
-                                const errorMessage = msgErr instanceof Error ? msgErr.message : String(msgErr);
-                                Logger.error('Tracker', `Error sending open_fullscreen_editor message: ${errorMessage}`, { msgErr });
+                        chrome.runtime.sendMessage({
+                            action: "open_fullscreen_editor",
+                            url: targetCleanUrl,
+                            isDraft: true
+                        }, () => {
+                            if (chrome.runtime.lastError) {
+                                const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
+                                Logger.error('Tracker', `Chrome runtime error sending open_fullscreen_editor message: ${errorMessage}`, { error: chrome.runtime.lastError });
                             }
                         });
-                    } catch (draftErr) {
-                        const errorMessage = draftErr instanceof Error ? draftErr.message : String(draftErr);
-                        Logger.error('Tracker', `Error handling draft for fullscreen editor: ${errorMessage}`, { draftErr });
+                    } catch (msgErr) {
+                        const errorMessage = msgErr instanceof Error ? msgErr.message : String(msgErr);
+                        Logger.error('Tracker', `Error sending open_fullscreen_editor message: ${errorMessage}`, { msgErr });
                     }
                 });
             }
@@ -3024,28 +3117,20 @@ export class Tracker {
                 this.activeCardId = newCard.id;
             }
 
+            if (this._draftSaveTimer) {
+                clearTimeout(this._draftSaveTimer);
+                this._draftSaveTimer = null;
+            }
+            this._lastLocalDraftEditAt = 0;
+
             this.saveCards();
 
-            chrome.storage.local.get(['approachDrafts'], (res: { approachDrafts?: Record<string, DraftEntry | string> }) => {
-                try {
-                    if (chrome.runtime.lastError) {
-                        const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
-                        Logger.error('Tracker', `Chrome storage error fetching drafts on save-rating: ${errorMessage}`, { error: chrome.runtime.lastError });
-                        return;
-                    }
-                    const drafts = res.approachDrafts || {};
-                    if (drafts[targetCleanUrl]) {
-                        delete drafts[targetCleanUrl];
-                        chrome.storage.local.set({ approachDrafts: drafts }, () => {
-                            if (chrome.runtime.lastError) {
-                                const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
-                                Logger.error('Tracker', `Chrome storage error deleting draft: ${errorMessage}`, { error: chrome.runtime.lastError });
-                            }
-                        });
-                    }
-                } catch (draftErr) {
-                    const errorMessage = draftErr instanceof Error ? draftErr.message : String(draftErr);
-                    Logger.error('Tracker', `Error deleting draft after rating save: ${errorMessage}`, { draftErr });
+            this._pendingDeletedDraftUrl = targetCleanUrl;
+            void updateApproachDrafts((drafts) => {
+                delete drafts[targetCleanUrl];
+            }).then(() => {
+                if (this._pendingDeletedDraftUrl === targetCleanUrl) {
+                    this._pendingDeletedDraftUrl = null;
                 }
             });
 

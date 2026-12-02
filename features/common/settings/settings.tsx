@@ -18,6 +18,7 @@ import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_EXTENSION_SETTINGS } from '../co
 import { BROWSER_CONFIG } from '../browserConfig';
 import { BackupManager } from '../data/backupManager';
 import { ActionService } from '../services/actionService';
+import { getMeaningfulDraftEntries } from '../utils/cardUtils';
 
 /**
  * Extended notification preferences including legacy and UI convenience keys.
@@ -640,6 +641,8 @@ export function HighlighterPanel({
 export interface DataPanelProps {
     /** Whether this tab panel is currently active/visible */
     isActive: boolean;
+    /** Number of unsaved approach drafts not yet saved as cards */
+    unsavedDraftCount?: number;
     /** Callback to export JSON/GZIP backup */
     onExportBackup?: () => void | Promise<void>;
     /** Callback to restore JSON/GZIP backup */
@@ -655,6 +658,7 @@ export interface DataPanelProps {
  */
 export function DataPanel({
     isActive,
+    unsavedDraftCount = 0,
     onExportBackup,
     onImportBackup,
     onExportAnki
@@ -688,6 +692,28 @@ export function DataPanel({
                 <p className="section-desc">
                     AlgoRecall stores all patterns and review history locally in your browser. Back up regularly to protect your spaced repetition progress.
                 </p>
+
+                {unsavedDraftCount > 0 && (
+                    <div
+                        id="settings-unsaved-drafts-warning"
+                        className="unsaved-drafts-warning"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        <svg className="svg-icon warning-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                            <line x1="12" y1="9" x2="12" y2="13" />
+                            <line x1="12" y1="17" x2="12.01" y2="17" />
+                        </svg>
+                        <div className="unsaved-drafts-warning-text">
+                            <strong>
+                                {unsavedDraftCount} unsaved approach {unsavedDraftCount === 1 ? 'draft' : 'drafts'}
+                            </strong>{' '}
+                            {unsavedDraftCount === 1 ? 'is' : 'are'} not included in backups until saved as{' '}
+                            {unsavedDraftCount === 1 ? 'a card' : 'cards'}.
+                        </div>
+                    </div>
+                )}
 
                 <div className="data-actions-flex">
                     <div className="data-action-box">
@@ -1161,6 +1187,7 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
     const [notifSettings, setNotifSettings] = useState<FullNotificationSettings>({ ...DEFAULT_NOTIFICATION_SETTINGS });
     const [extSettings, setExtSettings] = useState<FullExtensionSettings>({ ...DEFAULT_EXTENSION_SETTINGS });
     const [weeklySummaryEnabled, setWeeklySummaryEnabled] = useState<boolean>(true);
+    const [unsavedDraftCount, setUnsavedDraftCount] = useState<number>(0);
     const [toast, setToast] = useState<{ message: string; isError: boolean; visible: boolean }>({
         message: '',
         isError: false,
@@ -1190,8 +1217,13 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
             const result = (await chrome.storage.local.get([
                 'extensionSettings',
                 'notificationSettings',
-                'weeklySummaryEnabled'
-            ])) as StorageData & { notificationSettings?: NotificationSettings & FullNotificationSettings; weeklySummaryEnabled?: boolean };
+                'weeklySummaryEnabled',
+                'approachDrafts'
+            ])) as StorageData & {
+                notificationSettings?: NotificationSettings & FullNotificationSettings;
+                weeklySummaryEnabled?: boolean;
+                approachDrafts?: Record<string, unknown> | null;
+            };
 
             if (result.extensionSettings) {
                 setExtSettings(result.extensionSettings);
@@ -1202,6 +1234,7 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
             if (result.weeklySummaryEnabled !== undefined) {
                 setWeeklySummaryEnabled(result.weeklySummaryEnabled !== false);
             }
+            setUnsavedDraftCount(getMeaningfulDraftEntries(result.approachDrafts).length);
         } catch (err) {
             Logger.error('SettingsApp', 'Error reloading settings', { err });
         }
@@ -1213,7 +1246,13 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
 
         const handleStorageChange = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
             if (areaName === 'local') {
-                if (changes.extensionSettings || changes.notificationSettings || changes.weeklySummaryEnabled) {
+                if (
+                    changes.extensionSettings ||
+                    changes.notificationSettings ||
+                    changes.weeklySummaryEnabled ||
+                    changes.approachDrafts ||
+                    changes.fsrsCards
+                ) {
                     reloadSettings();
                 }
             }
@@ -1403,6 +1442,7 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
                     />
                     <DataPanel
                         isActive={activeTab === 'data'}
+                        unsavedDraftCount={unsavedDraftCount}
                         onExportBackup={handleExportBackup}
                         onImportBackup={handleImportBackup}
                         onExportAnki={handleExportAnki}

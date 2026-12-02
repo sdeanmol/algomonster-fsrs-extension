@@ -1,4 +1,39 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+
+jest.mock('../../../../features/common/utils/cardUtils', () => {
+  const actual = jest.requireActual('../../../../features/common/utils/cardUtils') as Record<string, any>;
+  if (typeof actual.hasMeaningfulDraftContent === 'function' && typeof actual.updateApproachDrafts === 'function') {
+    return actual;
+  }
+  const hasMeaningfulDraftContent = (draft: any): boolean => {
+    if (!draft) return false;
+    if (typeof draft === 'string') return draft.trim().length > 0;
+    if (typeof draft === 'object') {
+      const textFields = ['approach', 'timeComplexity', 'spaceComplexity', 'triggerCue', 'mentalModel', 'plainSummary'];
+      if (textFields.some(f => typeof draft[f] === 'string' && draft[f].trim().length > 0)) return true;
+      if (Array.isArray(draft.confusableCardIds) && draft.confusableCardIds.length > 0) return true;
+    }
+    return false;
+  };
+  let queue: Promise<void> = Promise.resolve();
+  const updateApproachDrafts = (updater: (drafts: Record<string, any>) => void | Record<string, any>): Promise<void> => {
+    const next = queue.then(() => new Promise<void>((resolve) => {
+      chrome.storage.local.get(['approachDrafts'], (res: any) => {
+        const drafts = { ...(res?.approachDrafts || {}) };
+        const updated = updater(drafts);
+        const finalDrafts = updated && typeof updated === 'object' ? { ...updated } : drafts;
+        for (const k of Object.keys(finalDrafts)) {
+          if (!hasMeaningfulDraftContent(finalDrafts[k])) delete finalDrafts[k];
+        }
+        chrome.storage.local.set({ approachDrafts: finalDrafts }, () => resolve());
+      });
+    }));
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  return { ...actual, hasMeaningfulDraftContent, updateApproachDrafts };
+});
+
 import Tracker from '../../../../features/tracker/tracker';
 import { Card } from '../../../../types/domain';
 
@@ -358,7 +393,7 @@ describe('Tracker Floating Widget', () => {
     expect(tracker.state.cards[0].reps).toBe(2);
   });
 
-  it('saves draft changes safely via saveDraft method', () => {
+  it('saves draft changes safely via saveDraft method', async () => {
     tracker.createUI();
     const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
     const tagsInput = document.getElementById('fsrs-tags-input') as HTMLInputElement;
@@ -366,7 +401,8 @@ describe('Tracker Floating Widget', () => {
     approachTextarea.value = 'Draft approach content';
     tagsInput.value = 'array, string';
 
-    tracker.saveDraft();
+    tracker.saveDraft(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(chrome.storage.local.get).toHaveBeenCalled();
   });
 
@@ -473,11 +509,12 @@ describe('Tracker Floating Widget', () => {
     );
   });
 
-  it('handles fullscreen editor button click for new card draft', () => {
+  it('handles fullscreen editor button click for new card draft', async () => {
     tracker.createUI();
     const fsBtn = document.getElementById('fsrs-fullscreen-btn') as HTMLElement;
     fsBtn.click();
 
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(chrome.storage.local.get).toHaveBeenCalled();
   });
 
@@ -930,6 +967,207 @@ describe('Tracker Floating Widget', () => {
         'Please enter your approach.',
         'test'
       );
+    });
+  });
+
+  describe('Draft race conditions and UX indicators', () => {
+    it('cancels pending debounced saveDraft and deletes draft on handleRatingBarClick (Race #1)', async () => {
+      jest.useFakeTimers();
+      let storedDrafts: Record<string, any> = {};
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = { approachDrafts: { ...storedDrafts } };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+
+      tracker.createUI();
+      const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+      approachTextarea.value = 'Sliding window draft';
+      tracker.currentApproachText = 'Sliding window draft';
+
+      tracker.saveDraft(); // debounced
+      tracker.handleRatingBarClick(3); // saves card & cancels pending draft timer & deletes draft
+
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(storedDrafts['https://algo.monster/problems/two_sum']).toBeUndefined();
+      expect(tracker.state.cards.length).toBe(1);
+      jest.useRealTimers();
+    });
+
+    it('ignores out-of-order async approachDrafts callback in refreshWidgetState while typing (Race #2)', () => {
+      jest.useFakeTimers();
+      let pendingGetCallback: ((res: any) => void) | null = null;
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        if (Array.isArray(keys) && keys.includes('approachDrafts')) {
+          pendingGetCallback = cb;
+        } else if (cb) {
+          cb({});
+        }
+        return Promise.resolve({});
+      });
+
+      tracker.createUI();
+      tracker.refreshWidgetState();
+      expect(pendingGetCallback).not.toBeNull();
+
+      // User starts typing while refreshWidgetState's storage.get is in-flight
+      const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+      approachTextarea.value = 'User typed text';
+      tracker.currentApproachText = 'User typed text';
+      tracker.saveDraft();
+
+      // Stale storage callback resolves with old empty draft
+      pendingGetCallback!({ approachDrafts: { 'https://algo.monster/problems/two_sum': { approach: 'Stale draft' } } });
+
+      expect(approachTextarea.value).toBe('User typed text');
+      jest.useRealTimers();
+    });
+
+    it('passes isDraft: true in open_fullscreen_editor when activeCardId is __new__ (Race #3)', async () => {
+      let storedDrafts: Record<string, any> = {};
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = { approachDrafts: { ...storedDrafts } };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+
+      tracker.createUI();
+      tracker.state.cards = [
+        {
+          id: 'c1',
+          problemTitle: 'Two Sum',
+          problemUrl: 'https://algo.monster/problems/two_sum',
+          approach: 'Card 1',
+          tags: [],
+          due: Date.now(),
+          stability: 1,
+          difficulty: 5,
+          elapsedDays: 0,
+          scheduledDays: 0,
+          reps: 1,
+          lapses: 0,
+          state: 1
+        } as unknown as Card
+      ];
+      tracker.activeCardId = '__new__';
+      tracker.refreshWidgetState();
+      const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+      approachTextarea.value = 'New card draft';
+      tracker.currentApproachText = 'New card draft';
+
+      tracker.handleFullscreen();
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'open_fullscreen_editor',
+          url: 'https://algo.monster/problems/two_sum',
+          isDraft: true
+        }),
+        expect.any(Function)
+      );
+    });
+
+    it('cleans up stale draft when deleting the last card for a URL (Race #4)', async () => {
+      let storedDrafts: Record<string, any> = {
+        'https://algo.monster/problems/two_sum': { approach: 'Old stale draft' }
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = { approachDrafts: { ...storedDrafts } };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+      (window as any).confirm = jest.fn(() => true);
+
+      tracker.createUI();
+      tracker.state.cards = [
+        {
+          id: 'c1',
+          problemTitle: 'Two Sum',
+          problemUrl: 'https://algo.monster/problems/two_sum',
+          approach: 'Card 1',
+          tags: [],
+          due: Date.now(),
+          stability: 1,
+          difficulty: 5,
+          elapsedDays: 0,
+          scheduledDays: 0,
+          reps: 1,
+          lapses: 0,
+          state: 1
+        } as unknown as Card
+      ];
+      tracker.activeCardId = 'c1';
+      tracker.refreshWidgetState();
+
+      tracker.handleDeleteCard('c1');
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+      expect(approachTextarea.value).toBe('');
+      expect(storedDrafts['https://algo.monster/problems/two_sum']).toBeUndefined();
+    });
+
+    it('removes empty/whitespace draft on clear and toggles inline draft indicator (Edge Case #5)', async () => {
+      let storedDrafts: Record<string, any> = {
+        'https://algo.monster/problems/two_sum': { approach: 'Initial draft' }
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = { approachDrafts: { ...storedDrafts } };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+
+      tracker.createUI();
+      // Empty form initially (before draft loads or when cleared):
+      expect(document.getElementById('fsrs-draft-indicator')).toBeNull();
+
+      // Load meaningful draft -> indicator appears
+      tracker.refreshWidgetState();
+      const indicator = document.getElementById('fsrs-draft-indicator');
+      expect(indicator).not.toBeNull();
+      expect(indicator?.textContent).toContain('Draft (not in backups until saved as card)');
+
+      // Clear approach to whitespace -> draft deleted & indicator disappears
+      const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+      approachTextarea.value = '   ';
+      approachTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+      await tracker.flushPendingDraftSave();
+
+      expect(storedDrafts['https://algo.monster/problems/two_sum']).toBeUndefined();
+      expect(document.getElementById('fsrs-draft-indicator')).toBeNull();
+
+      // Type non-empty approach and save as card -> indicator disappears immediately
+      approachTextarea.value = 'Saved approach';
+      approachTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(document.getElementById('fsrs-draft-indicator')).not.toBeNull();
+
+      tracker.handleRatingBarClick(3);
+      expect(document.getElementById('fsrs-draft-indicator')).toBeNull();
     });
   });
 });

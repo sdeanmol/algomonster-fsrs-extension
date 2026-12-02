@@ -521,6 +521,13 @@ describe('BackgroundServiceWorker', () => {
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: expect.stringContaining('cardId=c1') });
   });
 
+  it('handles open_fullscreen_editor with isDraft flag', () => {
+    const sendResponse = jest.fn();
+    worker.handleMessage({ action: 'open_fullscreen_editor', url: 'https://algo.monster/problem', isDraft: true }, {} as any, sendResponse);
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: expect.stringContaining('mode=draft') });
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+  });
+
   it('handles test_notification message', () => {
     const sendResponse = jest.fn();
     const spy = jest.spyOn(worker, 'showTestNotification').mockResolvedValue(undefined);

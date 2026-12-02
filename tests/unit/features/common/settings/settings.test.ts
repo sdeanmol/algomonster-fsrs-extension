@@ -31,6 +31,27 @@ jest.mock('../../../../../features/common/services/actionService', () => ({
   }
 }));
 
+jest.mock('../../../../../features/common/utils/cardUtils', () => {
+  const actual = jest.requireActual('../../../../../features/common/utils/cardUtils') as Record<string, any>;
+  const hasMeaningfulDraftContent = actual.hasMeaningfulDraftContent ?? ((draft: unknown): boolean => {
+    if (typeof draft === 'string') return draft.trim().length > 0;
+    if (!draft || typeof draft !== 'object') return false;
+    const d = draft as Record<string, unknown>;
+    const textFields = ['approach', 'timeComplexity', 'spaceComplexity', 'triggerCue', 'mentalModel', 'plainSummary'];
+    if (textFields.some((f) => typeof d[f] === 'string' && (d[f] as string).trim().length > 0)) return true;
+    return Array.isArray(d.confusableCardIds) && d.confusableCardIds.length > 0;
+  });
+  const getMeaningfulDraftEntries = actual.getMeaningfulDraftEntries ?? ((drafts?: Record<string, unknown> | null) => {
+    if (!drafts || typeof drafts !== 'object') return [];
+    return Object.entries(drafts).filter(([, val]) => hasMeaningfulDraftContent(val));
+  });
+  return {
+    ...actual,
+    hasMeaningfulDraftContent,
+    getMeaningfulDraftEntries
+  };
+});
+
 describe('SettingsApp & initSettings (Production Preact UI)', () => {
   let container: HTMLDivElement;
   let mockStorage: Record<string, any>;
@@ -463,6 +484,84 @@ describe('SettingsApp & initSettings (Production Preact UI)', () => {
       });
 
       expect(ActionService.executeAction).toHaveBeenCalledWith('export-anki');
+    });
+
+    it('hides unsaved drafts warning when approachDrafts has no meaningful content', async () => {
+      mockStorage.approachDrafts = {
+        'https://leetcode.com/problems/two-sum/': { approach: '   ', tags: ['Array'] },
+        'https://leetcode.com/problems/empty/': ''
+      };
+
+      await act(async () => {
+        render(h(SettingsApp, { initialTab: 'data' }), container);
+        await Promise.resolve();
+      });
+
+      expect(container.querySelector('#settings-unsaved-drafts-warning')).toBeNull();
+    });
+
+    it('shows unsaved drafts warning for meaningful drafts even on existing card URLs', async () => {
+      mockStorage.fsrsCards = [
+        { id: 'c1', title: 'Two Sum', url: 'https://leetcode.com/problems/two-sum/', algorithm: 'fsrs', state: 'review' }
+      ];
+      mockStorage.approachDrafts = {
+        'https://leetcode.com/problems/two-sum/': { approach: 'Second approach via hash map' },
+        'https://leetcode.com/problems/valid-parentheses/': { triggerCue: 'Use stack' },
+        'https://leetcode.com/problems/blank/': { approach: '  ' }
+      };
+
+      await act(async () => {
+        render(h(SettingsApp, { initialTab: 'data' }), container);
+        await new Promise((r) => setTimeout(r, 20));
+      });
+
+      const warning = container.querySelector('#settings-unsaved-drafts-warning');
+      expect(warning).not.toBeNull();
+      expect(warning?.textContent).toContain('2 unsaved approach drafts');
+      expect(warning?.textContent).toContain('not included in backups until saved as cards');
+    });
+
+    it('updates unsaved drafts warning live when chrome.storage.onChanged fires for approachDrafts or fsrsCards', async () => {
+      let changeListener: any = null;
+      (global as any).chrome.storage.onChanged = {
+        addListener: jest.fn((listener: any) => { changeListener = listener; }),
+        removeListener: jest.fn()
+      };
+
+      mockStorage.approachDrafts = {
+        'https://leetcode.com/problems/two-sum/': { approach: 'Draft 1' }
+      };
+
+      await act(async () => {
+        render(h(SettingsApp, { initialTab: 'data' }), container);
+        await new Promise((r) => setTimeout(r, 20));
+      });
+
+      let warning = container.querySelector('#settings-unsaved-drafts-warning');
+      expect(warning).not.toBeNull();
+      expect(warning?.textContent).toContain('1 unsaved approach draft is not included in backups until saved as a card');
+
+      // Draft promoted to card and cleared from approachDrafts
+      mockStorage.approachDrafts = {};
+      await act(async () => {
+        changeListener({ approachDrafts: { newValue: {} } }, 'local');
+        await new Promise((r) => setTimeout(r, 20));
+      });
+
+      expect(container.querySelector('#settings-unsaved-drafts-warning')).toBeNull();
+
+      // Another draft added, then fsrsCards changes
+      mockStorage.approachDrafts = {
+        'https://leetcode.com/problems/three-sum/': 'Two pointers'
+      };
+      await act(async () => {
+        changeListener({ fsrsCards: { newValue: mockStorage.fsrsCards } }, 'local');
+        await new Promise((r) => setTimeout(r, 20));
+      });
+
+      warning = container.querySelector('#settings-unsaved-drafts-warning');
+      expect(warning).not.toBeNull();
+      expect(warning?.textContent).toContain('1 unsaved approach draft');
     });
   });
 

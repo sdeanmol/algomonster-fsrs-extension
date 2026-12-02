@@ -24,6 +24,7 @@ import { h, Fragment, render, ComponentChildren, VNode, JSX } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { Logger } from '@common/logger';
+import { updateApproachDrafts } from '@common/utils/cardUtils';
 import { HighlightMark, DOMMeta, ExtensionSettings, BookmarkItem, Card } from '../../types/domain';
 import { DEFAULT_EXTENSION_SETTINGS, DEFAULT_PALETTES, DEFAULT_HIGHLIGHT_COLOR } from '../common/constants';
 import { Utils } from '../../content/utils';
@@ -1284,29 +1285,24 @@ export class Highlighter {
                             }
                         });
                     } else {
-                        const rawDraft = drafts[cleanUrl];
-                        let draft: ApproachDraft;
-                        if (!rawDraft) {
-                            draft = { approach: '', tags: '' };
-                        } else if (typeof rawDraft === 'string') {
-                            draft = { approach: rawDraft, tags: '' };
-                        } else {
-                            draft = { ...rawDraft };
-                        }
+                        let nextApproach = '';
+                        updateApproachDrafts((currentDrafts) => {
+                            const rawDraft = currentDrafts[cleanUrl];
+                            let draft: ApproachDraft;
+                            if (!rawDraft) {
+                                draft = { approach: '', tags: '' };
+                            } else if (typeof rawDraft === 'string') {
+                                draft = { approach: rawDraft, tags: '' };
+                            } else {
+                                draft = { ...rawDraft };
+                            }
 
-                        draft.approach = ((draft.approach || '') + appendText).trim();
-                        drafts[cleanUrl] = draft;
-
-                        chrome.storage.local.set({ approachDrafts: drafts }, () => {
+                            draft.approach = ((draft.approach || '') + appendText).trim();
+                            nextApproach = draft.approach;
+                            currentDrafts[cleanUrl] = draft;
+                        }).then(() => {
                             try {
-                                const setLastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
-                                if (setLastError) {
-                                    const errorMessage = setLastError.message || String(setLastError);
-                                    Logger.error('Highlighter', `Storage set error saving approach draft: ${errorMessage}`, { error: setLastError });
-                                    return;
-                                }
-
-                                (this.utils?.updateApproachAreaValue || (Utils as any).updateApproachAreaValue)?.(null, draft.approach || '');
+                                (this.utils?.updateApproachAreaValue || (Utils as any).updateApproachAreaValue)?.(null, nextApproach);
 
                                 if (win.AlgoRecall?.Notifier) {
                                     win.AlgoRecall.Notifier.showPageNotification(notificationTitle, draftMessage, 'test');

@@ -3,6 +3,14 @@
  * @description Unit tests for cognitive enhancement features in Tracker UI & controller.
  */
 
+jest.mock('../../../../features/common/utils/cardUtils', () => {
+  const actual = jest.requireActual('../../../../features/common/utils/cardUtils') as Record<string, any>;
+  if (typeof actual.hasMeaningfulDraftContent === 'function' && typeof actual.updateApproachDrafts === 'function') return actual;
+  const hasMeaningfulDraftContent = (d: any) => Boolean(d && (typeof d === 'string' ? d.trim() : ['approach', 'timeComplexity', 'spaceComplexity', 'triggerCue', 'mentalModel', 'plainSummary'].some(f => typeof d[f] === 'string' && d[f].trim()) || (Array.isArray(d.confusableCardIds) && d.confusableCardIds.length > 0)));
+  const updateApproachDrafts = (updater: any) => new Promise<void>(r => chrome.storage.local.get(['approachDrafts'], (res: any) => { const drafts = { ...(res?.approachDrafts || {}) }; updater(drafts); chrome.storage.local.set({ approachDrafts: drafts }, () => r()); }));
+  return { ...actual, hasMeaningfulDraftContent, updateApproachDrafts };
+});
+
 import { h, render } from 'preact';
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import {

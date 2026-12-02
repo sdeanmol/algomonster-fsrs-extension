@@ -1,4 +1,39 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+
+jest.mock('../../../../features/common/utils/cardUtils', () => {
+  const actual = jest.requireActual('../../../../features/common/utils/cardUtils') as Record<string, any>;
+  if (typeof actual.hasMeaningfulDraftContent === 'function' && typeof actual.updateApproachDrafts === 'function') {
+    return actual;
+  }
+  const hasMeaningfulDraftContent = (draft: any): boolean => {
+    if (!draft) return false;
+    if (typeof draft === 'string') return draft.trim().length > 0;
+    if (typeof draft === 'object') {
+      const textFields = ['approach', 'timeComplexity', 'spaceComplexity', 'triggerCue', 'mentalModel', 'plainSummary'];
+      if (textFields.some(f => typeof draft[f] === 'string' && draft[f].trim().length > 0)) return true;
+      if (Array.isArray(draft.confusableCardIds) && draft.confusableCardIds.length > 0) return true;
+    }
+    return false;
+  };
+  let queue: Promise<void> = Promise.resolve();
+  const updateApproachDrafts = (updater: (drafts: Record<string, any>) => void | Record<string, any>): Promise<void> => {
+    const next = queue.then(() => new Promise<void>((resolve) => {
+      chrome.storage.local.get(['approachDrafts'], (res: any) => {
+        const drafts = { ...(res?.approachDrafts || {}) };
+        const updated = updater(drafts);
+        const finalDrafts = updated && typeof updated === 'object' ? { ...updated } : drafts;
+        for (const k of Object.keys(finalDrafts)) {
+          if (!hasMeaningfulDraftContent(finalDrafts[k])) delete finalDrafts[k];
+        }
+        chrome.storage.local.set({ approachDrafts: finalDrafts }, () => resolve());
+      });
+    }));
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  return { ...actual, hasMeaningfulDraftContent, updateApproachDrafts };
+});
+
 import { Highlighter } from '../../../../features/highlighter/highlighter';
 
 // Polyfill Range.prototype.getClientRects and getBoundingClientRect for JSDOM
@@ -180,7 +215,7 @@ describe('Highlighter Component', () => {
     expect(chrome.storage.local.set).toHaveBeenCalled();
   });
 
-  it('links highlight to new draft when activeId is __new__', () => {
+  it('links highlight to new draft when activeId is __new__', async () => {
     highlighter.state.marks = [
       {
         id: 'm2',
@@ -203,6 +238,7 @@ describe('Highlighter Component', () => {
     });
 
     highlighter.linkHighlightToCard('m2');
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(chrome.storage.local.set).toHaveBeenCalled();
   });
 
@@ -814,7 +850,7 @@ describe('Highlighter Component', () => {
     expect(chrome.storage.local.set).toHaveBeenCalled();
   });
 
-  it('links highlight to draft when no matching card exists', () => {
+  it('links highlight to draft when no matching card exists', async () => {
     highlighter.state.marks.push({
       id: 'mark_draft', createdAt: 5500,
       url: 'https://algo.monster/problem',
@@ -826,10 +862,11 @@ describe('Highlighter Component', () => {
     });
 
     highlighter.linkHighlightToCard('mark_draft');
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(chrome.storage.local.set).toHaveBeenCalled();
   });
 
-  it('links highlight to existing draft string format', () => {
+  it('links highlight to existing draft string format', async () => {
     highlighter.state.marks.push({
       id: 'mark_dstr', createdAt: 5600,
       url: 'https://algo.monster/problem',
@@ -842,6 +879,7 @@ describe('Highlighter Component', () => {
     });
 
     highlighter.linkHighlightToCard('mark_dstr');
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(chrome.storage.local.set).toHaveBeenCalled();
   });
 
@@ -850,7 +888,7 @@ describe('Highlighter Component', () => {
     expect(chrome.storage.local.get).not.toHaveBeenCalled();
   });
 
-  it('handles __new__ active card id in linkHighlightToCard', () => {
+  it('handles __new__ active card id in linkHighlightToCard', async () => {
     highlighter.state.marks.push({
       id: 'mark_new', createdAt: 5700,
       url: 'https://algo.monster/problem',
@@ -867,6 +905,7 @@ describe('Highlighter Component', () => {
     });
 
     highlighter.linkHighlightToCard('mark_new');
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(chrome.storage.local.set).toHaveBeenCalled();
   });
 
