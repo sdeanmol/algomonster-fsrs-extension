@@ -115,6 +115,196 @@ export function cleanUrl(url?: string | null): string {
 }
 
 /**
+ * Normalizes a URL for consistent draft lookup and deduplication by stripping
+ * query parameters, hash anchors, surrounding whitespace, and trailing slashes.
+ * @param url - Raw page URL or draft key to normalize.
+ * @returns Normalized URL string for comparison/deduplication.
+ */
+export function normalizeDraftUrl(url?: string | null): string {
+    if (!url) return '';
+    try {
+        const cleaned = cleanUrl(url).trim();
+        return cleaned.length > 1 ? cleaned.replace(/\/+$/, '') : cleaned;
+    } catch (err) {
+        UIUtils.catchError('CardUtils', `Error normalizing draft URL '${url}'`, err, { url });
+        return String(url);
+    }
+}
+
+const MEANINGFUL_DRAFT_TEXT_FIELDS = [
+    'approach',
+    'timeComplexity',
+    'spaceComplexity',
+    'triggerCue',
+    'mentalModel',
+    'plainSummary'
+] as const;
+
+/**
+ * Determines whether an approach draft entry contains meaningful user-authored content.
+ * Auto-populated metadata such as `tags` alone is not considered meaningful.
+ * @param draft - Candidate draft value (legacy string or structured draft object).
+ * @returns True if the draft contains non-empty user content.
+ */
+export function hasMeaningfulDraftContent(draft: unknown): boolean {
+    if (!draft) return false;
+    if (typeof draft === 'string') {
+        return draft.trim().length > 0;
+    }
+    if (typeof draft !== 'object' || Array.isArray(draft)) {
+        return false;
+    }
+    try {
+        const record = draft as Record<string, unknown>;
+        for (const field of MEANINGFUL_DRAFT_TEXT_FIELDS) {
+            const val = record[field];
+            if (typeof val === 'string' && val.trim().length > 0) {
+                return true;
+            }
+        }
+        if (Array.isArray(record.confusableCardIds) && record.confusableCardIds.length > 0) {
+            return true;
+        }
+        return false;
+    } catch (err) {
+        UIUtils.catchError('CardUtils', 'Error in hasMeaningfulDraftContent', err);
+        return false;
+    }
+}
+
+/**
+ * Filters a drafts map to only entries containing meaningful draft content.
+ * @param drafts - Map of draft keys to draft values from storage.
+ * @returns Array of `[key, value]` tuples for meaningful drafts.
+ */
+export function getMeaningfulDraftEntries(drafts?: Record<string, unknown> | null): Array<[string, unknown]> {
+    if (!drafts || typeof drafts !== 'object' || Array.isArray(drafts)) {
+        return [];
+    }
+    try {
+        return Object.entries(drafts).filter(([, val]) => hasMeaningfulDraftContent(val));
+    } catch (err) {
+        UIUtils.catchError('CardUtils', 'Error in getMeaningfulDraftEntries', err);
+        return [];
+    }
+}
+
+let draftUpdateQueue: Promise<void> = Promise.resolve();
+
+function storageGetDrafts(keys: string[]): Promise<Record<string, any> | null> {
+    return new Promise((resolve) => {
+        try {
+            let settled = false;
+            const maybePromise: unknown = chrome.storage.local.get(keys, (res: Record<string, any>) => {
+                if (settled) return;
+                settled = true;
+                if (chrome.runtime?.lastError) {
+                    Logger.error('CardUtils', `Chrome storage error getting approachDrafts: ${chrome.runtime.lastError.message}`, { error: chrome.runtime.lastError });
+                    resolve(null);
+                    return;
+                }
+                resolve(res || {});
+            });
+            if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
+                (maybePromise as Promise<Record<string, any>>).then(
+                    (res) => {
+                        if (settled) return;
+                        settled = true;
+                        resolve(res || {});
+                    },
+                    (err) => {
+                        if (settled) return;
+                        settled = true;
+                        UIUtils.catchError('CardUtils', 'Error getting approachDrafts from storage', err);
+                        resolve(null);
+                    }
+                );
+            }
+        } catch (err) {
+            UIUtils.catchError('CardUtils', 'Error calling chrome.storage.local.get for approachDrafts', err);
+            resolve(null);
+        }
+    });
+}
+
+function storageSetDrafts(data: Record<string, any>): Promise<void> {
+    return new Promise((resolve) => {
+        try {
+            let settled = false;
+            const maybePromise: unknown = chrome.storage.local.set(data, () => {
+                if (settled) return;
+                settled = true;
+                if (chrome.runtime?.lastError) {
+                    Logger.error('CardUtils', `Chrome storage error setting approachDrafts: ${chrome.runtime.lastError.message}`, { error: chrome.runtime.lastError });
+                }
+                resolve();
+            });
+            if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
+                (maybePromise as Promise<void>).then(
+                    () => {
+                        if (settled) return;
+                        settled = true;
+                        resolve();
+                    },
+                    (err) => {
+                        if (settled) return;
+                        settled = true;
+                        UIUtils.catchError('CardUtils', 'Error setting approachDrafts in storage', err);
+                        resolve();
+                    }
+                );
+            }
+        } catch (err) {
+            UIUtils.catchError('CardUtils', 'Error calling chrome.storage.local.set for approachDrafts', err);
+            resolve();
+        }
+    });
+}
+
+/**
+ * Serialized read-modify-write helper for `chrome.storage.local.approachDrafts`.
+ * Queues concurrent updates sequentially, prunes non-meaningful entries, and
+ * handles `chrome.runtime.lastError` gracefully.
+ * @param updater - Callback that mutates a shallow copy of `approachDrafts` or returns a replacement object.
+ */
+export function updateApproachDrafts(
+    updater: (drafts: Record<string, any>) => void | Record<string, any>
+): Promise<void> {
+    const next = draftUpdateQueue.then(async () => {
+        try {
+            const res = await storageGetDrafts(['approachDrafts']);
+            if (res === null) {
+                return;
+            }
+            const rawDrafts =
+                res && typeof res.approachDrafts === 'object' && res.approachDrafts !== null && !Array.isArray(res.approachDrafts)
+                    ? res.approachDrafts
+                    : {};
+            const draftsCopy: Record<string, any> = { ...rawDrafts };
+
+            const updated = updater(draftsCopy);
+            const finalDrafts: Record<string, any> =
+                updated && typeof updated === 'object' && !Array.isArray(updated)
+                    ? { ...updated }
+                    : draftsCopy;
+
+            for (const key of Object.keys(finalDrafts)) {
+                if (!hasMeaningfulDraftContent(finalDrafts[key])) {
+                    delete finalDrafts[key];
+                }
+            }
+
+            await storageSetDrafts({ approachDrafts: finalDrafts });
+        } catch (err) {
+            UIUtils.catchError('CardUtils', 'Error in updateApproachDrafts', err);
+        }
+    });
+
+    draftUpdateQueue = next.catch(() => undefined);
+    return next;
+}
+
+/**
  * Filters an array of cards to find those matching a target URL, comparing cleaned URLs.
  * @param cards - Collection of cards to search.
  * @param url - Destination problem URL to match against.

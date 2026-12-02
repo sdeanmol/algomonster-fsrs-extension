@@ -1,5 +1,15 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
-import { getLastReviewDate, generateCardId, cleanUrl, getCardsForUrl, ensureCardIds } from '../../../../../features/common/utils/cardUtils';
+import {
+  getLastReviewDate,
+  generateCardId,
+  cleanUrl,
+  normalizeDraftUrl,
+  getCardsForUrl,
+  ensureCardIds,
+  hasMeaningfulDraftContent,
+  getMeaningfulDraftEntries,
+  updateApproachDrafts
+} from '../../../../../features/common/utils/cardUtils';
 import { Card } from '../../../../../types/domain';
 
 describe('cardUtils', () => {
@@ -169,6 +179,180 @@ describe('cardUtils', () => {
         }
       ] as any;
       expect(() => ensureCardIds(invalidCards)).not.toThrow();
+    });
+  });
+
+  describe('normalizeDraftUrl', () => {
+    it('returns empty string for null, undefined, or empty url', () => {
+      expect(normalizeDraftUrl(null)).toBe('');
+      expect(normalizeDraftUrl(undefined)).toBe('');
+      expect(normalizeDraftUrl('')).toBe('');
+    });
+
+    it('strips query parameters, hash anchors, whitespace, and trailing slashes', () => {
+      expect(normalizeDraftUrl('  https://leetcode.com/problems/two-sum/?envType=daily#desc  '))
+        .toBe('https://leetcode.com/problems/two-sum');
+      expect(normalizeDraftUrl('https://leetcode.com/problems/two-sum///'))
+        .toBe('https://leetcode.com/problems/two-sum');
+      expect(normalizeDraftUrl('https://leetcode.com/problems/two-sum'))
+        .toBe('https://leetcode.com/problems/two-sum');
+    });
+  });
+
+  describe('hasMeaningfulDraftContent', () => {
+    it('returns false for null, undefined, empty strings, arrays, or empty objects', () => {
+      expect(hasMeaningfulDraftContent(null)).toBe(false);
+      expect(hasMeaningfulDraftContent(undefined)).toBe(false);
+      expect(hasMeaningfulDraftContent('')).toBe(false);
+      expect(hasMeaningfulDraftContent('   \n\t  ')).toBe(false);
+      expect(hasMeaningfulDraftContent({})).toBe(false);
+      expect(hasMeaningfulDraftContent(['approach'])).toBe(false);
+      expect(hasMeaningfulDraftContent(42)).toBe(false);
+    });
+
+    it('does not treat auto-populated tags alone as meaningful draft content', () => {
+      expect(hasMeaningfulDraftContent({ tags: ['array', 'hash-table'] })).toBe(false);
+      expect(hasMeaningfulDraftContent({ approach: '   ', tags: ['dp'] })).toBe(false);
+    });
+
+    it('returns true for non-empty trimmed string drafts', () => {
+      expect(hasMeaningfulDraftContent('  Use two pointers  ')).toBe(true);
+    });
+
+    it('returns true when any meaningful text field or confusableCardIds is non-empty', () => {
+      expect(hasMeaningfulDraftContent({ approach: 'Binary search' })).toBe(true);
+      expect(hasMeaningfulDraftContent({ timeComplexity: 'O(N log N)' })).toBe(true);
+      expect(hasMeaningfulDraftContent({ spaceComplexity: 'O(1)' })).toBe(true);
+      expect(hasMeaningfulDraftContent({ triggerCue: 'Sorted array' })).toBe(true);
+      expect(hasMeaningfulDraftContent({ mentalModel: 'Monotonic invariant' })).toBe(true);
+      expect(hasMeaningfulDraftContent({ plainSummary: 'Track window bounds' })).toBe(true);
+      expect(hasMeaningfulDraftContent({ confusableCardIds: ['card_1'] })).toBe(true);
+      expect(hasMeaningfulDraftContent({ confusableCardIds: [] })).toBe(false);
+    });
+  });
+
+  describe('getMeaningfulDraftEntries', () => {
+    it('returns empty array for null or undefined drafts', () => {
+      expect(getMeaningfulDraftEntries(null)).toEqual([]);
+      expect(getMeaningfulDraftEntries(undefined)).toEqual([]);
+    });
+
+    it('filters out empty and tags-only entries', () => {
+      const drafts = {
+        'https://a.com': '   ',
+        'https://b.com': { tags: ['dp'] },
+        'https://c.com': { approach: 'Sliding window', tags: ['sliding-window'] },
+        'https://d.com': 'Legacy string draft'
+      };
+      expect(getMeaningfulDraftEntries(drafts)).toEqual([
+        ['https://c.com', { approach: 'Sliding window', tags: ['sliding-window'] }],
+        ['https://d.com', 'Legacy string draft']
+      ]);
+    });
+  });
+
+  describe('updateApproachDrafts', () => {
+    let store: Record<string, any>;
+
+    beforeEach(() => {
+      store = { approachDrafts: {} };
+      (global as any).chrome = {
+        runtime: { lastError: undefined },
+        storage: {
+          local: {
+            get: jest.fn((_keys: string[], cb?: (res: any) => void) => {
+              const res = { approachDrafts: store.approachDrafts };
+              if (cb) cb(res);
+              return Promise.resolve(res);
+            }),
+            set: jest.fn((data: Record<string, any>, cb?: () => void) => {
+              if (!(global as any).chrome.runtime.lastError) {
+                Object.assign(store, data);
+              }
+              if (cb) cb();
+              return Promise.resolve();
+            })
+          }
+        }
+      };
+    });
+
+    it('mutates shallow copy, prunes non-meaningful entries, and persists', async () => {
+      store.approachDrafts = {
+        'https://keep.com': { approach: 'Keep me' },
+        'https://stale-tags.com': { tags: ['auto'] }
+      };
+
+      await updateApproachDrafts((drafts) => {
+        drafts['https://new.com'] = { triggerCue: 'Prefix sum' };
+        drafts['https://empty.com'] = { approach: '   ' };
+      });
+
+      expect(store.approachDrafts).toEqual({
+        'https://keep.com': { approach: 'Keep me' },
+        'https://new.com': { triggerCue: 'Prefix sum' }
+      });
+    });
+
+    it('supports returning a replacement object from updater', async () => {
+      store.approachDrafts = { 'https://old.com': { approach: 'Old' } };
+
+      await updateApproachDrafts(() => ({
+        'https://replaced.com': { mentalModel: 'Two pointers' },
+        'https://dropped.com': { tags: ['only-tags'] }
+      }));
+
+      expect(store.approachDrafts).toEqual({
+        'https://replaced.com': { mentalModel: 'Two pointers' }
+      });
+    });
+
+    it('serializes concurrent updates so no writes are lost', async () => {
+      ((global as any).chrome.storage.local.get as jest.Mock<any>).mockImplementation((_keys: string[], cb?: (res: any) => void) => {
+        setTimeout(() => {
+          if (cb) cb({ approachDrafts: store.approachDrafts });
+        }, 10);
+      });
+      ((global as any).chrome.storage.local.set as jest.Mock<any>).mockImplementation((data: Record<string, any>, cb?: () => void) => {
+        setTimeout(() => {
+          Object.assign(store, data);
+          if (cb) cb();
+        }, 10);
+      });
+
+      await Promise.all([
+        updateApproachDrafts((drafts) => {
+          drafts['https://one.com'] = { approach: 'One' };
+        }),
+        updateApproachDrafts((drafts) => {
+          drafts['https://two.com'] = { approach: 'Two' };
+        })
+      ]);
+
+      expect(store.approachDrafts).toEqual({
+        'https://one.com': { approach: 'One' },
+        'https://two.com': { approach: 'Two' }
+      });
+    });
+
+    it('handles chrome.runtime.lastError gracefully without breaking the queue', async () => {
+      (global as any).chrome.runtime.lastError = { message: 'Quota exceeded' };
+      await expect(
+        updateApproachDrafts((drafts) => {
+          drafts['https://a.com'] = { approach: 'A' };
+        })
+      ).resolves.toBeUndefined();
+
+      (global as any).chrome.runtime.lastError = undefined;
+      await expect(
+        updateApproachDrafts((drafts) => {
+          drafts['https://b.com'] = { approach: 'B' };
+        })
+      ).resolves.toBeUndefined();
+
+      expect(store.approachDrafts).toEqual({
+        'https://b.com': { approach: 'B' }
+      });
     });
   });
 });

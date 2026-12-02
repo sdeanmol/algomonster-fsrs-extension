@@ -572,5 +572,98 @@ describe('backupManager', () => {
         (global as any).FileReader = origFileReader;
       }
     });
+
+    it('preserves meaningful unsaved drafts and prunes only empty/redundant ones on importBackup', async () => {
+      (global as any).mockStorage.approachDrafts = {
+        'https://test.com/': { approach: 'Same imported approach' },
+        'https://test.com': { approach: 'New unsaved + Add Card draft' },
+        'https://other.com': { triggerCue: 'Unsaved trigger cue' },
+        'https://tags-only.com': { tags: ['array'] },
+        'https://empty.com': '   '
+      };
+
+      const mockFile = {
+        name: 'backup_with_drafts.jsonl',
+        size: 200,
+        slice: () => ({
+          arrayBuffer: async () => new Uint8Array([0x00, 0x00]).buffer
+        }),
+        stream: () => ({
+          getReader: () => {
+            const lines = [
+              JSON.stringify({ type: 'page', data: { id: 0, url: 'https://test.com', title: 'Test' } }) + '\n',
+              JSON.stringify({ type: 'card', data: { u: 0, approach: '  Same imported approach  ' } }) + '\n'
+            ];
+            let idx = 0;
+            return {
+              read: async () => {
+                if (idx < lines.length) return { done: false, value: new TextEncoder().encode(lines[idx++]) };
+                return { done: true, value: undefined };
+              },
+              releaseLock: jest.fn()
+            };
+          }
+        })
+      };
+
+      jest.spyOn(BackupManager, 'validateStream').mockResolvedValue({ isV2: true });
+      const onStatus = jest.fn();
+
+      await BackupManager.importBackup(mockFile as any, onStatus);
+
+      const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+      expect(setArg.approachDrafts).toEqual({
+        'https://test.com': { approach: 'New unsaved + Add Card draft' },
+        'https://other.com': { triggerCue: 'Unsaved trigger cue' }
+      });
+    });
+
+    it('preserves meaningful unsaved drafts and prunes only empty/redundant ones on importLegacy', async () => {
+      (global as any).mockStorage.approachDrafts = {
+        'https://legacy.com': { approach: 'Imported legacy approach' },
+        'https://legacy.com/': { approach: 'Different unsaved draft' },
+        'https://empty.com': { tags: ['dp'], approach: '' }
+      };
+
+      const mockFile = new File([], 'legacy_drafts.json', { type: 'application/json' });
+      const onStatus = jest.fn();
+
+      const origFileReader = (global as any).FileReader;
+      (global as any).FileReader = class {
+        onload: any;
+        onerror: any;
+        readAsText() {
+          const self = this;
+          setTimeout(() => {
+            if (self.onload) {
+              self.onload({
+                target: {
+                  result: JSON.stringify({
+                    cards: [
+                      {
+                        id: 'card1',
+                        problemTitle: 'Legacy Problem',
+                        problemUrl: 'https://legacy.com/',
+                        approach: 'Imported legacy approach'
+                      }
+                    ]
+                  })
+                }
+              });
+            }
+          }, 0);
+        }
+      };
+
+      try {
+        await BackupManager.importLegacy(mockFile, onStatus);
+        const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+        expect(setArg.approachDrafts).toEqual({
+          'https://legacy.com/': { approach: 'Different unsaved draft' }
+        });
+      } finally {
+        (global as any).FileReader = origFileReader;
+      }
+    });
   });
 });

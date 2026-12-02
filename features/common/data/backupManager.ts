@@ -7,7 +7,7 @@
  * validates schema conformance, and supports seamless migration from legacy uncompressed JSON archives.
  */
 import { Logger } from '@common/logger';
-import { ensureCardIds } from '../utils/cardUtils';
+import { ensureCardIds, hasMeaningfulDraftContent, normalizeDraftUrl } from '../utils/cardUtils';
 import { Card, StorageData, UserSettings, WhitelistedWebsite, HighlightMark, BookmarkItem, TagEntry } from '../../../types/domain';
 import {
     BackupRecord,
@@ -630,6 +630,11 @@ export class BackupManager {
                 await chrome.storage.local.remove('whitelistedWebsites');
             }
 
+            const prunedDrafts = await this.pruneApproachDrafts(reconstructedCards);
+            if (prunedDrafts !== undefined) {
+                storageUpdate.approachDrafts = prunedDrafts;
+            }
+
             await chrome.storage.local.set(storageUpdate);
             onStatus("Backup restored successfully!");
             Logger.info('Backup', 'Backup restored successfully!');
@@ -808,6 +813,11 @@ export class BackupManager {
                         if (imported.longestStreak !== undefined) storageUpdate.longestStreak = imported.longestStreak;
                     }
 
+                    const prunedDrafts = await this.pruneApproachDrafts(rawImportedCards);
+                    if (prunedDrafts !== undefined) {
+                        storageUpdate.approachDrafts = prunedDrafts;
+                    }
+
                     await chrome.storage.local.set(storageUpdate);
                     onStatus("Legacy backup imported successfully!");
                     resolve();
@@ -820,5 +830,90 @@ export class BackupManager {
             };
             reader.readAsText(file);
         });
+    }
+
+    /**
+     * Reads existing `approachDrafts` from storage and prunes only empty/invalid entries
+     * and drafts whose trimmed `approach` is already identically present on an imported card
+     * for the same URL. Preserves all other meaningful unsaved drafts (including `+ Add Card`
+     * / `__new__` drafts and drafts that differ from imported cards).
+     */
+    private static async pruneApproachDrafts(importedCards: Card[]): Promise<Record<string, unknown> | undefined> {
+        try {
+            const res = await new Promise<Record<string, unknown>>((resolve) => {
+                try {
+                    let settled = false;
+                    const maybePromise: unknown = chrome.storage.local.get(['approachDrafts'], (result: Record<string, unknown>) => {
+                        if (settled) return;
+                        settled = true;
+                        resolve(result || {});
+                    });
+                    if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
+                        (maybePromise as Promise<Record<string, unknown>>).then(
+                            (result) => {
+                                if (settled) return;
+                                settled = true;
+                                resolve(result || {});
+                            },
+                            () => {
+                                if (settled) return;
+                                settled = true;
+                                resolve({});
+                            }
+                        );
+                    }
+                } catch {
+                    resolve({});
+                }
+            });
+
+            const rawDrafts = res?.approachDrafts;
+            if (!rawDrafts || typeof rawDrafts !== 'object' || Array.isArray(rawDrafts)) {
+                return undefined;
+            }
+
+            const approachesByUrl = new Map<string, Set<string>>();
+            for (const card of importedCards) {
+                if (!card || !card.problemUrl || typeof card.approach !== 'string') continue;
+                const trimmedApproach = card.approach.trim();
+                if (!trimmedApproach) continue;
+                const normalizedCardUrl = normalizeDraftUrl(card.problemUrl);
+                if (!normalizedCardUrl) continue;
+                let approaches = approachesByUrl.get(normalizedCardUrl);
+                if (!approaches) {
+                    approaches = new Set<string>();
+                    approachesByUrl.set(normalizedCardUrl, approaches);
+                }
+                approaches.add(trimmedApproach);
+            }
+
+            const prunedDrafts: Record<string, unknown> = {};
+            for (const [key, val] of Object.entries(rawDrafts as Record<string, unknown>)) {
+                if (!hasMeaningfulDraftContent(val)) {
+                    continue;
+                }
+
+                const draftApproach =
+                    typeof val === 'string'
+                        ? val.trim()
+                        : typeof val === 'object' && val !== null && typeof (val as Record<string, unknown>).approach === 'string'
+                            ? ((val as Record<string, unknown>).approach as string).trim()
+                            : '';
+
+                const normalizedKey = normalizeDraftUrl(key);
+                const cardApproaches = normalizedKey ? approachesByUrl.get(normalizedKey) : undefined;
+                if (draftApproach.length > 0 && cardApproaches && cardApproaches.has(draftApproach)) {
+                    continue;
+                }
+
+                prunedDrafts[key] = val;
+            }
+
+            return prunedDrafts;
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.warn('Backup', `Failed to prune approachDrafts during import: ${errorMessage}`, { err });
+            return undefined;
+        }
     }
 }
