@@ -615,7 +615,7 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
       expect(textarea.value).toBe('Draft Notes');
       expect(statusEl?.textContent).toBe('Loaded draft notes');
       expect(indicator).not.toBeNull();
-      expect(indicator?.textContent).toContain('Draft (not in backups until saved as card)');
+      expect(indicator?.textContent).toContain('Unsaved Draft (included in backups • not yet an FSRS card)');
     });
 
     it('hides draft indicator on empty form and deletes empty draft on save (Edge Case #5)', async () => {
@@ -656,6 +656,159 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
       saveBtn.click();
       await flush();
 
+      expect(storedDrafts['https://leetcode.com/problems/two-sum']).toBeUndefined();
+    });
+
+    it('displays Save Draft button and Draft saved locally toast when editing a draft', async () => {
+      delete (window as any).location;
+      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
+
+      render(h(EditorApp, { manager: undefined }), preactContainer);
+      await flush();
+
+      const saveBtn = preactContainer.querySelector('#save-btn') as HTMLButtonElement;
+      expect(saveBtn.textContent).toContain('Save Draft');
+
+      saveBtn.click();
+      await flush();
+      await flush();
+      await flush();
+
+      const toast = preactContainer.querySelector('#status-toast') as HTMLElement;
+      expect(toast.textContent).toBe('Draft saved locally');
+    });
+
+    it('supports draftKey / newCard=1 isolation in EditorApp and EditorManager', async () => {
+      let storedDrafts: Record<string, any> = {
+        'https://leetcode.com/problems/two-sum': { approach: 'Base draft' },
+        'https://leetcode.com/problems/two-sum::__new__': {
+          approach: 'New card draft',
+          triggerCue: 'Sorted array',
+          mentalModel: 'Two pointers',
+          plainSummary: 'Shrink window',
+          confusableCardIds: ['c9']
+        }
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = {
+          fsrsCards: mockCards,
+          bookmarks: [],
+          approachDrafts: { ...storedDrafts }
+        };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+
+      delete (window as any).location;
+      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum/&mode=draft&newCard=1');
+
+      // Test EditorManager fallback path
+      const fallbackManager = new EditorManager();
+      fallbackManager.loadContent();
+      await flush();
+
+      expect(fallbackManager.isDraftMode).toBe(true);
+      expect(fallbackManager.isCardExisting).toBe(false);
+      expect(fallbackManager.approach).toBe('New card draft');
+      expect(fallbackManager.triggerCue).toBe('Sorted array');
+      expect(fallbackManager.plainSummary).toBe('Shrink window');
+      expect(fallbackManager.confusableCardIds).toEqual(['c9']);
+
+      fallbackManager.approach = 'Updated new card draft';
+      fallbackManager.saveContent();
+      await flush();
+
+      expect(storedDrafts['https://leetcode.com/problems/two-sum::__new__']).toEqual(
+        expect.objectContaining({
+          approach: 'Updated new card draft',
+          triggerCue: 'Sorted array',
+          mentalModel: 'Two pointers',
+          plainSummary: 'Shrink window',
+          confusableCardIds: ['c9']
+        })
+      );
+      expect(storedDrafts['https://leetcode.com/problems/two-sum']).toEqual({ approach: 'Base draft' });
+    });
+
+    it('transitions EditorApp to isCardExisting=true via chrome.storage.onChanged when promoted in Tracker', async () => {
+      const storageListeners: Array<(changes: any, area: string) => void> = [];
+      (chrome.storage as any).onChanged = {
+        addListener: jest.fn((fn: any) => storageListeners.push(fn)),
+        removeListener: jest.fn((fn: any) => {
+          const idx = storageListeners.indexOf(fn);
+          if (idx > -1) storageListeners.splice(idx, 1);
+        })
+      };
+
+      let storedCards: Card[] = [];
+      let storedDrafts: Record<string, any> = {
+        'https://leetcode.com/problems/two-sum': { approach: 'Draft Notes' }
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = {
+          fsrsCards: [...storedCards],
+          bookmarks: [],
+          approachDrafts: { ...storedDrafts }
+        };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.fsrsCards) storedCards = [...data.fsrsCards];
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+
+      delete (window as any).location;
+      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
+
+      const mgr = new EditorManager();
+      render(h(EditorApp, { manager: mgr }), preactContainer);
+      await flush();
+
+      expect(mgr.isCardExisting).toBe(false);
+      expect(storageListeners.length).toBeGreaterThan(0);
+
+      // Simulate Tracker promoting the draft to card c_promoted
+      const promotedCard = {
+        id: 'c_promoted',
+        problemTitle: 'Two Sum',
+        problemUrl: 'https://leetcode.com/problems/two-sum',
+        approach: 'Draft Notes'
+      } as unknown as Card;
+      storedCards = [promotedCard];
+      storedDrafts = {};
+
+      for (const listener of [...storageListeners]) {
+        listener(
+          {
+            fsrsCards: { oldValue: [], newValue: [promotedCard] },
+            approachDrafts: { oldValue: { 'https://leetcode.com/problems/two-sum': { approach: 'Draft Notes' } }, newValue: {} }
+          },
+          'local'
+        );
+      }
+      await flush();
+
+      expect(mgr.isCardExisting).toBe(true);
+      expect(mgr.cardId).toBe('c_promoted');
+      expect(preactContainer.querySelector('#editor-draft-indicator')).toBeNull();
+
+      // Subsequent save writes to fsrsCards and does NOT resurrect approachDrafts
+      const textarea = preactContainer.querySelector('#editor-textarea') as HTMLTextAreaElement;
+      textarea.value = 'Post-promotion edit';
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      const saveBtn = preactContainer.querySelector('#save-btn') as HTMLButtonElement;
+      saveBtn.click();
+      await flush();
+
+      expect(storedCards[0].approach).toBe('Post-promotion edit');
       expect(storedDrafts['https://leetcode.com/problems/two-sum']).toBeUndefined();
     });
   });

@@ -175,6 +175,33 @@ describe('AlgoRecallOrchestrator', () => {
       );
 
       expect(refreshSpy).not.toHaveBeenCalled();
+      orchestrator._clearDeferredDraftRefresh();
+    });
+
+    it('schedules a deferred refreshWidgetState on approachDrafts change and replays once editing settles', () => {
+      jest.useFakeTimers();
+      const refreshSpy = jest.spyOn(orchestrator.tracker, 'refreshWidgetState');
+      const editingSpy = jest.spyOn(orchestrator.tracker, 'isActivelyEditingDraft').mockReturnValue(true);
+
+      orchestrator.handleStorageChanged(
+        {
+          approachDrafts: { newValue: { 'https://algo.monster/problems/two_sum': { approach: 'from editor' } } }
+        },
+        'local'
+      );
+
+      expect(refreshSpy).not.toHaveBeenCalled();
+
+      // Still editing after first check -> stays deferred
+      jest.advanceTimersByTime(300);
+      expect(refreshSpy).not.toHaveBeenCalled();
+
+      // Editing settles -> next check triggers refreshWidgetState
+      editingSpy.mockReturnValue(false);
+      jest.advanceTimersByTime(300);
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
+
+      jest.useRealTimers();
     });
 
     it('renders tooltip when active text selection exists on storage change', () => {

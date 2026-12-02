@@ -7,8 +7,16 @@
  * validates schema conformance, and supports seamless migration from legacy uncompressed JSON archives.
  */
 import { Logger } from '@common/logger';
-import { ensureCardIds, hasMeaningfulDraftContent, normalizeDraftUrl } from '../utils/cardUtils';
-import { Card, StorageData, UserSettings, WhitelistedWebsite, HighlightMark, BookmarkItem, TagEntry } from '../../../types/domain';
+import {
+    ensureCardIds,
+    extractDraftBaseUrl,
+    getMeaningfulDraftEntries,
+    hasMeaningfulDraftContent,
+    isNewCardDraftKey,
+    NEW_CARD_DRAFT_SUFFIX,
+    normalizeDraftUrl
+} from '../utils/cardUtils';
+import { Card, DraftEntry, StorageData, UserSettings, WhitelistedWebsite, HighlightMark, BookmarkItem, TagEntry } from '../../../types/domain';
 import {
     BackupRecord,
     BackupRecordType,
@@ -18,6 +26,7 @@ import {
     MarkRecordData,
     BookmarkRecordData,
     PageContentRecordData,
+    BackupDraftData,
     SettingsData,
     FooterRecord
 } from '../../../types/backup';
@@ -34,6 +43,8 @@ export type BackupBookmarkData = BookmarkRecordData;
 export type BackupMarkData = MarkRecordData;
 /** Serialized page description cache payload */
 export type BackupPageContentData = PageContentRecordData;
+/** Serialized uncommitted approach draft payload */
+export type { BackupDraftData };
 /** Summary record count map from the backup header */
 export type BackupCounts = BackupHeaderRecord['data']['counts'];
 /** Header record type */
@@ -221,6 +232,15 @@ export class BackupManager {
                 getOrCreatePageId(pc.url);
             }
 
+            // Populate URLs from meaningful approachDrafts
+            const meaningfulDrafts = getMeaningfulDraftEntries(raw.approachDrafts);
+            for (const [key] of meaningfulDrafts) {
+                const baseUrl = extractDraftBaseUrl(key);
+                if (baseUrl) {
+                    getOrCreatePageId(baseUrl);
+                }
+            }
+
             // Generate deduplicated structures
             const dupBookmarks: BackupBookmarkData[] = (raw.bookmarks || []).map((b) => {
                 const copy: BackupBookmarkData = {
@@ -258,12 +278,36 @@ export class BackupManager {
                 return copy;
             });
 
+            const dupDrafts: BackupDraftData[] = meaningfulDrafts.map(([key, draft]) => {
+                const isNewSlot = isNewCardDraftKey(key);
+                const baseUrl = extractDraftBaseUrl(key);
+                const pageId = baseUrl ? (urlToPageId.get(baseUrl) ?? undefined) : undefined;
+                const normalizedKey = baseUrl
+                    ? (isNewSlot ? `${baseUrl}${NEW_CARD_DRAFT_SUFFIX}` : baseUrl)
+                    : key;
+                const updatedAt =
+                    typeof draft === 'object' && draft !== null && typeof (draft as Record<string, unknown>).updatedAt === 'number'
+                        ? ((draft as Record<string, unknown>).updatedAt as number)
+                        : undefined;
+                const data: BackupDraftData = {
+                    key: normalizedKey,
+                    draft
+                };
+                if (pageId !== undefined) {
+                    data.u = pageId;
+                }
+                if (updatedAt !== undefined) {
+                    data.updatedAt = updatedAt;
+                }
+                return data;
+            });
+
             // Generator yielding each serialized line
             function* generateLines(): Generator<string, void, unknown> {
                 const header: BackupHeaderRecord = {
                     type: "header",
                     data: {
-                        version: 2,
+                        version: 3,
                         timestamp: Date.now(),
                         counts: {
                             pages: pages.length,
@@ -271,6 +315,7 @@ export class BackupManager {
                             marks: dupMarks.length,
                             bookmarks: dupBookmarks.length,
                             pagecontents: dupPageContents.length,
+                            drafts: dupDrafts.length,
                             tagregistry: (raw.tagRegistry?.length ?? 0) > 0 ? 1 : 0
                         }
                     }
@@ -291,6 +336,9 @@ export class BackupManager {
                 }
                 for (const pc of dupPageContents) {
                     yield JSON.stringify({ type: "pagecontent", data: pc });
+                }
+                for (const d of dupDrafts) {
+                    yield JSON.stringify({ type: "draft", data: d });
                 }
 
                 if (raw.fsrsActivity) {
@@ -502,6 +550,7 @@ export class BackupManager {
             const marks: BackupMarkData[] = [];
             const bookmarks: BackupBookmarkData[] = [];
             const pagecontents: BackupPageContentData[] = [];
+            const drafts: BackupDraftData[] = [];
             let activity: Record<string, number> = {};
             let weights: Record<string, number[]> = {};
             let settings: SettingsData = {};
@@ -538,6 +587,9 @@ export class BackupManager {
                         break;
                     case "pagecontent":
                         pagecontents.push(parsed.data);
+                        break;
+                    case "draft":
+                        drafts.push(parsed.data);
                         break;
                     case "activity":
                         activity = parsed.data;
@@ -602,6 +654,29 @@ export class BackupManager {
                 return rpc;
             });
 
+            const importedDrafts: Record<string, unknown> = {};
+            for (const d of drafts) {
+                const page = d.u !== undefined ? pages[d.u] : undefined;
+                const rawKey = typeof d.key === 'string' && d.key ? d.key : (page?.url || '');
+                if (!rawKey) continue;
+                const isNewSlot = isNewCardDraftKey(rawKey);
+                const baseUrl = extractDraftBaseUrl(rawKey);
+                if (!baseUrl) continue;
+                const normalizedKey = isNewSlot ? `${baseUrl}${NEW_CARD_DRAFT_SUFFIX}` : baseUrl;
+
+                let draftVal = d.draft;
+                if (typeof d.updatedAt === 'number' && typeof draftVal === 'object' && draftVal !== null && !Array.isArray(draftVal)) {
+                    const obj = { ...(draftVal as Record<string, unknown>) };
+                    if (typeof obj.updatedAt !== 'number') {
+                        obj.updatedAt = d.updatedAt;
+                    }
+                    draftVal = obj;
+                }
+                if (hasMeaningfulDraftContent(draftVal)) {
+                    importedDrafts[normalizedKey] = draftVal;
+                }
+            }
+
             // Hydrate local storage atomically
             const storageUpdate: StorageData & Record<string, unknown> = {
                 fsrsCards: reconstructedCards,
@@ -630,7 +705,7 @@ export class BackupManager {
                 await chrome.storage.local.remove('whitelistedWebsites');
             }
 
-            const prunedDrafts = await this.pruneApproachDrafts(reconstructedCards);
+            const prunedDrafts = await this.pruneApproachDrafts(reconstructedCards, importedDrafts);
             if (prunedDrafts !== undefined) {
                 storageUpdate.approachDrafts = prunedDrafts;
             }
@@ -720,6 +795,11 @@ export class BackupManager {
                 return { isV2: false };
             }
 
+            const version = header.data?.version;
+            if (typeof version === 'number' && version > 3) {
+                throw new Error("This backup was created by a newer version of AlgoRecall. Please update the extension to restore it.");
+            }
+
             if (!footer) {
                 throw new Error("Corrupted file: Missing checksum integrity footer");
             }
@@ -774,6 +854,7 @@ export class BackupManager {
                         ratingPromptState?: Record<string, unknown>;
                         dailyGoalTarget?: number | null;
                         longestStreak?: number;
+                        approachDrafts?: Record<string, unknown>;
                     } | Card[];
 
                     let rawImportedCards: Card[] = [];
@@ -813,7 +894,15 @@ export class BackupManager {
                         if (imported.longestStreak !== undefined) storageUpdate.longestStreak = imported.longestStreak;
                     }
 
-                    const prunedDrafts = await this.pruneApproachDrafts(rawImportedCards);
+                    let importedDrafts: Record<string, unknown> | undefined;
+                    if (!Array.isArray(imported) && imported.approachDrafts && typeof imported.approachDrafts === 'object' && !Array.isArray(imported.approachDrafts)) {
+                        importedDrafts = {};
+                        for (const [k, v] of getMeaningfulDraftEntries(imported.approachDrafts)) {
+                            importedDrafts[k] = v;
+                        }
+                    }
+
+                    const prunedDrafts = await this.pruneApproachDrafts(rawImportedCards, importedDrafts);
                     if (prunedDrafts !== undefined) {
                         storageUpdate.approachDrafts = prunedDrafts;
                     }
@@ -832,13 +921,54 @@ export class BackupManager {
         });
     }
 
+    private static getDraftUpdatedAt(draft: unknown): number | undefined {
+        if (typeof draft === 'object' && draft !== null && !Array.isArray(draft)) {
+            const ts = (draft as Record<string, unknown>).updatedAt;
+            return typeof ts === 'number' && Number.isFinite(ts) ? ts : undefined;
+        }
+        return undefined;
+    }
+
+    private static hasDifferingDraftMetadata(draft: Record<string, unknown>, card: Card): boolean {
+        const stringMetadataFields = ['timeComplexity', 'spaceComplexity', 'triggerCue', 'mentalModel', 'plainSummary'] as const;
+        for (const field of stringMetadataFields) {
+            const draftVal = draft[field];
+            if (typeof draftVal === 'string' && draftVal.trim().length > 0) {
+                const cardVal = (card as unknown as Record<string, unknown>)[field];
+                const cardStr = typeof cardVal === 'string' ? cardVal.trim() : '';
+                if (cardStr !== draftVal.trim()) {
+                    return true;
+                }
+            }
+        }
+
+        const draftConfusables = draft.confusableCardIds;
+        if (Array.isArray(draftConfusables) && draftConfusables.length > 0) {
+            const cardConfusables = (card as unknown as Record<string, unknown>).confusableCardIds;
+            if (!Array.isArray(cardConfusables) || cardConfusables.length !== draftConfusables.length) {
+                return true;
+            }
+            for (let i = 0; i < draftConfusables.length; i++) {
+                if (cardConfusables[i] !== draftConfusables[i]) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /**
-     * Reads existing `approachDrafts` from storage and prunes only empty/invalid entries
-     * and drafts whose trimmed `approach` is already identically present on an imported card
-     * for the same URL. Preserves all other meaningful unsaved drafts (including `+ Add Card`
-     * / `__new__` drafts and drafts that differ from imported cards).
+     * Reads existing `approachDrafts` from storage, safely merges any `importedDrafts`
+     * (preferring newer `updatedAt`, or local draft on collision/tie), and prunes only
+     * empty/invalid entries and drafts that are completely redundant with an imported card
+     * for the same URL (matching trimmed `approach` AND no differing non-empty metadata fields).
+     * Never prunes `::__new__` (`+ Add Card`) drafts just because Card 1 exists.
      */
-    private static async pruneApproachDrafts(importedCards: Card[]): Promise<Record<string, unknown> | undefined> {
+    private static async pruneApproachDrafts(
+        importedCards: Card[],
+        importedDrafts?: Record<string, unknown>
+    ): Promise<Record<string, DraftEntry | string> | undefined> {
         try {
             const res = await new Promise<Record<string, unknown>>((resolve) => {
                 try {
@@ -868,28 +998,59 @@ export class BackupManager {
             });
 
             const rawDrafts = res?.approachDrafts;
-            if (!rawDrafts || typeof rawDrafts !== 'object' || Array.isArray(rawDrafts)) {
+            const hasLocal = Boolean(rawDrafts && typeof rawDrafts === 'object' && !Array.isArray(rawDrafts));
+            const hasImported = Boolean(importedDrafts && Object.keys(importedDrafts).length > 0);
+            if (!hasLocal && !hasImported) {
                 return undefined;
             }
 
-            const approachesByUrl = new Map<string, Set<string>>();
-            for (const card of importedCards) {
-                if (!card || !card.problemUrl || typeof card.approach !== 'string') continue;
-                const trimmedApproach = card.approach.trim();
-                if (!trimmedApproach) continue;
-                const normalizedCardUrl = normalizeDraftUrl(card.problemUrl);
-                if (!normalizedCardUrl) continue;
-                let approaches = approachesByUrl.get(normalizedCardUrl);
-                if (!approaches) {
-                    approaches = new Set<string>();
-                    approachesByUrl.set(normalizedCardUrl, approaches);
+            const mergedDrafts: Record<string, unknown> = {};
+            if (hasLocal) {
+                for (const [key, val] of Object.entries(rawDrafts as Record<string, unknown>)) {
+                    if (hasMeaningfulDraftContent(val)) {
+                        mergedDrafts[key] = val;
+                    }
                 }
-                approaches.add(trimmedApproach);
             }
 
-            const prunedDrafts: Record<string, unknown> = {};
-            for (const [key, val] of Object.entries(rawDrafts as Record<string, unknown>)) {
+            if (hasImported && importedDrafts) {
+                for (const [key, impVal] of Object.entries(importedDrafts)) {
+                    if (!hasMeaningfulDraftContent(impVal)) continue;
+                    const localVal = mergedDrafts[key];
+                    if (localVal !== undefined && hasMeaningfulDraftContent(localVal)) {
+                        const localTs = this.getDraftUpdatedAt(localVal);
+                        const impTs = this.getDraftUpdatedAt(impVal);
+                        if (typeof impTs === 'number' && typeof localTs === 'number' && impTs > localTs) {
+                            mergedDrafts[key] = impVal;
+                        }
+                    } else {
+                        mergedDrafts[key] = impVal;
+                    }
+                }
+            }
+
+            const cardsByUrl = new Map<string, Card[]>();
+            for (const card of importedCards) {
+                if (!card || !card.problemUrl) continue;
+                const normalizedCardUrl = normalizeDraftUrl(card.problemUrl);
+                if (!normalizedCardUrl) continue;
+                let list = cardsByUrl.get(normalizedCardUrl);
+                if (!list) {
+                    list = [];
+                    cardsByUrl.set(normalizedCardUrl, list);
+                }
+                list.push(card);
+            }
+
+            const prunedDrafts: Record<string, DraftEntry | string> = {};
+            for (const [key, val] of Object.entries(mergedDrafts)) {
                 if (!hasMeaningfulDraftContent(val)) {
+                    continue;
+                }
+
+                // Never prune + Add Card (::__new__) drafts just because Card 1 exists
+                if (isNewCardDraftKey(key)) {
+                    prunedDrafts[key] = val as DraftEntry | string;
                     continue;
                 }
 
@@ -901,12 +1062,25 @@ export class BackupManager {
                             : '';
 
                 const normalizedKey = normalizeDraftUrl(key);
-                const cardApproaches = normalizedKey ? approachesByUrl.get(normalizedKey) : undefined;
-                if (draftApproach.length > 0 && cardApproaches && cardApproaches.has(draftApproach)) {
+                const matchingCards = normalizedKey ? cardsByUrl.get(normalizedKey) : undefined;
+                let isRedundant = false;
+                if (draftApproach.length > 0 && matchingCards) {
+                    const draftObj = typeof val === 'object' && val !== null && !Array.isArray(val)
+                        ? (val as Record<string, unknown>)
+                        : null;
+                    isRedundant = matchingCards.some((card) => {
+                        const cardApproach = typeof card.approach === 'string' ? card.approach.trim() : '';
+                        if (cardApproach !== draftApproach) return false;
+                        if (draftObj && this.hasDifferingDraftMetadata(draftObj, card)) return false;
+                        return true;
+                    });
+                }
+
+                if (isRedundant) {
                     continue;
                 }
 
-                prunedDrafts[key] = val;
+                prunedDrafts[key] = val as DraftEntry | string;
             }
 
             return prunedDrafts;

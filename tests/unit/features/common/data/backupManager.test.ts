@@ -37,6 +37,7 @@ describe('backupManager', () => {
     it('validates correct record structures', () => {
       expect(isValidBackupRecord({ type: 'header', data: {} })).toBe(true);
       expect(isValidBackupRecord({ type: 'card', data: { id: 1 } })).toBe(true);
+      expect(isValidBackupRecord({ type: 'draft', data: { key: 'https://test.com', draft: {} } })).toBe(true);
       expect(isValidBackupRecord({ type: 'settings', data: {} })).toBe(true);
       expect(isValidBackupRecord({ type: 'footer', data: {} })).toBe(true);
     });
@@ -660,6 +661,295 @@ describe('backupManager', () => {
         const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
         expect(setArg.approachDrafts).toEqual({
           'https://legacy.com/': { approach: 'Different unsaved draft' }
+        });
+      } finally {
+        (global as any).FileReader = origFileReader;
+      }
+    });
+
+    it('exports V3 backup with version 3, counts.drafts, deduplicated draft URLs, and round-trips via validateStream + importBackup', async () => {
+      (global as any).mockStorage = {
+        fsrsCards: [
+          {
+            id: 'c1',
+            problemTitle: 'Two Sum',
+            problemUrl: 'https://leetcode.com/problems/two-sum',
+            approach: 'Hash map'
+          }
+        ],
+        approachDrafts: {
+          'https://leetcode.com/problems/two-sum/::__new__': {
+            approach: 'Second approach via + Add Card',
+            plainSummary: 'Two-pass hash',
+            updatedAt: 2000
+          },
+          'https://leetcode.com/problems/3sum/': {
+            approach: 'Sort + two pointers',
+            triggerCue: 'Triplet sum zero',
+            updatedAt: 1500
+          },
+          'https://empty.com': { tags: ['array'] }
+        },
+        theme: 'dark'
+      };
+
+      const exportedChunks: Uint8Array[] = [];
+      const origReadableStream = (global as any).ReadableStream;
+      const origTransformStream = (global as any).TransformStream;
+      const origCompressionStream = (global as any).CompressionStream;
+      const origResponse = (global as any).Response;
+      const { ReadableStream: WebReadableStream, TransformStream: WebTransformStream } = require('stream/web');
+
+      (global as any).ReadableStream = WebReadableStream;
+      (global as any).TransformStream = WebTransformStream;
+      (global as any).CompressionStream = jest.fn().mockImplementation(() => {
+        return new WebTransformStream({
+          transform(chunk: Uint8Array, controller: any) {
+            exportedChunks.push(chunk);
+            controller.enqueue(chunk);
+          }
+        });
+      });
+
+      (global as any).Response = class {
+        constructor(public stream: any) {}
+        async blob() {
+          const reader = this.stream.getReader();
+          let done = false;
+          while (!done) {
+            const res = await reader.read();
+            done = res.done;
+          }
+          return new (global as any).Blob(['mock v3']);
+        }
+      };
+
+      try {
+        await BackupManager.exportBackup();
+      } finally {
+        (global as any).ReadableStream = origReadableStream;
+        (global as any).TransformStream = origTransformStream;
+        (global as any).CompressionStream = origCompressionStream;
+        (global as any).Response = origResponse;
+      }
+
+      const exportedText = new TextDecoder().decode(
+        Buffer.concat(exportedChunks.map((c) => Buffer.from(c)))
+      );
+      const records = exportedText
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+
+      const header = records.find((r) => r.type === 'header');
+      expect(header.data.version).toBe(3);
+      expect(header.data.counts.drafts).toBe(2);
+
+      const pageRecords = records.filter((r) => r.type === 'page');
+      // two-sum is deduplicated across card and ::__new__ draft
+      expect(pageRecords.filter((p) => p.data.url === 'https://leetcode.com/problems/two-sum')).toHaveLength(1);
+      expect(pageRecords.filter((p) => p.data.url === 'https://leetcode.com/problems/3sum')).toHaveLength(1);
+
+      const draftRecords = records.filter((r) => r.type === 'draft');
+      expect(draftRecords).toHaveLength(2);
+      expect(draftRecords.find((d) => d.data.key === 'https://leetcode.com/problems/two-sum::__new__')).toBeDefined();
+      expect(draftRecords.find((d) => d.data.key === 'https://leetcode.com/problems/3sum')).toBeDefined();
+      expect(draftRecords.find((d) => d.data.key === 'https://empty.com')).toBeUndefined();
+
+      // Round-trip into a clean local storage
+      (global as any).mockStorage = {};
+      const makeStream = () => ({
+        getReader: () => {
+          const lines = exportedText.trim().split('\n').map((l) => l + '\n');
+          let idx = 0;
+          return {
+            read: async () => {
+              if (idx < lines.length) return { done: false, value: new TextEncoder().encode(lines[idx++]) };
+              return { done: true, value: undefined };
+            },
+            releaseLock: jest.fn()
+          };
+        }
+      });
+
+      const mockFile = {
+        name: 'v3_roundtrip.jsonl',
+        size: exportedText.length,
+        slice: () => ({ arrayBuffer: async () => new Uint8Array([0x00, 0x00]).buffer }),
+        stream: makeStream
+      };
+
+      const validation = await BackupManager.validateStream(mockFile as any, false);
+      expect(validation.isV2).toBe(true);
+      expect(validation.header?.data.version).toBe(3);
+      expect(validation.counts?.drafts).toBe(2);
+
+      const onStatus = jest.fn();
+      await BackupManager.importBackup(mockFile as any, onStatus);
+      expect(onStatus).toHaveBeenCalledWith('Backup restored successfully!');
+
+      const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+      expect(setArg.approachDrafts).toEqual({
+        'https://leetcode.com/problems/two-sum::__new__': {
+          approach: 'Second approach via + Add Card',
+          plainSummary: 'Two-pass hash',
+          updatedAt: 2000
+        },
+        'https://leetcode.com/problems/3sum': {
+          approach: 'Sort + two pointers',
+          triggerCue: 'Triplet sum zero',
+          updatedAt: 1500
+        }
+      });
+    });
+
+    it('rejects backup streams with version > 3 in validateStream', async () => {
+      const headerStr = JSON.stringify({ type: 'header', data: { version: 4, counts: { cards: 0 } } }) + '\n';
+      const hasher = new Fnv1aHasher();
+      hasher.update(headerStr);
+      const footerStr = JSON.stringify({ type: 'footer', data: { checksum: hasher.digest(), count: 1 } });
+
+      const mockFile = {
+        stream: () => ({
+          getReader: () => {
+            const lines = [headerStr, footerStr];
+            let idx = 0;
+            return {
+              read: async () => {
+                if (idx < lines.length) return { done: false, value: new TextEncoder().encode(lines[idx++]) };
+                return { done: true, value: undefined };
+              },
+              releaseLock: jest.fn()
+            };
+          }
+        })
+      } as any;
+
+      await expect(BackupManager.validateStream(mockFile, false)).rejects.toThrow(
+        /newer version of AlgoRecall/i
+      );
+    });
+
+    it('merges imported V3 drafts by updatedAt, preserves ::__new__ even when Card 1 exists, and preserves drafts with differing metadata', async () => {
+      (global as any).mockStorage.approachDrafts = {
+        // Local is newer -> local wins
+        'https://local-newer.com': { approach: 'Local newer', updatedAt: 5000 },
+        // Local is older -> imported wins
+        'https://imported-newer.com': { approach: 'Local older', updatedAt: 1000 },
+        // Same approach as imported card, but differing metadata -> preserved!
+        'https://meta-diff.com': {
+          approach: 'Same approach',
+          timeComplexity: 'O(N log N)',
+          confusableCardIds: ['c_other'],
+          updatedAt: 3000
+        },
+        // ::__new__ draft with same approach as Card 1 -> NEVER pruned!
+        'https://card1.com::__new__': {
+          approach: 'Card 1 approach',
+          updatedAt: 4000
+        }
+      };
+
+      const lines = [
+        JSON.stringify({ type: 'header', data: { version: 3, timestamp: 1, counts: { pages: 2, cards: 2, drafts: 2 } } }) + '\n',
+        JSON.stringify({ type: 'page', data: { id: 0, url: 'https://meta-diff.com', title: 'Meta Diff', icon: '' } }) + '\n',
+        JSON.stringify({ type: 'page', data: { id: 1, url: 'https://card1.com', title: 'Card 1', icon: '' } }) + '\n',
+        JSON.stringify({
+          type: 'card',
+          data: { id: 'c_meta', u: 0, approach: 'Same approach', timeComplexity: 'O(N)', confusableCardIds: [] }
+        }) + '\n',
+        JSON.stringify({
+          type: 'card',
+          data: { id: 'c_1', u: 1, approach: 'Card 1 approach' }
+        }) + '\n',
+        JSON.stringify({
+          type: 'draft',
+          data: { key: 'https://local-newer.com', draft: { approach: 'Imported older', updatedAt: 2000 }, updatedAt: 2000 }
+        }) + '\n',
+        JSON.stringify({
+          type: 'draft',
+          data: { key: 'https://imported-newer.com', draft: { approach: 'Imported newer', updatedAt: 9000 }, updatedAt: 9000 }
+        }) + '\n'
+      ];
+
+      const mockFile = {
+        name: 'v3_merge.jsonl',
+        size: 500,
+        slice: () => ({ arrayBuffer: async () => new Uint8Array([0x00, 0x00]).buffer }),
+        stream: () => ({
+          getReader: () => {
+            let idx = 0;
+            return {
+              read: async () => {
+                if (idx < lines.length) return { done: false, value: new TextEncoder().encode(lines[idx++]) };
+                return { done: true, value: undefined };
+              },
+              releaseLock: jest.fn()
+            };
+          }
+        })
+      };
+
+      jest.spyOn(BackupManager, 'validateStream').mockResolvedValue({ isV2: true });
+      const onStatus = jest.fn();
+
+      await BackupManager.importBackup(mockFile as any, onStatus);
+
+      const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+      expect(setArg.approachDrafts).toEqual({
+        'https://local-newer.com': { approach: 'Local newer', updatedAt: 5000 },
+        'https://imported-newer.com': { approach: 'Imported newer', updatedAt: 9000 },
+        'https://meta-diff.com': {
+          approach: 'Same approach',
+          timeComplexity: 'O(N log N)',
+          confusableCardIds: ['c_other'],
+          updatedAt: 3000
+        },
+        'https://card1.com::__new__': {
+          approach: 'Card 1 approach',
+          updatedAt: 4000
+        }
+      });
+    });
+
+    it('imports and merges approachDrafts from legacy JSON backups', async () => {
+      (global as any).mockStorage.approachDrafts = {
+        'https://existing-local.com': { approach: 'Local draft', updatedAt: 1000 }
+      };
+
+      const mockFile = new File([], 'legacy_with_drafts.json', { type: 'application/json' });
+      const onStatus = jest.fn();
+
+      const origFileReader = (global as any).FileReader;
+      (global as any).FileReader = class {
+        onload: any;
+        onerror: any;
+        readAsText() {
+          const self = this;
+          setTimeout(() => {
+            if (self.onload) {
+              self.onload({
+                target: {
+                  result: JSON.stringify({
+                    cards: [],
+                    approachDrafts: {
+                      'https://from-legacy.com': { approach: 'Legacy draft', updatedAt: 2000 },
+                      'https://empty-legacy.com': { tags: ['dp'] }
+                    }
+                  })
+                }
+              });
+            }
+          }, 0);
+        }
+      };
+
+      try {
+        await BackupManager.importLegacy(mockFile, onStatus);
+        const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+        expect(setArg.approachDrafts).toEqual({
+          'https://existing-local.com': { approach: 'Local draft', updatedAt: 1000 },
+          'https://from-legacy.com': { approach: 'Legacy draft', updatedAt: 2000 }
         });
       } finally {
         (global as any).FileReader = origFileReader;

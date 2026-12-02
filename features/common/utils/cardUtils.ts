@@ -131,6 +131,38 @@ export function normalizeDraftUrl(url?: string | null): string {
     }
 }
 
+export const NEW_CARD_DRAFT_SUFFIX = '::__new__';
+
+/**
+ * Returns true if the given draft storage key represents an isolated `+ Add Card` slot.
+ */
+export function isNewCardDraftKey(key?: string | null): boolean {
+    return typeof key === 'string' && key.endsWith(NEW_CARD_DRAFT_SUFFIX);
+}
+
+/**
+ * Strips any `::__new__` suffix from a draft key and returns its normalized base URL.
+ */
+export function extractDraftBaseUrl(key?: string | null): string {
+    if (!key) return '';
+    const rawBase = isNewCardDraftKey(key) ? key.slice(0, -NEW_CARD_DRAFT_SUFFIX.length) : key;
+    return normalizeDraftUrl(rawBase);
+}
+
+/**
+ * Builds the canonical `approachDrafts` storage key for a URL, isolating `+ Add Card`
+ * (`isNewCardSlot = true`) drafts under a `::__new__` suffix so they never collide with
+ * first-card drafts or get wiped when deleting existing cards.
+ * @param url - Raw page URL.
+ * @param isNewCardSlot - Whether this draft belongs to the `+ Add Card` (`__new__`) slot.
+ * @returns Canonical draft storage key, or `''` if `url` is empty.
+ */
+export function getDraftKey(url?: string | null, isNewCardSlot: boolean = false): string {
+    const normalized = normalizeDraftUrl(url);
+    if (!normalized) return '';
+    return isNewCardSlot ? `${normalized}${NEW_CARD_DRAFT_SUFFIX}` : normalized;
+}
+
 const MEANINGFUL_DRAFT_TEXT_FIELDS = [
     'approach',
     'timeComplexity',
@@ -261,10 +293,49 @@ function storageSetDrafts(data: Record<string, any>): Promise<void> {
     });
 }
 
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+    return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+    if (Object.is(a, b)) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+            if (!deepEqual(a[i], b[i])) return false;
+        }
+        return true;
+    }
+    if (isPlainObject(a) && isPlainObject(b)) {
+        const keysA = Object.keys(a);
+        const keysB = Object.keys(b);
+        if (keysA.length !== keysB.length) return false;
+        for (const k of keysA) {
+            if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+            if (!deepEqual(a[k], b[k])) return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+function areDraftContentsEqual(a: unknown, b: unknown): boolean {
+    if (!isPlainObject(a) || !isPlainObject(b)) {
+        return deepEqual(a, b);
+    }
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) {
+        if (k === 'updatedAt') continue;
+        if (!deepEqual(a[k], b[k])) return false;
+    }
+    return true;
+}
+
 /**
  * Serialized read-modify-write helper for `chrome.storage.local.approachDrafts`.
- * Queues concurrent updates sequentially, prunes non-meaningful entries, and
- * handles `chrome.runtime.lastError` gracefully.
+ * Queues concurrent updates sequentially, prunes non-meaningful entries, stamps
+ * `updatedAt` on new/modified object drafts, and skips redundant storage writes
+ * when the resulting map is structurally unchanged.
  * @param updater - Callback that mutates a shallow copy of `approachDrafts` or returns a replacement object.
  */
 export function updateApproachDrafts(
@@ -288,10 +359,29 @@ export function updateApproachDrafts(
                     ? { ...updated }
                     : draftsCopy;
 
+            const now = Date.now();
             for (const key of Object.keys(finalDrafts)) {
-                if (!hasMeaningfulDraftContent(finalDrafts[key])) {
+                const candidate = finalDrafts[key];
+                if (!hasMeaningfulDraftContent(candidate)) {
                     delete finalDrafts[key];
+                    continue;
                 }
+                if (isPlainObject(candidate)) {
+                    const prev = rawDrafts[key];
+                    const prevObj = isPlainObject(prev) ? prev : undefined;
+                    const contentChanged = !prevObj || !areDraftContentsEqual(prevObj, candidate);
+                    if (contentChanged) {
+                        if (candidate.updatedAt === undefined || (prevObj && candidate.updatedAt === prevObj.updatedAt)) {
+                            finalDrafts[key] = { ...candidate, updatedAt: now };
+                        }
+                    } else if (candidate.updatedAt === undefined && typeof prevObj?.updatedAt === 'number') {
+                        finalDrafts[key] = { ...candidate, updatedAt: prevObj.updatedAt };
+                    }
+                }
+            }
+
+            if (deepEqual(rawDrafts, finalDrafts)) {
+                return;
             }
 
             await storageSetDrafts({ approachDrafts: finalDrafts });

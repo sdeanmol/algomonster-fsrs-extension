@@ -906,7 +906,43 @@ describe('Highlighter Component', () => {
 
     highlighter.linkHighlightToCard('mark_new');
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(chrome.storage.local.set).toHaveBeenCalled();
+    expect(chrome.storage.local.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        approachDrafts: expect.objectContaining({
+          'http://localhost::__new__': expect.objectContaining({
+            approach: expect.stringContaining('New card text')
+          })
+        })
+      }),
+      expect.any(Function)
+    );
+  });
+
+  it('matches card via cleanUrl(c.problemUrl) even when stored card URL includes query/hash', async () => {
+    const clean = window.location.href.split('?')[0].split('#')[0];
+    highlighter.state.marks.push({
+      id: 'mark_clean_match', createdAt: 5800,
+      url: clean,
+      text: 'Cleaned URL match', color: '#3498db', category: '', note: ''
+    });
+
+    let savedCards: any[] = [];
+    jest.spyOn(chrome.storage.local, 'get').mockImplementation((_keys: any, cb: any) => {
+      cb({
+        fsrsCards: [{ id: 'card_q', problemUrl: `${clean}?envType=study-plan#approach`, approach: 'Initial' }],
+        approachDrafts: {}
+      });
+    });
+    jest.spyOn(chrome.storage.local, 'set').mockImplementation((data: any, cb: any) => {
+      if (data.fsrsCards) savedCards = data.fsrsCards;
+      if (cb) cb();
+    });
+
+    highlighter.linkHighlightToCard('mark_clean_match');
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(savedCards).toHaveLength(1);
+    expect(savedCards[0].approach).toContain('Cleaned URL match');
   });
 
   // ─── createHighlight wrapper ──────────────────────────────────────────

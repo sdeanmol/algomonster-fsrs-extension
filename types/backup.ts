@@ -20,11 +20,26 @@ export type BackupRecordType =
     | 'mark'
     | 'bookmark'
     | 'pagecontent'
+    | 'draft'
     | 'activity'
     | 'weights'
     | 'settings'
     | 'tagregistry'
     | 'footer';
+
+/**
+ * Entity count summary map keyed by record type name.
+ */
+export interface BackupCounts {
+    pages?: number;
+    cards?: number;
+    marks?: number;
+    bookmarks?: number;
+    pagecontents?: number;
+    drafts?: number;
+    tagregistry?: number;
+    [key: string]: number | undefined;
+}
 
 /**
  * Header record appearing strictly as Line 1 of a backup NDJSON stream.
@@ -40,7 +55,7 @@ export interface BackupHeaderRecord {
         /** Unix epoch timestamp (milliseconds) when the backup was generated */
         timestamp: number;
         /** Entity count summary map keyed by record type name */
-        counts: Record<string, number>;
+        counts: BackupCounts;
     };
 }
 
@@ -305,6 +320,30 @@ export interface FooterRecord {
 }
 
 /**
+ * Serialized uncommitted approach draft payload in an NDJSON backup line.
+ */
+export interface BackupDraftData {
+    /** Normalized or raw draft key (supports URL keys and url::__new__ keys) */
+    key: string;
+    /** Surrogate reference to a preceding `PageRecord` ID */
+    u?: number;
+    /** Structured DraftEntry or legacy string */
+    draft: unknown;
+    /** Optional last-modified Unix epoch timestamp (milliseconds) */
+    updatedAt?: number;
+}
+
+/**
+ * Line record containing a serialized uncommitted approach draft.
+ */
+export interface DraftRecord {
+    /** Record type discriminator */
+    type: 'draft';
+    /** Draft data payload */
+    data: BackupDraftData;
+}
+
+/**
  * Discriminated union of all supported line record structures in an NDJSON backup stream.
  */
 export type BackupRecord =
@@ -314,6 +353,7 @@ export type BackupRecord =
     | MarkRecord
     | BookmarkRecord
     | PageContentRecord
+    | DraftRecord
     | ActivityRecord
     | WeightsRecord
     | SettingsRecord

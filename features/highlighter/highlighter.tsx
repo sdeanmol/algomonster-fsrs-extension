@@ -24,7 +24,8 @@ import { h, Fragment, render, ComponentChildren, VNode, JSX } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { Logger } from '@common/logger';
-import { updateApproachDrafts } from '@common/utils/cardUtils';
+import * as CardUtils from '@common/utils/cardUtils';
+import { cleanUrl, normalizeDraftUrl, updateApproachDrafts } from '@common/utils/cardUtils';
 import { HighlightMark, DOMMeta, ExtensionSettings, BookmarkItem, Card } from '../../types/domain';
 import { DEFAULT_EXTENSION_SETTINGS, DEFAULT_PALETTES, DEFAULT_HIGHLIGHT_COLOR } from '../common/constants';
 import { Utils } from '../../content/utils';
@@ -35,6 +36,19 @@ function safeFlushSync(fn: () => void): void {
     } catch (_) {
         fn();
     }
+}
+
+/**
+ * Resolves the canonical draft storage key for a URL and card slot.
+ */
+function getDraftKey(url?: string | null, isNewCardSlot = false): string {
+    const maybeFn = (CardUtils as { getDraftKey?: (u?: string | null, isNew?: boolean) => string }).getDraftKey;
+    if (typeof maybeFn === 'function') {
+        return maybeFn(url, isNewCardSlot);
+    }
+    const base = normalizeDraftUrl(url);
+    if (!base) return '';
+    return isNewCardSlot ? `${base}::__new__` : base;
 }
 
 /**
@@ -1215,7 +1229,7 @@ export class Highlighter {
             const mark = this.state.marks.find((m: HighlightMark) => (m.id || m.createdAt.toString()) === markId);
             if (!mark) return;
 
-            const cleanUrl = window.location.href.split('?')[0].split('#')[0];
+            const clean = cleanUrl(window.location.href);
             const appendText = buildSnippet(mark);
 
             chrome.storage.local.get(['fsrsCards', 'approachDrafts'], (result: { fsrsCards?: Card[]; approachDrafts?: Record<string, ApproachDraft | string> }) => {
@@ -1242,7 +1256,7 @@ export class Highlighter {
                     const domActiveId = (this.utils?.getActiveCardIdFromDOM ? this.utils.getActiveCardIdFromDOM() : null) || (Utils as any).getActiveCardIdFromDOM?.() || null;
                     const activeId = trackerActiveId || domActiveId;
 
-                    const pageCards = cards.filter((c: Card) => c.problemUrl === cleanUrl);
+                    const pageCards = cards.filter((c: Card) => cleanUrl(c.problemUrl) === clean);
                     let targetCard: Card | null = null;
                     let isNewDraft = false;
 
@@ -1286,8 +1300,9 @@ export class Highlighter {
                         });
                     } else {
                         let nextApproach = '';
+                        const draftKey = getDraftKey(clean, isNewDraft);
                         updateApproachDrafts((currentDrafts) => {
-                            const rawDraft = currentDrafts[cleanUrl];
+                            const rawDraft = currentDrafts[draftKey] ?? (!isNewDraft ? currentDrafts[clean] : undefined);
                             let draft: ApproachDraft;
                             if (!rawDraft) {
                                 draft = { approach: '', tags: '' };
@@ -1299,7 +1314,10 @@ export class Highlighter {
 
                             draft.approach = ((draft.approach || '') + appendText).trim();
                             nextApproach = draft.approach;
-                            currentDrafts[cleanUrl] = draft;
+                            if (!isNewDraft && clean !== draftKey && currentDrafts[clean] !== undefined) {
+                                delete currentDrafts[clean];
+                            }
+                            currentDrafts[draftKey] = draft;
                         }).then(() => {
                             try {
                                 (this.utils?.updateApproachAreaValue || (Utils as any).updateApproachAreaValue)?.(null, nextApproach);

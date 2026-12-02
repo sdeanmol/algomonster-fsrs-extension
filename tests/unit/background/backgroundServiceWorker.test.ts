@@ -528,6 +528,24 @@ describe('BackgroundServiceWorker', () => {
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 
+  it('handles open_fullscreen_editor with draftKey parameter', () => {
+    const sendResponse = jest.fn();
+    worker.handleMessage(
+      {
+        action: 'open_fullscreen_editor',
+        url: 'https://algo.monster/problem',
+        isDraft: true,
+        draftKey: 'https://algo.monster/problem::__new__'
+      },
+      {} as any,
+      sendResponse
+    );
+    expect(chrome.tabs.create).toHaveBeenCalledWith({
+      url: expect.stringContaining('draftKey=https%3A%2F%2Falgo.monster%2Fproblem%3A%3A__new__')
+    });
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+  });
+
   it('handles test_notification message', () => {
     const sendResponse = jest.fn();
     const spy = jest.spyOn(worker, 'showTestNotification').mockResolvedValue(undefined);
