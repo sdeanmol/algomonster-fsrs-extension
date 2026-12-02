@@ -266,7 +266,7 @@ test.describe('FSRS Tracker & Fullscreen Card Editor E2E Workflows', () => {
     const drafts = await getStorageValue(page, 'approachDrafts');
     expect(drafts).toBeTruthy();
 
-    const draftKey = 'https://leetcode.com/problems/median-of-two-sorted-arrays/';
+    const draftKey = 'https://leetcode.com/problems/median-of-two-sorted-arrays';
     expect(drafts[draftKey]).toBeTruthy();
     expect(drafts[draftKey].approach).toContain('Binary search');
     expect(drafts[draftKey].timeComplexity).toBe('O(log(min(m,n)))');

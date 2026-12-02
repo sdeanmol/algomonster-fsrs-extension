@@ -24,8 +24,7 @@ import { h, Fragment, render, ComponentChildren, VNode, JSX } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { Logger } from '@common/logger';
-import * as CardUtils from '@common/utils/cardUtils';
-import { cleanUrl, normalizeDraftUrl, updateApproachDrafts } from '@common/utils/cardUtils';
+import { cleanUrl, getDraftKey, updateApproachDrafts } from '@common/utils/cardUtils';
 import { HighlightMark, DOMMeta, ExtensionSettings, BookmarkItem, Card } from '../../types/domain';
 import { DEFAULT_EXTENSION_SETTINGS, DEFAULT_PALETTES, DEFAULT_HIGHLIGHT_COLOR } from '../common/constants';
 import { Utils } from '../../content/utils';
@@ -36,19 +35,6 @@ function safeFlushSync(fn: () => void): void {
     } catch (_) {
         fn();
     }
-}
-
-/**
- * Resolves the canonical draft storage key for a URL and card slot.
- */
-function getDraftKey(url?: string | null, isNewCardSlot = false): string {
-    const maybeFn = (CardUtils as { getDraftKey?: (u?: string | null, isNew?: boolean) => string }).getDraftKey;
-    if (typeof maybeFn === 'function') {
-        return maybeFn(url, isNewCardSlot);
-    }
-    const base = normalizeDraftUrl(url);
-    if (!base) return '';
-    return isNewCardSlot ? `${base}::__new__` : base;
 }
 
 /**

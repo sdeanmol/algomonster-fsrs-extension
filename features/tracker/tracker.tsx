@@ -14,11 +14,10 @@
 import { h, Fragment, FunctionalComponent, render, options, RefObject } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
-import * as CardUtils from '../common/utils/cardUtils';
-import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl, normalizeDraftUrl, hasMeaningfulDraftContent, updateApproachDrafts } from '../common/utils/cardUtils';
-import { TagInputControl } from '../common/utils/tagInput';
+import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl, getDraftKey, hasMeaningfulDraftContent, updateApproachDrafts } from '@common/utils/cardUtils';
+import { TagInputControl } from '@common/utils/tagInput';
 import { Card, StorageData, ExtensionSettings, TagEntry } from '../../types/domain';
-import { TagRegistry } from '../common/tags/tagRegistry';
+import { TagRegistry } from '@common/tags/tagRegistry';
 import { RATING_UI_DEBOUNCE_MS, MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD } from '@common/constants';
 import FsrsScheduler from './scheduler/fsrsScheduler';
 import { interleaveDueCards } from '@tracker/scheduler/queueInterleaver';
@@ -84,20 +83,6 @@ interface DraftEntry {
     plainSummary?: string;
     confusableCardIds?: string[];
     [key: string]: unknown;
-}
-
-/**
- * Resolves the canonical draft storage key for a URL and card slot.
- * Falls back to `normalizeDraftUrl` if `CardUtils.getDraftKey` is not yet present.
- */
-function getDraftKey(url?: string | null, isNewCardSlot = false): string {
-    const maybeFn = (CardUtils as { getDraftKey?: (u?: string | null, isNew?: boolean) => string }).getDraftKey;
-    if (typeof maybeFn === 'function') {
-        return maybeFn(url, isNewCardSlot);
-    }
-    const base = normalizeDraftUrl(url);
-    if (!base) return '';
-    return isNewCardSlot ? `${base}::__new__` : base;
 }
 
 interface AppLogger {

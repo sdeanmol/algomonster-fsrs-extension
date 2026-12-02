@@ -50,23 +50,8 @@ function safeFlushSync(fn: () => void): void {
 import { Markdown } from '@common/markdown';
 import { Logger } from '@common/logger';
 import { UIUtils } from '@common/utils/uiUtils';
-import * as CardUtils from '@common/utils/cardUtils';
-import { cleanUrl, normalizeDraftUrl, hasMeaningfulDraftContent, updateApproachDrafts } from '@common/utils/cardUtils';
+import { cleanUrl, getDraftKey, hasMeaningfulDraftContent, updateApproachDrafts } from '@common/utils/cardUtils';
 import { Card, StorageData } from '../../../types/domain';
-
-/**
- * Resolves the canonical draft storage key for a URL and card slot.
- * Falls back to `normalizeDraftUrl` if `CardUtils.getDraftKey` is not yet present.
- */
-function getDraftKey(url?: string | null, isNewCardSlot = false): string {
-    const maybeFn = (CardUtils as { getDraftKey?: (u?: string | null, isNew?: boolean) => string }).getDraftKey;
-    if (typeof maybeFn === 'function') {
-        return maybeFn(url, isNewCardSlot);
-    }
-    const base = normalizeDraftUrl(url);
-    if (!base) return '';
-    return isNewCardSlot ? `${base}::__new__` : base;
-}
 
 /**
  * Shape of an uncommitted approach draft stored for a problem URL without an existing card.
