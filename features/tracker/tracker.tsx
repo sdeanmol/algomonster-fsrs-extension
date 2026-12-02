@@ -1114,8 +1114,6 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [mentalModelText, setMentalModelText] = useState('');
     const [plainSummaryText, setPlainSummaryText] = useState('');
     const [confusableCardIds, setConfusableCardIds] = useState<string[]>([]);
-    const [draftSavedFeedback, setDraftSavedFeedback] = useState(false);
-    const draftSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [actionLabelText, setActionLabelText] = useState('Save & Rate Initial Difficulty for New Card:');
     const [showUpdateBtn, setShowUpdateBtn] = useState(false);
     const [approachMode, setApproachMode] = useState<'edit' | 'preview'>('edit');
@@ -1210,33 +1208,6 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             tracker._unregisterApp();
         };
     }, [tracker]);
-
-    // Cleanup draft saved feedback timer on unmount
-    useEffect(() => {
-        return () => {
-            if (draftSavedTimerRef.current) {
-                clearTimeout(draftSavedTimerRef.current);
-                draftSavedTimerRef.current = null;
-            }
-        };
-    }, []);
-
-    const handleSaveDraftClick = () => {
-        void tracker.flushPendingDraftSave().then(() => {
-            safeFlushSync(() => {
-                setDraftSavedFeedback(true);
-            });
-            if (draftSavedTimerRef.current) {
-                clearTimeout(draftSavedTimerRef.current);
-            }
-            draftSavedTimerRef.current = setTimeout(() => {
-                draftSavedTimerRef.current = null;
-                safeFlushSync(() => {
-                    setDraftSavedFeedback(false);
-                });
-            }, 1500);
-        });
-    };
 
     // Focus approach textarea after switching to Edit mode
     useEffect(() => {
@@ -1821,23 +1792,6 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                     </Fragment>
                                 )}
                             </button>
-                            {!existingCardId ? (
-                                <button
-                                    id="fsrs-save-draft-btn"
-                                    type="button"
-                                    class="fsrs-toolbar-btn"
-                                    title="Save approach as local draft (included in backups, not yet an FSRS card)"
-                                    aria-label="Save Draft"
-                                    onClick={handleSaveDraftClick}
-                                >
-                                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
-                                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                                        <polyline points="17 21 17 13 7 13 7 21" />
-                                        <polyline points="7 3 7 8 15 8" />
-                                    </svg>
-                                    {draftSavedFeedback ? 'Draft Saved!' : 'Save Draft'}
-                                </button>
-                            ) : null}
                             <button
                                 id="fsrs-fullscreen-btn"
                                 type="button"

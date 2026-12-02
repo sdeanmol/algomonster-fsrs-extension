@@ -1331,7 +1331,7 @@ describe('Tracker Floating Widget', () => {
       resolveFirst();
     });
 
-    it('renders explicit Save Draft button in draft mode and persists draft with feedback without creating FSRS card', async () => {
+    it('auto-saves draft on input without rendering a redundant Save Draft button or creating an FSRS card', async () => {
       let storedDrafts: Record<string, any> = {};
       (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
         const res = { approachDrafts: { ...storedDrafts } };
@@ -1348,22 +1348,18 @@ describe('Tracker Floating Widget', () => {
       tracker.refreshWidgetState();
       await Promise.resolve();
 
-      const saveDraftBtn = document.getElementById('fsrs-save-draft-btn') as HTMLButtonElement;
-      expect(saveDraftBtn).not.toBeNull();
-      expect(saveDraftBtn.textContent).toContain('Save Draft');
+      expect(document.getElementById('fsrs-save-draft-btn')).toBeNull();
 
       const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
-      approachTextarea.value = 'Standalone saved draft';
+      approachTextarea.value = 'Auto-saved draft';
       approachTextarea.dispatchEvent(new Event('input', { bubbles: true }));
 
-      saveDraftBtn.click();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => setTimeout(resolve, 200));
 
       expect(storedDrafts['https://algo.monster/problems/two_sum']).toEqual(
-        expect.objectContaining({ approach: 'Standalone saved draft' })
+        expect.objectContaining({ approach: 'Auto-saved draft' })
       );
       expect(tracker.state.cards).toHaveLength(0);
-      expect(document.getElementById('fsrs-save-draft-btn')?.textContent).toContain('Draft Saved!');
     });
   });
 });
