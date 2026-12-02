@@ -174,7 +174,7 @@ test.describe('Settings Data Tab & Saved Approach Drafts Page E2E', () => {
 
     // Verify filter controls present
     await expect(page.locator('#search-input')).toBeVisible();
-    await expect(page.locator('#tag-select')).toBeVisible();
+    await expect(page.locator('#title-select')).toBeVisible();
     await expect(page.locator('#status-select')).toBeVisible();
     await expect(page.locator('#platform-select')).toBeVisible();
 
@@ -229,7 +229,7 @@ test.describe('Settings Data Tab & Saved Approach Drafts Page E2E', () => {
     await context.close();
   });
 
-  test('Multi-select filters (FILTER BY TAG, STATUS, PLATFORM) filter accurately and combine with search', async () => {
+  test('Multi-select filters (Drafts/Title, STATUS, PLATFORM) filter accurately and combine with search', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();
 
@@ -251,8 +251,8 @@ test.describe('Settings Data Tab & Saved Approach Drafts Page E2E', () => {
     await expect(page.locator('.draft-card')).toHaveCount(1);
     await expect(page.locator('.draft-card').first()).toContainText('Merge Intervals');
 
-    // 3. Combine with Tag filter: Intervals (still Merge Intervals)
-    await selectMultiSelectOption(page, 'tag-select', 'Intervals');
+    // 3. Combine with Drafts (Title) filter: Merge Intervals (still Merge Intervals)
+    await selectMultiSelectOption(page, 'title-select', 'Merge Intervals');
     await expect(page.locator('.draft-card')).toHaveCount(1);
 
     // 4. Combine with Search query that does not match Merge Intervals -> No Matching Drafts

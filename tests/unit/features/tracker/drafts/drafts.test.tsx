@@ -195,13 +195,13 @@ describe('DraftsApp & initDrafts (Saved Approach Drafts Page)', () => {
         });
         expect(container.querySelectorAll('.draft-card').length).toBe(3);
 
-        // 3. MultiSelect Tag + Platform combination
-        const tagWrapper = container.querySelector('#tag-select')!;
-        const arrayCheckbox = Array.from(tagWrapper.querySelectorAll('input[type="checkbox"]')).find(
-            (cb) => (cb as HTMLInputElement).value === 'tag-array'
+        // 3. MultiSelect Drafts (Title) + Platform combination
+        const titleWrapper = container.querySelector('#title-select')!;
+        const twoSumCheckbox = Array.from(titleWrapper.querySelectorAll('input[type="checkbox"]')).find(
+            (cb) => (cb as HTMLInputElement).value === '1. Two Sum'
         ) as HTMLInputElement;
         await act(async () => {
-            arrayCheckbox.click();
+            twoSumCheckbox.click();
             await flush();
         });
 

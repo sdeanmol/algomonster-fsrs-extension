@@ -325,7 +325,7 @@ export function DraftsApp(): JSX.Element {
     const [tagRegistry, setTagRegistry] = useState<TagEntry[]>([]);
 
     const [searchQuery, setSearchQuery] = useState<string>('');
-    const [selectedTags, setSelectedTags] = useState<string[]>([]);
+    const [selectedTitles, setSelectedTitles] = useState<string[]>([]);
     const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
     const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
 
@@ -400,20 +400,15 @@ export function DraftsApp(): JSX.Element {
             .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     }, [rawDrafts, bookmarks, cards, tagRegistry]);
 
-    const tagOptions = useMemo<MultiSelectOption[]>(() => {
-        if (tagRegistry.length > 0) {
-            return [...tagRegistry]
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map((entry) => ({ value: entry.id, label: entry.name }));
-        }
-        const uniqueTags = new Set<string>();
+    const draftTitleOptions = useMemo<MultiSelectOption[]>(() => {
+        const uniqueTitles = new Set<string>();
         allDrafts.forEach((d) => {
-            d.rawTags.forEach((t) => uniqueTags.add(t));
+            if (d.title) uniqueTitles.add(d.title);
         });
-        return Array.from(uniqueTags)
-            .sort()
-            .map((t) => ({ value: t, label: t }));
-    }, [tagRegistry, allDrafts]);
+        return Array.from(uniqueTitles)
+            .sort((a, b) => a.localeCompare(b))
+            .map((title) => ({ value: title, label: title }));
+    }, [allDrafts]);
 
     const statusOptions: MultiSelectOption[] = useMemo(
         () => [
@@ -454,12 +449,8 @@ export function DraftsApp(): JSX.Element {
                 if (!haystack.includes(query)) return false;
             }
 
-            if (selectedTags.length > 0) {
-                const matchesTag = selectedTags.some(
-                    (selected) =>
-                        draft.rawTags.includes(selected) || draft.hydratedTags.includes(selected)
-                );
-                if (!matchesTag) return false;
+            if (selectedTitles.length > 0) {
+                if (!selectedTitles.includes(draft.title)) return false;
             }
 
             if (selectedStatuses.length > 0) {
@@ -480,17 +471,17 @@ export function DraftsApp(): JSX.Element {
 
             return true;
         });
-    }, [allDrafts, searchQuery, selectedTags, selectedStatuses, selectedPlatforms]);
+    }, [allDrafts, searchQuery, selectedTitles, selectedStatuses, selectedPlatforms]);
 
     const isFilterActive =
         searchQuery.trim() !== '' ||
-        selectedTags.length > 0 ||
+        selectedTitles.length > 0 ||
         selectedStatuses.length > 0 ||
         selectedPlatforms.length > 0;
 
     const handleClearFilters = useCallback(() => {
         setSearchQuery('');
-        setSelectedTags([]);
+        setSelectedTitles([]);
         setSelectedStatuses([]);
         setSelectedPlatforms([]);
     }, []);
@@ -593,15 +584,15 @@ export function DraftsApp(): JSX.Element {
 
                 <div className="filters-row">
                     <div className="filter-group">
-                        <label htmlFor="tag-select">Filter by Tag</label>
+                        <label htmlFor="title-select">Drafts</label>
                         <MultiSelect
-                            id="tag-select"
-                            options={tagOptions}
-                            selectedValues={selectedTags}
-                            placeholder="All Tags"
-                            searchPlaceholder="Search tags..."
-                            ariaLabel="Filter by Tag"
-                            onChange={setSelectedTags}
+                            id="title-select"
+                            options={draftTitleOptions}
+                            selectedValues={selectedTitles}
+                            placeholder="All Drafts"
+                            searchPlaceholder="Search drafts..."
+                            ariaLabel="Filter by Title"
+                            onChange={setSelectedTitles}
                         />
                     </div>
 
@@ -611,7 +602,7 @@ export function DraftsApp(): JSX.Element {
                             id="status-select"
                             options={statusOptions}
                             selectedValues={selectedStatuses}
-                            placeholder="All Drafts"
+                            placeholder="All Statuses"
                             searchPlaceholder="Search status..."
                             ariaLabel="Filter by Status"
                             onChange={setSelectedStatuses}
