@@ -7,6 +7,9 @@ import {
   getDraftKey,
   isNewCardDraftKey,
   extractDraftBaseUrl,
+  getAutoTagsForUrl,
+  normalizeDraftTags,
+  normalizeDraftEntry,
   getCardsForUrl,
   ensureCardIds,
   hasMeaningfulDraftContent,
@@ -400,6 +403,96 @@ describe('cardUtils', () => {
         approach: 'Custom ts',
         updatedAt: 999999
       });
+    });
+  });
+
+  describe('getAutoTagsForUrl / normalizeDraftTags / normalizeDraftEntry', () => {
+    it('derives title-cased auto tags from URL pathname and strips ::__new__ suffix', () => {
+      expect(getAutoTagsForUrl('https://algo.monster/problems/dynamic_programming')).toEqual(['Dynamic Programming']);
+      expect(getAutoTagsForUrl('https://leetcode.com/problems/two-sum/::__new__?env=daily#top')).toEqual(['Two-sum']);
+    });
+
+    it('falls back to AlgoRecall for root, empty, or invalid URLs and when global.URL is mocked', () => {
+      expect(getAutoTagsForUrl('https://leetcode.com/')).toEqual(['AlgoRecall']);
+      expect(getAutoTagsForUrl('')).toEqual(['AlgoRecall']);
+      expect(getAutoTagsForUrl(null)).toEqual(['AlgoRecall']);
+      expect(getAutoTagsForUrl('not-a-valid-url')).toEqual(['AlgoRecall']);
+
+      const origURL = (global as any).URL;
+      (global as any).URL = { createObjectURL: jest.fn() };
+      try {
+        expect(getAutoTagsForUrl('https://leetcode.com/problems/binary_search')).toEqual(['Binary Search']);
+      } finally {
+        (global as any).URL = origURL;
+      }
+    });
+
+    it('normalizes array, comma-separated string, and malformed tags with case-insensitive deduplication', () => {
+      expect(normalizeDraftTags(['  Array ', 'array', 'Hash Table', '', 123 as any], 'https://leetcode.com/problems/two-sum'))
+        .toEqual(['Array', 'Hash Table']);
+      expect(normalizeDraftTags('DP, Sliding Window, dp,  ', 'https://leetcode.com/problems/two-sum'))
+        .toEqual(['DP', 'Sliding Window']);
+      expect(normalizeDraftTags([], 'https://leetcode.com/problems/two-sum')).toEqual(['Two-sum']);
+      expect(normalizeDraftTags('  ,  ', 'https://leetcode.com/problems/two-sum')).toEqual(['Two-sum']);
+      expect(normalizeDraftTags(undefined, 'https://algo.monster/problems/binary_tree')).toEqual(['Binary Tree']);
+      expect(normalizeDraftTags(null, 'https://leetcode.com/')).toEqual(['AlgoRecall']);
+      expect(normalizeDraftTags({ invalid: true }, 'https://leetcode.com/problems/graphs')).toEqual(['Graphs']);
+    });
+
+    it('normalizes legacy string drafts and structured draft objects cleanly', () => {
+      expect(normalizeDraftEntry('Use two pointers', 'https://leetcode.com/problems/two-sum', 12345)).toEqual({
+        approach: 'Use two pointers',
+        tags: ['Two-sum'],
+        updatedAt: 12345
+      });
+
+      expect(normalizeDraftEntry('No timestamp', 'https://leetcode.com/')).toEqual({
+        approach: 'No timestamp',
+        tags: ['AlgoRecall']
+      });
+
+      expect(
+        normalizeDraftEntry(
+          {
+            approach: 'BFS',
+            mentalModel: 'Level order queue',
+            timeComplexity: 'O(V+E)',
+            spaceComplexity: 'O(V)',
+            triggerCue: 'Shortest unweighted path',
+            tags: 'Graph, BFS, graph',
+            updatedAt: 9000
+          },
+          'https://leetcode.com/problems/word-ladder',
+          10000
+        )
+      ).toEqual({
+        approach: 'BFS',
+        mentalModel: 'Level order queue',
+        timeComplexity: 'O(V+E)',
+        spaceComplexity: 'O(V)',
+        triggerCue: 'Shortest unweighted path',
+        tags: ['Graph', 'BFS'],
+        updatedAt: 9000
+      });
+
+      expect(
+        normalizeDraftEntry(
+          {
+            approach: 'DFS',
+            tags: 42 as any,
+            updatedAt: Number.NaN
+          },
+          'https://algo.monster/problems/depth_first_search',
+          7777
+        )
+      ).toEqual({
+        approach: 'DFS',
+        tags: ['Depth First Search'],
+        updatedAt: 7777
+      });
+
+      expect(normalizeDraftEntry(null, 'https://leetcode.com/')).toBeNull();
+      expect(normalizeDraftEntry(['bad'], 'https://leetcode.com/')).toBeNull();
     });
   });
 });

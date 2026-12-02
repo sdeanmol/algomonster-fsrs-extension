@@ -793,11 +793,13 @@ describe('backupManager', () => {
         'https://leetcode.com/problems/two-sum::__new__': {
           approach: 'Second approach via + Add Card',
           plainSummary: 'Two-pass hash',
+          tags: ['Two-sum'],
           updatedAt: 2000
         },
         'https://leetcode.com/problems/3sum': {
           approach: 'Sort + two pointers',
           triggerCue: 'Triplet sum zero',
+          tags: ['3sum'],
           updatedAt: 1500
         }
       });
@@ -898,7 +900,7 @@ describe('backupManager', () => {
       const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
       expect(setArg.approachDrafts).toEqual({
         'https://local-newer.com': { approach: 'Local newer', updatedAt: 5000 },
-        'https://imported-newer.com': { approach: 'Imported newer', updatedAt: 9000 },
+        'https://imported-newer.com': { approach: 'Imported newer', tags: ['AlgoRecall'], updatedAt: 9000 },
         'https://meta-diff.com': {
           approach: 'Same approach',
           timeComplexity: 'O(N log N)',
@@ -949,7 +951,245 @@ describe('backupManager', () => {
         const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
         expect(setArg.approachDrafts).toEqual({
           'https://existing-local.com': { approach: 'Local draft', updatedAt: 1000 },
-          'https://from-legacy.com': { approach: 'Legacy draft', updatedAt: 2000 }
+          'https://from-legacy.com': { approach: 'Legacy draft', tags: ['AlgoRecall'], updatedAt: 2000 }
+        });
+      } finally {
+        (global as any).FileReader = origFileReader;
+      }
+    });
+
+    it('normalizes string drafts, populates missing/malformed tags on export, and round-trips tags and updatedAt cleanly', async () => {
+      (global as any).mockStorage = {
+        approachDrafts: {
+          'https://leetcode.com/problems/sliding_window': 'Legacy string draft',
+          'https://algo.monster/problems/dynamic_programming': {
+            approach: 'Bottom-up DP table',
+            mentalModel: 'State transition',
+            timeComplexity: 'O(N)',
+            spaceComplexity: 'O(N)',
+            triggerCue: 'Optimal substructure',
+            tags: [] as string[]
+          },
+          'https://leetcode.com/problems/two-sum::__new__': {
+            approach: 'Sort + two pointers',
+            tags: 'Array, Two Pointers, array' as any,
+            updatedAt: 5555
+          },
+          'https://leetcode.com/problems/valid_parentheses': {
+            approach: 'Use stack',
+            tags: 123 as any,
+            updatedAt: 7777
+          }
+        }
+      };
+
+      const exportedChunks: Uint8Array[] = [];
+      const origReadableStream = (global as any).ReadableStream;
+      const origTransformStream = (global as any).TransformStream;
+      const origCompressionStream = (global as any).CompressionStream;
+      const origResponse = (global as any).Response;
+      const { ReadableStream: WebReadableStream, TransformStream: WebTransformStream } = require('stream/web');
+
+      (global as any).ReadableStream = WebReadableStream;
+      (global as any).TransformStream = WebTransformStream;
+      (global as any).CompressionStream = jest.fn().mockImplementation(() => {
+        return new WebTransformStream({
+          transform(chunk: Uint8Array, controller: any) {
+            exportedChunks.push(chunk);
+            controller.enqueue(chunk);
+          }
+        });
+      });
+      (global as any).Response = class {
+        constructor(public stream: any) {}
+        async blob() {
+          const reader = this.stream.getReader();
+          let done = false;
+          while (!done) {
+            const res = await reader.read();
+            done = res.done;
+          }
+          return new (global as any).Blob(['mock v3 tags']);
+        }
+      };
+
+      try {
+        await BackupManager.exportBackup();
+      } finally {
+        (global as any).ReadableStream = origReadableStream;
+        (global as any).TransformStream = origTransformStream;
+        (global as any).CompressionStream = origCompressionStream;
+        (global as any).Response = origResponse;
+      }
+
+      const exportedText = new TextDecoder().decode(
+        Buffer.concat(exportedChunks.map((c) => Buffer.from(c)))
+      );
+      const records = exportedText
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+
+      const draftRecords = records.filter((r) => r.type === 'draft');
+      expect(draftRecords).toHaveLength(4);
+
+      const stringDraftRec = draftRecords.find((d) => d.data.key === 'https://leetcode.com/problems/sliding_window');
+      expect(stringDraftRec.data.draft).toEqual({
+        approach: 'Legacy string draft',
+        tags: ['Sliding Window'],
+        updatedAt: expect.any(Number)
+      });
+      expect(stringDraftRec.data.updatedAt).toBe(stringDraftRec.data.draft.updatedAt);
+
+      const dpRec = draftRecords.find((d) => d.data.key === 'https://algo.monster/problems/dynamic_programming');
+      expect(dpRec.data.draft).toEqual({
+        approach: 'Bottom-up DP table',
+        mentalModel: 'State transition',
+        timeComplexity: 'O(N)',
+        spaceComplexity: 'O(N)',
+        triggerCue: 'Optimal substructure',
+        tags: ['Dynamic Programming'],
+        updatedAt: expect.any(Number)
+      });
+
+      const twoSumRec = draftRecords.find((d) => d.data.key === 'https://leetcode.com/problems/two-sum::__new__');
+      expect(twoSumRec.data.draft).toEqual({
+        approach: 'Sort + two pointers',
+        tags: ['Array', 'Two Pointers'],
+        updatedAt: 5555
+      });
+      expect(twoSumRec.data.updatedAt).toBe(5555);
+
+      const parenRec = draftRecords.find((d) => d.data.key === 'https://leetcode.com/problems/valid_parentheses');
+      expect(parenRec.data.draft).toEqual({
+        approach: 'Use stack',
+        tags: ['Valid Parentheses'],
+        updatedAt: 7777
+      });
+
+      // Round-trip via importBackup into clean storage
+      (global as any).mockStorage = {};
+      const mockFile = {
+        name: 'v3_tags_roundtrip.jsonl',
+        size: exportedText.length,
+        slice: () => ({ arrayBuffer: async () => new Uint8Array([0x00, 0x00]).buffer }),
+        stream: () => ({
+          getReader: () => {
+            const lines = exportedText.trim().split('\n').map((l) => l + '\n');
+            let idx = 0;
+            return {
+              read: async () => {
+                if (idx < lines.length) return { done: false, value: new TextEncoder().encode(lines[idx++]) };
+                return { done: true, value: undefined };
+              },
+              releaseLock: jest.fn()
+            };
+          }
+        })
+      };
+
+      const onStatus = jest.fn();
+      await BackupManager.importBackup(mockFile as any, onStatus);
+      expect(onStatus).toHaveBeenCalledWith('Backup restored successfully!');
+
+      const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+      expect(setArg.approachDrafts).toEqual({
+        'https://leetcode.com/problems/sliding_window': stringDraftRec.data.draft,
+        'https://algo.monster/problems/dynamic_programming': dpRec.data.draft,
+        'https://leetcode.com/problems/two-sum::__new__': twoSumRec.data.draft,
+        'https://leetcode.com/problems/valid_parentheses': parenRec.data.draft
+      });
+    });
+
+    it('normalizes string drafts and malformed tags on importBackup and importLegacy', async () => {
+      const lines = [
+        JSON.stringify({ type: 'header', data: { version: 3, timestamp: 1, counts: { pages: 1, cards: 0, drafts: 2 } } }) + '\n',
+        JSON.stringify({ type: 'page', data: { id: 0, url: 'https://leetcode.com/problems/coin_change', title: 'Coin Change', icon: '' } }) + '\n',
+        JSON.stringify({
+          type: 'draft',
+          data: { key: 'https://leetcode.com/problems/coin_change', u: 0, draft: 'DP coin change', updatedAt: 4242 }
+        }) + '\n',
+        JSON.stringify({
+          type: 'draft',
+          data: { key: 'https://leetcode.com/problems/lru_cache', draft: { approach: 'HashMap + DLL', tags: ['  ', null], updatedAt: 5151 }, updatedAt: 5151 }
+        }) + '\n'
+      ];
+
+      const mockV3File = {
+        name: 'v3_string_draft.jsonl',
+        size: 300,
+        slice: () => ({ arrayBuffer: async () => new Uint8Array([0x00, 0x00]).buffer }),
+        stream: () => ({
+          getReader: () => {
+            let idx = 0;
+            return {
+              read: async () => {
+                if (idx < lines.length) return { done: false, value: new TextEncoder().encode(lines[idx++]) };
+                return { done: true, value: undefined };
+              },
+              releaseLock: jest.fn()
+            };
+          }
+        })
+      };
+
+      jest.spyOn(BackupManager, 'validateStream').mockResolvedValue({ isV2: true });
+      const onStatus = jest.fn();
+      await BackupManager.importBackup(mockV3File as any, onStatus);
+
+      const v3SetArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+      expect(v3SetArg.approachDrafts).toEqual({
+        'https://leetcode.com/problems/coin_change': {
+          approach: 'DP coin change',
+          tags: ['Coin Change'],
+          updatedAt: 4242
+        },
+        'https://leetcode.com/problems/lru_cache': {
+          approach: 'HashMap + DLL',
+          tags: ['Lru Cache'],
+          updatedAt: 5151
+        }
+      });
+
+      // Now test importLegacy with string draft and comma-separated tags
+      (global as any).mockStorage = {};
+      (global as any).chrome.storage.local.set.mockClear();
+      const legacyFile = new File([], 'legacy_string_drafts.json', { type: 'application/json' });
+      const origFileReader = (global as any).FileReader;
+      (global as any).FileReader = class {
+        onload: any;
+        readAsText() {
+          setTimeout(() => {
+            if (this.onload) {
+              this.onload({
+                target: {
+                  result: JSON.stringify({
+                    cards: [],
+                    approachDrafts: {
+                      'https://leetcode.com/problems/merge_intervals': 'Sort by start',
+                      'https://leetcode.com/problems/two-sum': { approach: 'Hash map', tags: 'Array, Hash Table', updatedAt: 3333 }
+                    }
+                  })
+                }
+              });
+            }
+          }, 0);
+        }
+      };
+
+      try {
+        await BackupManager.importLegacy(legacyFile, onStatus);
+        const legacySetArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+        expect(legacySetArg.approachDrafts).toEqual({
+          'https://leetcode.com/problems/merge_intervals': {
+            approach: 'Sort by start',
+            tags: ['Merge Intervals']
+          },
+          'https://leetcode.com/problems/two-sum': {
+            approach: 'Hash map',
+            tags: ['Array', 'Hash Table'],
+            updatedAt: 3333
+          }
         });
       } finally {
         (global as any).FileReader = origFileReader;
