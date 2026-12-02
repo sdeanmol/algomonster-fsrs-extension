@@ -237,7 +237,7 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
         expect(lines.length).toBeGreaterThanOrEqual(180);
         const header = JSON.parse(lines[0]);
         expect(header.type).toBe('header');
-        expect(header.data.version).toBe(2);
+        expect(header.data.version).toBe(3);
 
         const footer = JSON.parse(lines[lines.length - 1]);
         expect(footer.type).toBe('footer');
