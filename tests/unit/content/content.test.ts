@@ -163,6 +163,20 @@ describe('AlgoRecallOrchestrator', () => {
       expect(orchestrator.state.cards).toEqual([{ id: 'c2' }]);
     });
 
+    it('skips refreshWidgetState on approachDrafts storage change when user is actively editing draft (Race #2)', () => {
+      const refreshSpy = jest.spyOn(orchestrator.tracker, 'refreshWidgetState');
+      jest.spyOn(orchestrator.tracker, 'isActivelyEditingDraft').mockReturnValue(true);
+
+      orchestrator.handleStorageChanged(
+        {
+          approachDrafts: { newValue: { 'https://algo.monster/problems/two_sum': { approach: 'old' } } }
+        },
+        'local'
+      );
+
+      expect(refreshSpy).not.toHaveBeenCalled();
+    });
+
     it('renders tooltip when active text selection exists on storage change', () => {
       orchestrator.state.extensionSettings.showMarkerPopup = true;
 

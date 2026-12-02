@@ -50,6 +50,7 @@ function safeFlushSync(fn: () => void): void {
 import { Markdown } from '@common/markdown';
 import { Logger } from '@common/logger';
 import { UIUtils } from '@common/utils/uiUtils';
+import { hasMeaningfulDraftContent, updateApproachDrafts } from '@common/utils/cardUtils';
 import { Card, StorageData } from '../../../types/domain';
 
 /**
@@ -127,6 +128,7 @@ export interface EditorHeaderProps {
     url: string;
     saveStatus: string;
     isPreviewMode: boolean;
+    isDraftIndicatorVisible?: boolean;
     onTogglePreview: () => void;
     onClose: () => void;
 }
@@ -139,6 +141,7 @@ export function EditorHeader({
     url,
     saveStatus,
     isPreviewMode,
+    isDraftIndicatorVisible,
     onTogglePreview,
     onClose
 }: EditorHeaderProps): VNode {
@@ -209,6 +212,20 @@ export function EditorHeader({
                 <span id="save-status" className="status-indicator" aria-live="polite">
                     {saveStatus || 'Loading FSRS data...'}
                 </span>
+                {isDraftIndicatorVisible ? (
+                    <span
+                        id="editor-draft-indicator"
+                        className="draft-indicator"
+                        style={{
+                            fontSize: '11px',
+                            color: 'var(--md-text-low, #999)',
+                            fontStyle: 'italic',
+                            marginLeft: '8px'
+                        }}
+                    >
+                        Draft (not in backups until saved as card)
+                    </span>
+                ) : null}
             </div>
         </div>
     );
@@ -346,6 +363,7 @@ export interface EditorWorkspaceProps {
     spaceComplexity: string;
     approach: string;
     isPreviewMode: boolean;
+    isDraftIndicatorVisible?: boolean;
     toastMessage: string;
     isToastVisible: boolean;
     onTimeChange: (val: string) => void;
@@ -397,6 +415,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                 url={props.url}
                 saveStatus={props.saveStatus}
                 isPreviewMode={props.isPreviewMode}
+                isDraftIndicatorVisible={props.isDraftIndicatorVisible}
                 onTogglePreview={props.onTogglePreview}
                 onClose={props.onClose}
             />
@@ -733,7 +752,31 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         const resolvedConfusables = extraFields?.confusableCardIds ?? manager.confusableCardIds ?? [];
 
         try {
-            chrome.storage.local.get(['fsrsCards', 'approachDrafts'], (result: StorageData & { approachDrafts?: Record<string, DraftEntry> }) => {
+            if (!existingCard) {
+                updateApproachDrafts((drafts) => {
+                    const existingDraft = drafts[clean];
+                    const nextDraft: DraftEntry = (existingDraft && typeof existingDraft === 'object')
+                        ? { ...existingDraft }
+                        : {};
+                    nextDraft.approach = currentApproach;
+                    nextDraft.timeComplexity = currentTc.trim();
+                    nextDraft.spaceComplexity = currentSc.trim();
+                    nextDraft.triggerCue = resolvedTriggerCue;
+                    nextDraft.mentalModel = resolvedMentalModel;
+                    nextDraft.plainSummary = resolvedPlainSummary;
+                    nextDraft.confusableCardIds = [...resolvedConfusables];
+                    if (!hasMeaningfulDraftContent(nextDraft)) {
+                        delete drafts[clean];
+                    } else {
+                        drafts[clean] = nextDraft;
+                    }
+                }).then(() => {
+                    if (callback) callback();
+                });
+                return;
+            }
+
+            chrome.storage.local.get(['fsrsCards'], (result: StorageData) => {
                 try {
                     if (chrome.runtime?.lastError) {
                         Logger.error('EditorApp', `Storage get error: ${chrome.runtime.lastError.message}`);
@@ -741,58 +784,30 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                         return;
                     }
 
-                    if (existingCard) {
-                        const cards: Card[] = result?.fsrsCards || [];
-                        let idx = -1;
-                        if (cId) {
-                            idx = cards.findIndex((c: Card) => c.id === cId);
-                        }
-                        if (idx === -1 && clean) {
-                            idx = cards.findIndex((c: Card) => c.problemUrl && c.problemUrl.split('?')[0].split('#')[0] === clean);
-                        }
-                        if (idx > -1) {
-                            cards[idx].approach = currentApproach;
-                            cards[idx].timeComplexity = currentTc.trim();
-                            cards[idx].spaceComplexity = currentSc.trim();
-                            cards[idx].triggerCue = resolvedTriggerCue;
-                            cards[idx].mentalModel = resolvedMentalModel;
-                            cards[idx].plainSummary = resolvedPlainSummary;
-                            cards[idx].confusableCardIds = [...resolvedConfusables];
-                            chrome.storage.local.set({ fsrsCards: cards }, () => {
-                                if (callback) callback();
-                            });
-                            return;
-                        } else {
+                    const cards: Card[] = result?.fsrsCards || [];
+                    let idx = -1;
+                    if (cId) {
+                        idx = cards.findIndex((c: Card) => c.id === cId);
+                    }
+                    if (idx === -1 && clean) {
+                        idx = cards.findIndex((c: Card) => c.problemUrl && c.problemUrl.split('?')[0].split('#')[0] === clean);
+                    }
+                    if (idx > -1) {
+                        cards[idx].approach = currentApproach;
+                        cards[idx].timeComplexity = currentTc.trim();
+                        cards[idx].spaceComplexity = currentSc.trim();
+                        cards[idx].triggerCue = resolvedTriggerCue;
+                        cards[idx].mentalModel = resolvedMentalModel;
+                        cards[idx].plainSummary = resolvedPlainSummary;
+                        cards[idx].confusableCardIds = [...resolvedConfusables];
+                        chrome.storage.local.set({ fsrsCards: cards }, () => {
                             if (callback) callback();
-                            return;
-                        }
-                    }
-
-                    // Save as draft
-                    const drafts: Record<string, DraftEntry> = result?.approachDrafts || {};
-                    const existingDraft = drafts[clean];
-                    if (existingDraft && typeof existingDraft === 'object') {
-                        existingDraft.approach = currentApproach;
-                        existingDraft.timeComplexity = currentTc.trim();
-                        existingDraft.spaceComplexity = currentSc.trim();
-                        existingDraft.triggerCue = resolvedTriggerCue;
-                        existingDraft.mentalModel = resolvedMentalModel;
-                        existingDraft.plainSummary = resolvedPlainSummary;
-                        existingDraft.confusableCardIds = [...resolvedConfusables];
+                        });
+                        return;
                     } else {
-                        drafts[clean] = {
-                            approach: currentApproach,
-                            timeComplexity: currentTc.trim(),
-                            spaceComplexity: currentSc.trim(),
-                            triggerCue: resolvedTriggerCue,
-                            mentalModel: resolvedMentalModel,
-                            plainSummary: resolvedPlainSummary,
-                            confusableCardIds: [...resolvedConfusables]
-                        };
-                    }
-                    chrome.storage.local.set({ approachDrafts: drafts }, () => {
                         if (callback) callback();
-                    });
+                        return;
+                    }
                 } catch (innerErr) {
                     Logger.error('EditorApp', 'Error writing saveContent', { innerErr });
                     if (callback) callback();
@@ -810,10 +825,12 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         const params = new URLSearchParams(window.location.search);
         const problemUrlParam = params.get('url') || manager.problemUrl || '';
         const cardIdParam = params.get('cardId') || manager.cardId || '';
+        const isDraftMode = params.get('mode') === 'draft' || params.get('newCard') === '1' || cardIdParam === '__new__' || Boolean(manager.isDraftMode);
         const clean = problemUrlParam.split('?')[0].split('#')[0];
 
         manager.problemUrl = problemUrlParam;
-        manager.cardId = cardIdParam;
+        manager.cardId = isDraftMode ? '' : cardIdParam;
+        manager.isDraftMode = isDraftMode;
         manager.cleanUrl = clean;
 
         if (!problemUrlParam && !cardIdParam) {
@@ -843,11 +860,13 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                 const drafts: Record<string, DraftEntry | string> = result?.approachDrafts || {};
 
                 let card: Card | undefined;
-                if (cardIdParam) {
-                    card = cards.find((c: Card) => c.id === cardIdParam);
-                }
-                if (!card && clean) {
-                    card = cards.find((c: Card) => c.problemUrl && c.problemUrl.split('?')[0].split('#')[0] === clean);
+                if (!isDraftMode) {
+                    if (cardIdParam) {
+                        card = cards.find((c: Card) => c.id === cardIdParam);
+                    }
+                    if (!card && clean) {
+                        card = cards.find((c: Card) => c.problemUrl && c.problemUrl.split('?')[0].split('#')[0] === clean);
+                    }
                 }
 
                 setAvailableCards(cards.filter(c => c.id !== card?.id));
@@ -1196,6 +1215,16 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         if (data?.saveStatus !== undefined) setSaveStatus(String(data.saveStatus));
     };
 
+    const isDraftIndicatorVisible = !isCardExisting && hasMeaningfulDraftContent({
+        approach,
+        timeComplexity,
+        spaceComplexity,
+        triggerCue,
+        mentalModel,
+        plainSummary,
+        confusableCardIds
+    });
+
     return (
         <EditorWorkspace
             title={title}
@@ -1211,6 +1240,7 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
             availableCards={availableCards}
             leechInfo={leechInfo}
             isPreviewMode={isPreviewMode}
+            isDraftIndicatorVisible={isDraftIndicatorVisible}
             toastMessage={toastMessage}
             isToastVisible={isToastVisible}
             onTimeChange={handleTimeChange}
@@ -1250,6 +1280,8 @@ export class EditorManager {
     cardId: string;
     /** Whether the edited notes belong to an existing FSRS card or a draft. */
     isCardExisting: boolean;
+    /** Whether the editor was explicitly opened in draft / new-card mode. */
+    isDraftMode: boolean;
     /** Debounce timer reference for auto-saving typed input. */
     autoSaveTimer: ReturnType<typeof setTimeout> | null;
     /** Active toggle status between Markdown editing and rendered preview modes. */
@@ -1292,6 +1324,7 @@ export class EditorManager {
         this.cleanUrl = '';
         this.cardId = '';
         this.isCardExisting = false;
+        this.isDraftMode = false;
         this.autoSaveTimer = null;
         this.isPreviewMode = true;
         this.title = '';
@@ -1412,11 +1445,13 @@ export class EditorManager {
                     const drafts: Record<string, DraftEntry | string> = result?.approachDrafts || {};
 
                     let card: Card | undefined;
-                    if (this.cardId) {
-                        card = cards.find((c: Card) => c.id === this.cardId);
-                    }
-                    if (!card && this.cleanUrl) {
-                        card = cards.find((c: Card) => c.problemUrl && c.problemUrl.split('?')[0].split('#')[0] === this.cleanUrl);
+                    if (!this.isDraftMode) {
+                        if (this.cardId) {
+                            card = cards.find((c: Card) => c.id === this.cardId);
+                        }
+                        if (!card && this.cleanUrl) {
+                            card = cards.find((c: Card) => c.problemUrl && c.problemUrl.split('?')[0].split('#')[0] === this.cleanUrl);
+                        }
                     }
 
                     if (card) {
@@ -1519,20 +1554,20 @@ export class EditorManager {
                             if (callback) callback();
                         }
                     } else {
-                        const drafts: Record<string, DraftEntry> = result?.approachDrafts || {};
-                        const existingDraft = drafts[this.cleanUrl];
-                        if (existingDraft && typeof existingDraft === 'object') {
-                            existingDraft.approach = text;
-                            existingDraft.timeComplexity = tc;
-                            existingDraft.spaceComplexity = sc;
-                        } else {
-                            drafts[this.cleanUrl] = {
-                                approach: text,
-                                timeComplexity: tc,
-                                spaceComplexity: sc
-                            };
-                        }
-                        chrome.storage.local.set({ approachDrafts: drafts }, () => {
+                        updateApproachDrafts((drafts) => {
+                            const existingDraft = drafts[this.cleanUrl];
+                            const nextDraft: DraftEntry = (existingDraft && typeof existingDraft === 'object')
+                                ? { ...existingDraft }
+                                : {};
+                            nextDraft.approach = text;
+                            nextDraft.timeComplexity = tc;
+                            nextDraft.spaceComplexity = sc;
+                            if (!hasMeaningfulDraftContent(nextDraft)) {
+                                delete drafts[this.cleanUrl];
+                            } else {
+                                drafts[this.cleanUrl] = nextDraft;
+                            }
+                        }).then(() => {
                             if (callback) callback();
                         });
                     }

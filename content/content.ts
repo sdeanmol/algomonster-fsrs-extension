@@ -471,7 +471,9 @@ export class AlgoRecallOrchestrator {
                     this.applyFsrsGlobalParams((changes.fsrsGlobalParams.newValue || {}) as Partial<FSRSParameters>);
                 }
                 if (changes.approachDrafts) {
-                    this.tracker.refreshWidgetState();
+                    if (!this.tracker.isActivelyEditingDraft?.()) {
+                        this.tracker.refreshWidgetState();
+                    }
                 }
                 if (changes.theme) {
                     this.state.currentTheme = (changes.theme.newValue as string) || 'dark';

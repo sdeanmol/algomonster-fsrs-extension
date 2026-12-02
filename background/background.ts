@@ -486,6 +486,9 @@ export class AlgoRecallBackground {
                 if (message.cardId) {
                     targetUrl += '&cardId=' + encodeURIComponent((message.cardId as string) || '');
                 }
+                if (message.isDraft) {
+                    targetUrl += '&mode=draft';
+                }
                 chrome.tabs.create({ url: chrome.runtime.getURL(targetUrl) });
                 sendResponse({ success: true });
             } catch (err) {
