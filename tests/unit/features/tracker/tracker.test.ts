@@ -1150,7 +1150,7 @@ describe('Tracker Floating Widget', () => {
       tracker.refreshWidgetState();
       const indicator = document.getElementById('fsrs-draft-indicator');
       expect(indicator).not.toBeNull();
-      expect(indicator?.textContent).toContain('Draft (not in backups until saved as card)');
+      expect(indicator?.textContent).toContain('Saved as draft (included in backups, not yet an FSRS card)');
 
       // Clear approach to whitespace -> draft deleted & indicator disappears
       const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
@@ -1168,6 +1168,202 @@ describe('Tracker Floating Widget', () => {
 
       tracker.handleRatingBarClick(3);
       expect(document.getElementById('fsrs-draft-indicator')).toBeNull();
+    });
+
+    it('isolates __new__ draft slot from base URL draft and preserves it on handleDeleteCard', async () => {
+      let storedDrafts: Record<string, any> = {
+        'https://algo.monster/problems/two_sum': { approach: 'Card 1 stale draft' },
+        'https://algo.monster/problems/two_sum::__new__': { approach: 'New card in-progress draft' }
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = { approachDrafts: { ...storedDrafts } };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+      (window as any).confirm = jest.fn(() => true);
+
+      tracker.createUI();
+      tracker.state.cards = [
+        {
+          id: 'c1',
+          problemTitle: 'Two Sum',
+          problemUrl: 'https://algo.monster/problems/two_sum',
+          approach: 'Card 1',
+          tags: [],
+          due: Date.now(),
+          stability: 1,
+          difficulty: 5,
+          elapsedDays: 0,
+          scheduledDays: 0,
+          reps: 1,
+          lapses: 0,
+          state: 1
+        } as unknown as Card
+      ];
+      tracker.activeCardId = 'c1';
+      tracker.refreshWidgetState();
+
+      // Deleting Card 1 deletes base URL stale draft, NOT the __new__ draft
+      tracker.handleDeleteCard('c1');
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(storedDrafts['https://algo.monster/problems/two_sum']).toBeUndefined();
+      expect(storedDrafts['https://algo.monster/problems/two_sum::__new__']).toEqual({
+        approach: 'New card in-progress draft'
+      });
+
+      // Switching to __new__ hydrates from the isolated __new__ key
+      tracker.activeCardId = '__new__';
+      tracker.refreshWidgetState();
+      await Promise.resolve();
+
+      const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+      expect(approachTextarea.value).toBe('New card in-progress draft');
+    });
+
+    it('preserves plainSummary and confusableCardIds in _persistDraftNow and copies them on handleRatingBarClick', async () => {
+      let storedDrafts: Record<string, any> = {
+        'https://algo.monster/problems/two_sum': {
+          approach: 'Initial draft',
+          plainSummary: 'Hash map lookup in one pass',
+          confusableCardIds: ['card_other_1', 'card_other_2']
+        }
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = { approachDrafts: { ...storedDrafts } };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+
+      tracker.createUI();
+      tracker.refreshWidgetState();
+      await Promise.resolve();
+
+      const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+      approachTextarea.value = 'Updated in tracker';
+      approachTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+      await tracker.flushPendingDraftSave();
+
+      expect(storedDrafts['https://algo.monster/problems/two_sum']).toEqual(
+        expect.objectContaining({
+          approach: 'Updated in tracker',
+          plainSummary: 'Hash map lookup in one pass',
+          confusableCardIds: ['card_other_1', 'card_other_2']
+        })
+      );
+
+      // Promote draft to card
+      tracker.handleRatingBarClick(3);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(tracker.state.cards).toHaveLength(1);
+      expect(tracker.state.cards[0].plainSummary).toBe('Hash map lookup in one pass');
+      expect(tracker.state.cards[0].confusableCardIds).toEqual(['card_other_1', 'card_other_2']);
+      expect(storedDrafts['https://algo.monster/problems/two_sum']).toBeUndefined();
+    });
+
+    it('tracks multiple pending deleted draft keys without overwriting on rapid multi-URL delete', () => {
+      let resolveFirst!: () => void;
+      const firstPromise = new Promise<void>(r => { resolveFirst = r; });
+      let callCount = 0;
+      (chrome.storage.local.set as jest.Mock).mockImplementation((_data: any, cb?: any) => {
+        callCount++;
+        if (callCount === 1) {
+          return firstPromise.then(() => { if (cb) cb(); });
+        }
+        if (cb) cb();
+        return Promise.resolve();
+      });
+      (window as any).confirm = jest.fn(() => true);
+
+      tracker.createUI();
+      tracker.state.cards = [
+        {
+          id: 'c1',
+          problemTitle: 'Two Sum',
+          problemUrl: 'https://algo.monster/problems/two_sum',
+          approach: 'A1',
+          tags: [],
+          due: Date.now(),
+          stability: 1,
+          difficulty: 5,
+          elapsedDays: 0,
+          scheduledDays: 0,
+          reps: 1,
+          lapses: 0,
+          state: 1
+        } as unknown as Card,
+        {
+          id: 'c2',
+          problemTitle: 'Three Sum',
+          problemUrl: 'https://algo.monster/problems/three_sum',
+          approach: 'A2',
+          tags: [],
+          due: Date.now(),
+          stability: 1,
+          difficulty: 5,
+          elapsedDays: 0,
+          scheduledDays: 0,
+          reps: 1,
+          lapses: 0,
+          state: 1
+        } as unknown as Card
+      ];
+
+      tracker.handleDeleteCard('c1');
+      tracker.handleDeleteCard('c2');
+
+      expect(tracker._pendingDeletedDraftKeys.has('https://algo.monster/problems/two_sum')).toBe(true);
+      expect(tracker._pendingDeletedDraftKeys.has('https://algo.monster/problems/three_sum')).toBe(true);
+
+      resolveFirst();
+    });
+
+    it('renders explicit Save Draft button in draft mode and persists draft with feedback without creating FSRS card', async () => {
+      let storedDrafts: Record<string, any> = {};
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        const res = { approachDrafts: { ...storedDrafts } };
+        if (cb) cb(res);
+        return Promise.resolve(res);
+      });
+      (chrome.storage.local.set as jest.Mock).mockImplementation((data: any, cb?: any) => {
+        if (data.approachDrafts) storedDrafts = { ...data.approachDrafts };
+        if (cb) cb();
+        return Promise.resolve();
+      });
+
+      tracker.createUI();
+      tracker.refreshWidgetState();
+      await Promise.resolve();
+
+      const saveDraftBtn = document.getElementById('fsrs-save-draft-btn') as HTMLButtonElement;
+      expect(saveDraftBtn).not.toBeNull();
+      expect(saveDraftBtn.textContent).toContain('Save Draft');
+
+      const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
+      approachTextarea.value = 'Standalone saved draft';
+      approachTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+
+      saveDraftBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(storedDrafts['https://algo.monster/problems/two_sum']).toEqual(
+        expect.objectContaining({ approach: 'Standalone saved draft' })
+      );
+      expect(tracker.state.cards).toHaveLength(0);
+      expect(document.getElementById('fsrs-save-draft-btn')?.textContent).toContain('Draft Saved!');
     });
   });
 });

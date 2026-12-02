@@ -489,6 +489,9 @@ export class AlgoRecallBackground {
                 if (message.isDraft) {
                     targetUrl += '&mode=draft';
                 }
+                if (message.draftKey) {
+                    targetUrl += '&draftKey=' + encodeURIComponent(String(message.draftKey));
+                }
                 chrome.tabs.create({ url: chrome.runtime.getURL(targetUrl) });
                 sendResponse({ success: true });
             } catch (err) {

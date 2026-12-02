@@ -105,6 +105,10 @@ export class AlgoRecallOrchestrator {
     tracker: Tracker;
     /** MutationObserver monitoring DOM tree alterations during SPA navigations. */
     domObserver: MutationObserver | null;
+    /** Timer for deferred widget refresh when approachDrafts changes during active editing. */
+    _deferredDraftRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Retry counter for deferred draft refresh to avoid unbounded timer loops. */
+    _deferredDraftRefreshAttempts = 0;
 
     /**
      * Initializes orchestrator references and instantiates component controllers.
@@ -472,7 +476,10 @@ export class AlgoRecallOrchestrator {
                 }
                 if (changes.approachDrafts) {
                     if (!this.tracker.isActivelyEditingDraft?.()) {
+                        this._clearDeferredDraftRefresh();
                         this.tracker.refreshWidgetState();
+                    } else {
+                        this._scheduleDeferredDraftRefresh();
                     }
                 }
                 if (changes.theme) {
@@ -485,6 +492,41 @@ export class AlgoRecallOrchestrator {
             Logger.error('ContentScript', `Error handling storage change: ${errorMessage}`, { changes, areaName, err });
             // Comment: Non-fatal storage change sync failure
         }
+    }
+
+    /**
+     * Clears any pending deferred draft refresh timer.
+     */
+    _clearDeferredDraftRefresh(): void {
+        if (this._deferredDraftRefreshTimer) {
+            clearTimeout(this._deferredDraftRefreshTimer);
+            this._deferredDraftRefreshTimer = null;
+        }
+        this._deferredDraftRefreshAttempts = 0;
+    }
+
+    /**
+     * Schedules a deferred widget refresh when an `approachDrafts` storage change arrives
+     * while the user is actively editing in the Tracker widget.
+     */
+    _scheduleDeferredDraftRefresh(): void {
+        if (this._deferredDraftRefreshTimer) {
+            clearTimeout(this._deferredDraftRefreshTimer);
+        }
+        this._deferredDraftRefreshTimer = setTimeout(() => {
+            this._deferredDraftRefreshTimer = null;
+            if (this.tracker.isActivelyEditingDraft?.()) {
+                if (this._deferredDraftRefreshAttempts < 20) {
+                    this._deferredDraftRefreshAttempts++;
+                    this._scheduleDeferredDraftRefresh();
+                } else {
+                    this._deferredDraftRefreshAttempts = 0;
+                }
+                return;
+            }
+            this._deferredDraftRefreshAttempts = 0;
+            this.tracker.refreshWidgetState();
+        }, 300);
     }
 
     /**

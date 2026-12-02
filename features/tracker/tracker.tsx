@@ -14,7 +14,8 @@
 import { h, Fragment, FunctionalComponent, render, options, RefObject } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
-import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl, hasMeaningfulDraftContent, updateApproachDrafts } from '../common/utils/cardUtils';
+import * as CardUtils from '../common/utils/cardUtils';
+import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl, normalizeDraftUrl, hasMeaningfulDraftContent, updateApproachDrafts } from '../common/utils/cardUtils';
 import { TagInputControl } from '../common/utils/tagInput';
 import { Card, StorageData, ExtensionSettings, TagEntry } from '../../types/domain';
 import { TagRegistry } from '../common/tags/tagRegistry';
@@ -80,7 +81,23 @@ interface DraftEntry {
     spaceComplexity?: string;
     triggerCue?: string;
     mentalModel?: string;
+    plainSummary?: string;
+    confusableCardIds?: string[];
     [key: string]: unknown;
+}
+
+/**
+ * Resolves the canonical draft storage key for a URL and card slot.
+ * Falls back to `normalizeDraftUrl` if `CardUtils.getDraftKey` is not yet present.
+ */
+function getDraftKey(url?: string | null, isNewCardSlot = false): string {
+    const maybeFn = (CardUtils as { getDraftKey?: (u?: string | null, isNew?: boolean) => string }).getDraftKey;
+    if (typeof maybeFn === 'function') {
+        return maybeFn(url, isNewCardSlot);
+    }
+    const base = normalizeDraftUrl(url);
+    if (!base) return '';
+    return isNewCardSlot ? `${base}::__new__` : base;
 }
 
 interface AppLogger {
@@ -1053,6 +1070,8 @@ interface TrackerAppControls {
     setSpaceComplexityText: (text: string) => void;
     setTriggerCueText: (text: string) => void;
     setMentalModelText: (text: string) => void;
+    setPlainSummaryText: (text: string) => void;
+    setConfusableCardIds: (ids: string[]) => void;
     setActionLabelText: (text: string) => void;
     setShowUpdateBtn: (show: boolean) => void;
     setApproachMode: (mode: 'edit' | 'preview') => void;
@@ -1108,6 +1127,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [spaceComplexityText, setSpaceComplexityText] = useState('');
     const [triggerCueText, setTriggerCueText] = useState('');
     const [mentalModelText, setMentalModelText] = useState('');
+    const [plainSummaryText, setPlainSummaryText] = useState('');
+    const [confusableCardIds, setConfusableCardIds] = useState<string[]>([]);
+    const [draftSavedFeedback, setDraftSavedFeedback] = useState(false);
+    const draftSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [actionLabelText, setActionLabelText] = useState('Save & Rate Initial Difficulty for New Card:');
     const [showUpdateBtn, setShowUpdateBtn] = useState(false);
     const [approachMode, setApproachMode] = useState<'edit' | 'preview'>('edit');
@@ -1167,6 +1190,8 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             setSpaceComplexityText,
             setTriggerCueText,
             setMentalModelText,
+            setPlainSummaryText,
+            setConfusableCardIds,
             setActionLabelText,
             setShowUpdateBtn,
             setApproachMode,
@@ -1200,6 +1225,33 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             tracker._unregisterApp();
         };
     }, [tracker]);
+
+    // Cleanup draft saved feedback timer on unmount
+    useEffect(() => {
+        return () => {
+            if (draftSavedTimerRef.current) {
+                clearTimeout(draftSavedTimerRef.current);
+                draftSavedTimerRef.current = null;
+            }
+        };
+    }, []);
+
+    const handleSaveDraftClick = () => {
+        void tracker.flushPendingDraftSave().then(() => {
+            safeFlushSync(() => {
+                setDraftSavedFeedback(true);
+            });
+            if (draftSavedTimerRef.current) {
+                clearTimeout(draftSavedTimerRef.current);
+            }
+            draftSavedTimerRef.current = setTimeout(() => {
+                draftSavedTimerRef.current = null;
+                safeFlushSync(() => {
+                    setDraftSavedFeedback(false);
+                });
+            }, 1500);
+        });
+    };
 
     // Focus approach textarea after switching to Edit mode
     useEffect(() => {
@@ -1699,7 +1751,9 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 timeComplexity: timeComplexityText,
                                 spaceComplexity: spaceComplexityText,
                                 triggerCue: triggerCueText,
-                                mentalModel: mentalModelText
+                                mentalModel: mentalModelText,
+                                plainSummary: plainSummaryText,
+                                confusableCardIds
                             }) ? (
                                 <span
                                     id="fsrs-draft-indicator"
@@ -1711,7 +1765,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                         marginLeft: '6px'
                                     }}
                                 >
-                                    Draft (not in backups until saved as card)
+                                    Saved as draft (included in backups, not yet an FSRS card)
                                 </span>
                             ) : null}
                         </div>
@@ -1782,6 +1836,23 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                     </Fragment>
                                 )}
                             </button>
+                            {!existingCardId ? (
+                                <button
+                                    id="fsrs-save-draft-btn"
+                                    type="button"
+                                    class="fsrs-toolbar-btn"
+                                    title="Save approach as local draft (included in backups, not yet an FSRS card)"
+                                    aria-label="Save Draft"
+                                    onClick={handleSaveDraftClick}
+                                >
+                                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                                        <polyline points="17 21 17 13 7 13 7 21" />
+                                        <polyline points="7 3 7 8 15 8" />
+                                    </svg>
+                                    {draftSavedFeedback ? 'Draft Saved!' : 'Save Draft'}
+                                </button>
+                            ) : null}
                             <button
                                 id="fsrs-fullscreen-btn"
                                 type="button"
@@ -1913,6 +1984,10 @@ export class Tracker {
     currentTriggerCue: string;
     /** In-memory cache of current mental model input. */
     currentMentalModel: string;
+    /** In-memory cache of plain summary preserved from draft/editor. */
+    currentPlainSummary: string;
+    /** In-memory cache of confusable card IDs preserved from draft/editor. */
+    currentConfusableCardIds: string[];
     /** Consecutive review count sharing the same primary tag in the current session. */
     consecutiveSameTagCount: number;
     /** Primary tag ID of the most recently rated card in the current session. */
@@ -1942,8 +2017,8 @@ export class Tracker {
     /** Timestamp of the most recent local draft edit to guard against storage echo overwrites. */
     _lastLocalDraftEditAt: number;
 
-    /** URL of a draft currently being deleted so immediate refreshWidgetState ignores stale storage reads. */
-    _pendingDeletedDraftUrl: string | null;
+    /** Keys of drafts currently being deleted so immediate refreshWidgetState ignores stale storage reads. */
+    _pendingDeletedDraftKeys: Set<string>;
 
     /**
      * Initializes default widget state and binds callback handlers.
@@ -1964,6 +2039,8 @@ export class Tracker {
         this.currentSpaceComplexity = '';
         this.currentTriggerCue = '';
         this.currentMentalModel = '';
+        this.currentPlainSummary = '';
+        this.currentConfusableCardIds = [];
         this.consecutiveSameTagCount = 0;
         this.lastReviewedPrimaryTag = null;
         this.approachInputRef = null;
@@ -1976,7 +2053,7 @@ export class Tracker {
         this._draftSaveTimer = null;
         this._draftRefreshGeneration = 0;
         this._lastLocalDraftEditAt = 0;
-        this._pendingDeletedDraftUrl = null;
+        this._pendingDeletedDraftKeys = new Set();
 
         // Bind functions to avoid lexical context issues
         this.saveDraft = this.saveDraft.bind(this);
@@ -2204,12 +2281,16 @@ export class Tracker {
                         this.currentSpaceComplexity = activeCard.spaceComplexity || '';
                         this.currentTriggerCue = activeCard.triggerCue || '';
                         this.currentMentalModel = activeCard.mentalModel || '';
+                        this.currentPlainSummary = activeCard.plainSummary || '';
+                        this.currentConfusableCardIds = Array.isArray(activeCard.confusableCardIds) ? [...activeCard.confusableCardIds] : [];
                         this._appControls.setApproachText(this.currentApproachText);
                         this._appControls.setTagsText(this.currentTagsText);
                         this._appControls.setTimeComplexityText(this.currentTimeComplexity);
                         this._appControls.setSpaceComplexityText(this.currentSpaceComplexity);
                         this._appControls.setTriggerCueText(this.currentTriggerCue);
                         this._appControls.setMentalModelText(this.currentMentalModel);
+                        this._appControls.setPlainSummaryText(this.currentPlainSummary);
+                        this._appControls.setConfusableCardIds(this.currentConfusableCardIds);
                         if (this.approachInputRef?.current && this.approachInputRef.current.value !== this.currentApproachText) {
                             this.approachInputRef.current.value = this.currentApproachText;
                         }
@@ -2232,6 +2313,8 @@ export class Tracker {
                         this._appControls.setExistingCardId(undefined);
                         this._appControls.setLastRating(undefined);
 
+                        const isNewCardSlot = this.activeCardId === '__new__';
+                        const draftKey = getDraftKey(targetCleanUrl, isNewCardSlot);
                         const refreshGen = ++this._draftRefreshGeneration;
                         chrome.storage.local.get(['approachDrafts'], (res: { approachDrafts?: Record<string, DraftEntry | string> }) => {
                             try {
@@ -2248,7 +2331,12 @@ export class Tracker {
                                     return;
                                 }
                                 const drafts = res.approachDrafts || {};
-                                const draft = this._pendingDeletedDraftUrl === targetCleanUrl ? undefined : drafts[targetCleanUrl];
+                                const isPendingDeleted =
+                                    this._pendingDeletedDraftKeys.has(draftKey) ||
+                                    (!isNewCardSlot && this._pendingDeletedDraftKeys.has(targetCleanUrl));
+                                const draft = isPendingDeleted
+                                    ? undefined
+                                    : (drafts[draftKey] ?? (!isNewCardSlot ? drafts[targetCleanUrl] : undefined));
 
                                 let draftApproach = '';
                                 let draftTags = '';
@@ -2256,12 +2344,16 @@ export class Tracker {
                                 let draftSc = '';
                                 let draftTrigger = '';
                                 let draftModel = '';
+                                let draftPlainSummary = '';
+                                let draftConfusables: string[] = [];
                                 if (typeof draft === 'object' && draft !== null) {
                                     draftApproach = draft.approach || '';
                                     draftTc = draft.timeComplexity || '';
                                     draftSc = draft.spaceComplexity || '';
                                     draftTrigger = draft.triggerCue || '';
                                     draftModel = draft.mentalModel || '';
+                                    draftPlainSummary = typeof draft.plainSummary === 'string' ? draft.plainSummary : '';
+                                    draftConfusables = Array.isArray(draft.confusableCardIds) ? [...draft.confusableCardIds] : [];
                                     if (draft.tags !== undefined) {
                                         draftTags = draft.tags;
                                     } else if (this.utils && typeof this.utils.getAutoTags === 'function') {
@@ -2283,6 +2375,8 @@ export class Tracker {
                                     this.currentSpaceComplexity = draftSc;
                                     this.currentTriggerCue = draftTrigger;
                                     this.currentMentalModel = draftModel;
+                                    this.currentPlainSummary = draftPlainSummary;
+                                    this.currentConfusableCardIds = draftConfusables;
                                     if (this._appControls) {
                                         this._appControls.setApproachText(draftApproach);
                                         this._appControls.setTagsText(draftTags);
@@ -2290,6 +2384,8 @@ export class Tracker {
                                         this._appControls.setSpaceComplexityText(draftSc);
                                         this._appControls.setTriggerCueText(draftTrigger);
                                         this._appControls.setMentalModelText(draftModel);
+                                        this._appControls.setPlainSummaryText(draftPlainSummary);
+                                        this._appControls.setConfusableCardIds(draftConfusables);
                                         if (shouldSyncDefaultMode) {
                                             this._lastApproachModeKey = modeKey;
                                             this._appControls.setApproachMode(draftApproach.trim().length > 0 ? 'preview' : 'edit');
@@ -2497,8 +2593,10 @@ export class Tracker {
     _persistDraftNow(): Promise<void> {
         try {
             const targetCleanUrl = cleanUrl(window.location.href);
-            const existingId = this.activeCardId && this.activeCardId !== '__new__' ? this.activeCardId : undefined;
-            if (existingId || !targetCleanUrl) {
+            const isNewCardSlot = this.activeCardId === '__new__';
+            const existingId = this.activeCardId && !isNewCardSlot ? this.activeCardId : undefined;
+            const draftKey = getDraftKey(targetCleanUrl, isNewCardSlot);
+            if (existingId || !draftKey) {
                 return Promise.resolve();
             }
 
@@ -2512,12 +2610,36 @@ export class Tracker {
                 triggerCue: this.currentTriggerCue.trim(),
                 mentalModel: this.currentMentalModel.trim()
             };
+            const cachedPlainSummary = this.currentPlainSummary.trim();
+            const cachedConfusables = this.currentConfusableCardIds.length > 0 ? [...this.currentConfusableCardIds] : undefined;
 
             return updateApproachDrafts((drafts) => {
-                if (!hasMeaningfulDraftContent(draftObj)) {
+                const rawExisting = drafts[draftKey] ?? (!isNewCardSlot ? drafts[targetCleanUrl] : undefined);
+                const existingObj = rawExisting && typeof rawExisting === 'object' ? (rawExisting as DraftEntry) : undefined;
+                const mergedDraft: DraftEntry = {
+                    ...(existingObj || {}),
+                    ...draftObj
+                };
+                const preservedPlainSummary = typeof existingObj?.plainSummary === 'string' && existingObj.plainSummary.trim()
+                    ? existingObj.plainSummary
+                    : cachedPlainSummary;
+                if (preservedPlainSummary) {
+                    mergedDraft.plainSummary = preservedPlainSummary;
+                }
+                const preservedConfusables = Array.isArray(existingObj?.confusableCardIds) && existingObj.confusableCardIds.length > 0
+                    ? [...existingObj.confusableCardIds]
+                    : cachedConfusables;
+                if (preservedConfusables && preservedConfusables.length > 0) {
+                    mergedDraft.confusableCardIds = preservedConfusables;
+                }
+
+                if (!isNewCardSlot && targetCleanUrl !== draftKey) {
                     delete drafts[targetCleanUrl];
+                }
+                if (!hasMeaningfulDraftContent(mergedDraft)) {
+                    delete drafts[draftKey];
                 } else {
-                    drafts[targetCleanUrl] = draftObj;
+                    drafts[draftKey] = mergedDraft;
                 }
             });
         } catch (err) {
@@ -2933,13 +3055,19 @@ export class Tracker {
                             clearTimeout(this._draftSaveTimer);
                             this._draftSaveTimer = null;
                         }
-                        this._pendingDeletedDraftUrl = targetCleanUrl;
+                        const firstCardDraftKey = getDraftKey(targetCleanUrl, false);
+                        this._pendingDeletedDraftKeys.add(firstCardDraftKey);
+                        if (targetCleanUrl !== firstCardDraftKey) {
+                            this._pendingDeletedDraftKeys.add(targetCleanUrl);
+                        }
                         void updateApproachDrafts((drafts) => {
-                            delete drafts[targetCleanUrl];
-                        }).then(() => {
-                            if (this._pendingDeletedDraftUrl === targetCleanUrl) {
-                                this._pendingDeletedDraftUrl = null;
+                            delete drafts[firstCardDraftKey];
+                            if (targetCleanUrl !== firstCardDraftKey) {
+                                delete drafts[targetCleanUrl];
                             }
+                        }).then(() => {
+                            this._pendingDeletedDraftKeys.delete(firstCardDraftKey);
+                            this._pendingDeletedDraftKeys.delete(targetCleanUrl);
                         });
                     }
 
@@ -3032,12 +3160,16 @@ export class Tracker {
                     }
                 });
             } else {
+                const isNewCardSlot = this.activeCardId === '__new__';
+                const draftKey = getDraftKey(targetCleanUrl, isNewCardSlot);
                 void this.flushPendingDraftSave().then(() => {
                     try {
                         chrome.runtime.sendMessage({
                             action: "open_fullscreen_editor",
                             url: targetCleanUrl,
-                            isDraft: true
+                            isDraft: true,
+                            draftKey,
+                            ...(isNewCardSlot ? { cardId: '__new__' } : {})
                         }, () => {
                             if (chrome.runtime.lastError) {
                                 const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
@@ -3076,8 +3208,10 @@ export class Tracker {
             const tagsVal = this.tagsInputRef?.current ? this.tagsInputRef.current.value : this.currentTagsText;
             const parsedTagNames = tagsVal.split(',').map(t => t.trim()).filter(t => t.length > 0);
             const parsedTags = this.resolveTagIds(tagsVal);
-            const existingId = this.activeCardId && this.activeCardId !== '__new__' ? this.activeCardId : undefined;
+            const wasNewCardSlot = this.activeCardId === '__new__';
+            const existingId = this.activeCardId && !wasNewCardSlot ? this.activeCardId : undefined;
             const targetCleanUrl = cleanUrl(window.location.href);
+            const draftKey = getDraftKey(targetCleanUrl, wasNewCardSlot);
             const problemTitle = (this.utils && typeof this.utils.getExtractedProblemTitle === 'function') ? this.utils.getExtractedProblemTitle() : document.title;
 
             let customWeights: number[] | null = null;
@@ -3111,10 +3245,18 @@ export class Tracker {
                 newCard.spaceComplexity = this.currentSpaceComplexity.trim();
                 newCard.triggerCue = this.currentTriggerCue.trim();
                 newCard.mentalModel = this.currentMentalModel.trim();
+                if (this.currentPlainSummary.trim()) {
+                    newCard.plainSummary = this.currentPlainSummary.trim();
+                }
+                if (this.currentConfusableCardIds.length > 0) {
+                    newCard.confusableCardIds = [...this.currentConfusableCardIds];
+                }
                 newCard = this.state.scheduler.reviewCard(newCard, rating, customWeights);
                 (newCard as Card & { lastRating?: number }).lastRating = rating;
                 this.state.cards.push(newCard);
                 this.activeCardId = newCard.id;
+                this.currentPlainSummary = '';
+                this.currentConfusableCardIds = [];
             }
 
             if (this._draftSaveTimer) {
@@ -3125,13 +3267,18 @@ export class Tracker {
 
             this.saveCards();
 
-            this._pendingDeletedDraftUrl = targetCleanUrl;
+            this._pendingDeletedDraftKeys.add(draftKey);
+            if (!wasNewCardSlot && targetCleanUrl !== draftKey) {
+                this._pendingDeletedDraftKeys.add(targetCleanUrl);
+            }
             void updateApproachDrafts((drafts) => {
-                delete drafts[targetCleanUrl];
-            }).then(() => {
-                if (this._pendingDeletedDraftUrl === targetCleanUrl) {
-                    this._pendingDeletedDraftUrl = null;
+                delete drafts[draftKey];
+                if (!wasNewCardSlot && targetCleanUrl !== draftKey) {
+                    delete drafts[targetCleanUrl];
                 }
+            }).then(() => {
+                this._pendingDeletedDraftKeys.delete(draftKey);
+                this._pendingDeletedDraftKeys.delete(targetCleanUrl);
             });
 
             this.logReviewActivity();
