@@ -605,7 +605,7 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
       delete (window as any).location;
       (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
 
-      render(h(EditorApp, {}), preactContainer);
+      render(h(EditorApp, { manager: undefined }), preactContainer);
       await flush();
 
       const textarea = preactContainer.querySelector('#editor-textarea') as HTMLTextAreaElement;
@@ -640,7 +640,7 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
       delete (window as any).location;
       (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
 
-      render(h(EditorApp, {}), preactContainer);
+      render(h(EditorApp, { manager: undefined }), preactContainer);
       await flush();
 
       expect(preactContainer.querySelector('#editor-draft-indicator')).not.toBeNull();
