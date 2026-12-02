@@ -130,7 +130,6 @@ export async function seedStorageFromBackup(parsed?: ParsedBackup): Promise<Pars
         fsrsTopicWeights: backupData.weights,
         marks: backupData.marks,
         bookmarks: backupData.bookmarks,
-        pagecontents: backupData.pagecontents,
         extensionSettings: backupData.settings.extensionSettings || {},
         notificationSettings: backupData.settings.notificationSettings || {},
         theme: backupData.settings.theme || 'dark',

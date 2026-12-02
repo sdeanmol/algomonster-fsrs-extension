@@ -68,30 +68,29 @@ describe('Tier 1: Feature Coverage (65 Tests Across Features 1-13)', () => {
     // FEATURE 1: Backup Archive Deserialization & Storage Hydration
     // =========================================================================
     describe('Feature 1: Backup Archive Deserialization & Storage Hydration', () => {
-        it('T1-F1-01: parses real Gzip NDJSON V2 archive and verifies exactly 189 line records', () => {
+        it('T1-F1-01: parses real Gzip NDJSON V2 archive and verifies exactly 165 line records', () => {
             const buf = getBackupBuffer();
             const parsed = parseBackupArchive(buf);
-            expect(parsed.rawLines.length).toBe(189);
+            expect(parsed.rawLines.length).toBe(165);
             expect(parsed.header.version).toBe(2);
             expect(parsed.header.counts.cards).toBe(52);
-            expect(parsed.header.counts.pages).toBe(64);
+            expect(parsed.header.counts.pages).toBe(63);
             expect(parsed.header.counts.marks).toBe(23);
             expect(parsed.header.counts.bookmarks).toBe(22);
-            expect(parsed.header.counts.pagecontents).toBe(23);
         });
 
-        it('T1-F1-02: validates 32-bit FNV-1a checksum of lines 0..187 produces digest 97299100 matching footer', () => {
+        it('T1-F1-02: validates 32-bit FNV-1a checksum of lines 0..163 produces digest bc2c6b28 matching footer', () => {
             const buf = getBackupBuffer();
             const parsed = parseBackupArchive(buf);
             const hasher = new Fnv1aHasher();
-            // Lines 0 through 187 are hashed with their trailing newlines
-            for (let i = 0; i < 188; i++) {
+            // Lines 0 through 163 are hashed with their trailing newlines
+            for (let i = 0; i < 164; i++) {
                 hasher.update(parsed.rawLines[i] + '\n');
             }
             const digest = hasher.digest();
-            expect(digest).toBe('97299100');
-            expect(parsed.footer.checksum).toBe('97299100');
-            expect(parsed.footer.count).toBe(188);
+            expect(digest).toBe('bc2c6b28');
+            expect(parsed.footer.checksum).toBe('bc2c6b28');
+            expect(parsed.footer.count).toBe(164);
         });
 
         it('T1-F1-03: verifies URL de-duplication correctly maps surrogate page pointer u to canonical URLs and titles', () => {
@@ -117,8 +116,7 @@ describe('Tier 1: Feature Coverage (65 Tests Across Features 1-13)', () => {
             expect(snapshot.marks.length).toBe(23);
             expect(Array.isArray(snapshot.bookmarks)).toBe(true);
             expect(snapshot.bookmarks.length).toBe(22);
-            expect(Array.isArray(snapshot.pagecontents)).toBe(true);
-            expect(snapshot.pagecontents.length).toBe(23);
+            expect(snapshot.pagecontents).toBeUndefined();
             expect(Object.keys(snapshot.fsrsActivity || {}).length).toBe(31);
         });
 

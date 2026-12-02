@@ -79,7 +79,6 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
         expect(snapshot.fsrsCards.length).toBe(52);
         expect(snapshot.bookmarks.length).toBe(22);
         expect(snapshot.marks.length).toBe(23);
-        expect(snapshot.pagecontents.length).toBe(23);
         expect(Object.keys(snapshot.fsrsActivity || {}).length).toBe(31);
         expect(snapshot.longestStreak).toBe(8);
         expect(snapshot.ratingPromptState.status).toBe('rated');
@@ -234,7 +233,7 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
         const decompressed = zlib.gunzipSync(Buffer.from(arrayBuf)).toString('utf-8');
         const lines = decompressed.split('\n').filter(l => l.trim().length > 0);
 
-        expect(lines.length).toBeGreaterThanOrEqual(180);
+        expect(lines.length).toBeGreaterThanOrEqual(164);
         const header = JSON.parse(lines[0]);
         expect(header.type).toBe('header');
         expect(header.data.version).toBe(3);
@@ -263,7 +262,6 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
         expect(restoredSnapshot.fsrsCards.length).toBe(52);
         expect(restoredSnapshot.bookmarks.length).toBe(22);
         expect(restoredSnapshot.marks.length).toBe(23);
-        expect(restoredSnapshot.pagecontents.length).toBe(23);
 
         expect(restoredSnapshot.whitelistedWebsites.some((w: any) => w.domain === 'neetcode.io')).toBe(true);
         expect(restoredSnapshot.theme).toBe('light');
