@@ -1193,4 +1193,228 @@ describe('backupManager', () => {
       }
     });
   });
+
+  describe('page record compaction, draft filtering, dangling u, and round-trip integrity', () => {
+    const captureExportedNdjson = async (): Promise<string> => {
+      const { ReadableStream: WebReadableStream, TransformStream: WebTransformStream } = require('node:stream/web');
+      const origReadableStream = (global as any).ReadableStream;
+      const origTransformStream = (global as any).TransformStream;
+      const origCompressionStream = (global as any).CompressionStream;
+      const origResponse = (global as any).Response;
+
+      const exportedChunks: Uint8Array[] = [];
+      (global as any).ReadableStream = WebReadableStream;
+      (global as any).TransformStream = WebTransformStream;
+      (global as any).CompressionStream = jest.fn().mockImplementation(() => {
+        return new WebTransformStream({
+          transform(chunk: Uint8Array, controller: any) {
+            exportedChunks.push(chunk);
+            controller.enqueue(chunk);
+          }
+        });
+      });
+      (global as any).Response = class {
+        constructor(public stream: any) {}
+        async blob() {
+          const reader = this.stream.getReader();
+          let done = false;
+          while (!done) {
+            const res = await reader.read();
+            done = res.done;
+          }
+          return new (global as any).Blob(['mock ndjson']);
+        }
+      };
+
+      try {
+        await BackupManager.exportBackup();
+      } finally {
+        (global as any).ReadableStream = origReadableStream;
+        (global as any).TransformStream = origTransformStream;
+        (global as any).CompressionStream = origCompressionStream;
+        (global as any).Response = origResponse;
+      }
+
+      return new TextDecoder().decode(
+        Buffer.concat(exportedChunks.map((c) => Buffer.from(c)))
+      );
+    };
+
+    const makeStreamFile = (ndjsonText: string, name = 'backup.jsonl') => {
+      const bytes = new TextEncoder().encode(ndjsonText);
+      const makeStream = () => ({
+        getReader: () => {
+          let readOnce = false;
+          return {
+            read: async () => {
+              if (!readOnce) {
+                readOnce = true;
+                return { done: false, value: bytes };
+              }
+              return { done: true, value: undefined };
+            },
+            releaseLock: jest.fn()
+          };
+        }
+      });
+
+      return {
+        name,
+        size: bytes.byteLength,
+        slice: () => ({ arrayBuffer: async () => new Uint8Array([0x00, 0x00]).buffer }),
+        stream: makeStream
+      };
+    };
+
+    it('emits zero unreferenced page records, dense 0..N-1 ids, remapped u pointers, and excludes pages for skipped drafts', async () => {
+      const cardUtils = require('../../../../../features/common/utils/cardUtils') as {
+        normalizeDraftEntry: (draft: unknown, url?: string | null, fallbackUpdatedAt?: number) => unknown;
+      };
+      const origNormalizeDraftEntry = cardUtils.normalizeDraftEntry;
+      const normalizeSpy = jest.spyOn(cardUtils, 'normalizeDraftEntry').mockImplementation(
+        (draft: unknown, url?: string | null, fallbackUpdatedAt?: number) => {
+          if (url === 'https://leetcode.com/problems/skipped-draft') {
+            return null;
+          }
+          return origNormalizeDraftEntry(draft, url, fallbackUpdatedAt);
+        }
+      );
+
+      (global as any).mockStorage = {
+        fsrsCards: [
+          { id: 'c1', problemTitle: 'Two Sum', problemUrl: 'https://leetcode.com/problems/two-sum', tags: [] }
+        ],
+        bookmarks: [
+          { url: 'https://leetcode.com/problems/two-sum', title: 'Two Sum', meta: { favIconUrl: 'https://leetcode.com/favicon.ico' } },
+          { url: 'https://leetcode.com/problems/mark-only', title: 'Mark Only' }
+        ],
+        marks: [
+          { id: 'm1', url: 'https://leetcode.com/problems/mark-only', text: 'key idea', color: '#f1c40f' }
+        ],
+        approachDrafts: {
+          'https://leetcode.com/problems/skipped-draft': { approach: 'Will be skipped by normalizeDraftEntry' },
+          'https://leetcode.com/problems/kept-draft': { approach: 'Kept draft approach' }
+        }
+      };
+
+      try {
+        const ndjson = await captureExportedNdjson();
+        const lines = ndjson.trim().split('\n').map((l) => JSON.parse(l));
+
+        const header = lines.find((r) => r.type === 'header');
+        const footer = lines.find((r) => r.type === 'footer');
+        const pages = lines.filter((r) => r.type === 'page');
+        const cards = lines.filter((r) => r.type === 'card');
+        const marks = lines.filter((r) => r.type === 'mark');
+        const bookmarks = lines.filter((r) => r.type === 'bookmark');
+        const drafts = lines.filter((r) => r.type === 'draft');
+
+        expect(pages.map((p) => p.data.url)).not.toContain('https://leetcode.com/problems/skipped-draft');
+        expect(pages.map((p) => p.data.id)).toEqual(pages.map((_, idx) => idx));
+        expect(header.data.counts.pages).toBe(pages.length);
+        expect(footer.data.count).toBe(lines.length - 1);
+
+        const referencedIds = new Set<number>();
+        for (const rec of [...cards, ...marks, ...bookmarks, ...drafts]) {
+          if (rec.data.u !== undefined) referencedIds.add(rec.data.u);
+        }
+        for (const p of pages) {
+          expect(referencedIds.has(p.data.id)).toBe(true);
+        }
+
+        const validation = await BackupManager.validateStream(makeStreamFile(ndjson) as any, false);
+        expect(validation.isV2).toBe(true);
+      } finally {
+        normalizeSpy.mockRestore();
+      }
+    });
+
+    it('preserves checksum validity and zero orphaned pages across export -> import -> export round-trip', async () => {
+      (global as any).mockStorage = {
+        fsrsCards: [
+          { id: 'c1', problemTitle: 'Valid Parentheses', problemUrl: 'https://leetcode.com/problems/valid-parentheses', tags: ['Stack'] }
+        ],
+        bookmarks: [
+          { url: 'https://leetcode.com/problems/valid-parentheses', title: 'Valid Parentheses' }
+        ],
+        marks: [
+          { id: 'm1', url: 'https://leetcode.com/problems/valid-parentheses', text: 'Use stack', color: '#3498db' }
+        ],
+        approachDrafts: {
+          'https://leetcode.com/problems/coin-change': { approach: 'Bottom-up DP', updatedAt: 12345 }
+        }
+      };
+
+      const firstExport = await captureExportedNdjson();
+      const firstValidation = await BackupManager.validateStream(makeStreamFile(firstExport, 'first.jsonl') as any, false);
+      expect(firstValidation.isV2).toBe(true);
+
+      const onStatus = jest.fn();
+      await BackupManager.importBackup(makeStreamFile(firstExport, 'first.jsonl') as any, onStatus);
+      expect(onStatus).toHaveBeenCalledWith('Backup restored successfully!');
+
+      const restoredStorage = (global as any).chrome.storage.local.set.mock.calls[0][0];
+      (global as any).mockStorage = restoredStorage;
+
+      const secondExport = await captureExportedNdjson();
+      const secondValidation = await BackupManager.validateStream(makeStreamFile(secondExport, 'second.jsonl') as any, false);
+      expect(secondValidation.isV2).toBe(true);
+
+      const secondLines = secondExport.trim().split('\n').map((l) => JSON.parse(l));
+      const secondHeader = secondLines.find((r) => r.type === 'header');
+      const secondFooter = secondLines.find((r) => r.type === 'footer');
+      const secondPages = secondLines.filter((r) => r.type === 'page');
+      const referencedIds = new Set<number>(
+        secondLines
+          .filter((r) => ['card', 'mark', 'bookmark', 'draft'].includes(r.type) && r.data.u !== undefined)
+          .map((r) => r.data.u)
+      );
+
+      expect(secondPages.map((p) => p.data.id)).toEqual(secondPages.map((_, idx) => idx));
+      expect(secondHeader.data.counts.pages).toBe(secondPages.length);
+      expect(secondFooter.data.count).toBe(secondLines.length - 1);
+      for (const p of secondPages) {
+        expect(referencedIds.has(p.data.id)).toBe(true);
+      }
+    });
+
+    it('handles sparse page ids and dangling u references safely during importBackup', async () => {
+      const nonFooterLines = [
+        JSON.stringify({ type: 'header', data: { version: 3, timestamp: 1, counts: { pages: 1, cards: 2, marks: 2, bookmarks: 2 } } }),
+        JSON.stringify({ type: 'page', data: { id: 5, url: 'https://leetcode.com/problems/sparse', title: 'Sparse Page', icon: '' } }),
+        JSON.stringify({ type: 'card', data: { id: 'c-valid', u: 5, tags: [] } }),
+        JSON.stringify({ type: 'card', data: { id: 'c-dangling', u: 99, problemUrl: 'https://leetcode.com/problems/fallback', problemTitle: 'Fallback', tags: [] } }),
+        JSON.stringify({ type: 'bookmark', data: { u: 5 } }),
+        JSON.stringify({ type: 'bookmark', data: { u: 99 } }),
+        JSON.stringify({ type: 'mark', data: { id: 'm-valid', u: 5, text: 'ok', color: '#f1c40f' } }),
+        JSON.stringify({ type: 'mark', data: { id: 'm-dangling', u: 99, text: 'orphan', color: '#f1c40f' } })
+      ];
+
+      const hasher = new Fnv1aHasher();
+      for (const line of nonFooterLines) {
+        hasher.update(line + '\n');
+      }
+      const footer = JSON.stringify({ type: 'footer', data: { checksum: hasher.digest(), count: nonFooterLines.length } });
+      const ndjson = [...nonFooterLines, footer].join('\n') + '\n';
+
+      const onStatus = jest.fn();
+      await BackupManager.importBackup(makeStreamFile(ndjson, 'sparse.jsonl') as any, onStatus);
+      expect(onStatus).toHaveBeenCalledWith('Backup restored successfully!');
+
+      const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+      expect(setArg.fsrsCards).toHaveLength(2);
+      expect(setArg.fsrsCards[0].problemUrl).toBe('https://leetcode.com/problems/sparse');
+      expect(setArg.fsrsCards[0].u).toBeUndefined();
+      expect(setArg.fsrsCards[1].problemUrl).toBe('https://leetcode.com/problems/fallback');
+      expect(setArg.fsrsCards[1].u).toBeUndefined();
+
+      expect(setArg.bookmarks).toHaveLength(1);
+      expect(setArg.bookmarks[0].url).toBe('https://leetcode.com/problems/sparse');
+
+      expect(setArg.marks).toHaveLength(1);
+      expect(setArg.marks[0].id).toBe('m-valid');
+      expect(setArg.marks[0].url).toBe('https://leetcode.com/problems/sparse');
+      expect(setArg.marks[0].u).toBeUndefined();
+    });
+  });
 });

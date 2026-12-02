@@ -299,6 +299,50 @@ describe('HighlightsManager', () => {
       expect(chrome.storage.local.set).toHaveBeenCalled();
     });
 
+    it('prunes stale bookmark when deleting the last mark for a URL with no active draft', () => {
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        if (cb) {
+          cb({
+            marks: [mockMarks[0]],
+            bookmarks: [
+              { url: 'https://leetcode.com/problems/two-sum', title: 'Two Sum' },
+              { url: 'https://leetcode.com/problems/three-sum', title: 'Three Sum' }
+            ],
+            approachDrafts: {}
+          });
+        }
+      });
+
+      manager.deleteHighlight('m1');
+      expect(chrome.storage.local.set).toHaveBeenCalledWith(
+        {
+          marks: [],
+          bookmarks: [{ url: 'https://leetcode.com/problems/three-sum', title: 'Three Sum' }]
+        },
+        expect.any(Function)
+      );
+    });
+
+    it('preserves bookmark in HighlightsManager when an active draft exists for that URL', () => {
+      (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+        if (cb) {
+          cb({
+            marks: [mockMarks[0]],
+            bookmarks: [{ url: 'https://leetcode.com/problems/two-sum', title: 'Two Sum' }],
+            approachDrafts: {
+              'https://leetcode.com/problems/two-sum': { approach: 'Keep bookmark as title fallback' }
+            }
+          });
+        }
+      });
+
+      manager.deleteHighlight('m1');
+      expect(chrome.storage.local.set).toHaveBeenCalledWith(
+        { marks: [] },
+        expect.any(Function)
+      );
+    });
+
     it('exports highlights to Markdown file with notes and categories', () => {
       manager.loadedMarks = mockMarks;
       manager.loadedBookmarks = mockBookmarks;

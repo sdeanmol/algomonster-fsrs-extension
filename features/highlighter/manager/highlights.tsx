@@ -17,6 +17,7 @@ import { h, render, Fragment, JSX } from 'preact';
 import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { Logger } from '@common/logger';
+import { cleanUrl, normalizeDraftUrl, extractDraftBaseUrl, getMeaningfulDraftEntries } from '@common/utils/cardUtils';
 import { HighlightsHelpers } from './highlights-helpers';
 import { HighlightMark, BookmarkItem, StorageData } from '../../../types/domain';
 import { BROWSER_CONFIG } from '../../common/browserConfig';
@@ -838,20 +839,43 @@ export class HighlightsManager {
 
     /**
      * Prompts for user confirmation and removes the specified highlight mark from `chrome.storage.local`.
+     * Prunes the corresponding `BookmarkItem` when zero marks remain for that URL and no
+     * meaningful `approachDrafts` entry exists for it (preserving bookmarks used as a title
+     * fallback by `drafts.tsx` / `editor.tsx`).
      */
     deleteHighlight(markId: string): void {
         try {
             if (confirm("Are you sure you want to delete this highlight?")) {
-                chrome.storage.local.get(['marks'], (result: StorageData) => {
+                chrome.storage.local.get(['marks', 'bookmarks', 'approachDrafts'], (result: StorageData) => {
                     try {
                         if (chrome.runtime.lastError) {
                             const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
                             Logger.error('HighlightsManager', `Storage error fetching marks for delete: ${errorMessage}`, { markId, error: chrome.runtime.lastError });
                             return;
                         }
-                        let marks = result.marks || [];
-                        marks = marks.filter((m: HighlightMark) => (m.id || m.createdAt.toString()) !== markId);
-                        chrome.storage.local.set({ marks }, () => {
+                        const existingMarks = result.marks || [];
+                        const deletedMark = existingMarks.find((m: HighlightMark) => (m.id || m.createdAt.toString()) === markId);
+                        const marks = existingMarks.filter((m: HighlightMark) => (m.id || m.createdAt.toString()) !== markId);
+
+                        const updatePayload: Partial<StorageData> = { marks };
+                        if (deletedMark?.url) {
+                            const targetCleanUrl = cleanUrl(deletedMark.url);
+                            const targetDraftUrl = normalizeDraftUrl(deletedMark.url);
+                            const hasRemainingMarks = marks.some((m: HighlightMark) => cleanUrl(m.url) === targetCleanUrl);
+                            const hasActiveDraft = getMeaningfulDraftEntries(result.approachDrafts).some(
+                                ([draftKey]) => extractDraftBaseUrl(draftKey) === targetDraftUrl
+                            );
+                            if (!hasRemainingMarks && !hasActiveDraft && Array.isArray(result.bookmarks)) {
+                                const filteredBookmarks = result.bookmarks.filter(
+                                    (b: BookmarkItem) => cleanUrl(b.url) !== targetCleanUrl
+                                );
+                                if (filteredBookmarks.length !== result.bookmarks.length) {
+                                    updatePayload.bookmarks = filteredBookmarks;
+                                }
+                            }
+                        }
+
+                        chrome.storage.local.set(updatePayload, () => {
                             try {
                                 if (chrome.runtime.lastError) {
                                     const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);

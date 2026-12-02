@@ -829,6 +829,61 @@ describe('Highlighter Component', () => {
     expect(chrome.storage.local.set).toHaveBeenCalledWith({ marks: [] });
   });
 
+  it('prunes stale bookmark when deleting the last mark for a URL with no active draft', () => {
+    highlighter.state.marks = [
+      { id: 'mark_last', createdAt: 4001, url: 'https://algo.monster/problem', text: 'text', color: '#e74c3c' }
+    ];
+    highlighter.state.bookmarks = [
+      { url: 'https://algo.monster/problem', title: 'Problem' },
+      { url: 'https://algo.monster/other', title: 'Other' }
+    ];
+
+    jest.spyOn(chrome.storage.local, 'get').mockImplementation((keys: any, cb: any) => {
+      cb({ approachDrafts: {} });
+    });
+
+    highlighter.createHighlighterUI();
+    highlighter.deleteHighlight('mark_last');
+
+    expect(highlighter.state.marks).toEqual([]);
+    expect(highlighter.state.bookmarks).toEqual([
+      { url: 'https://algo.monster/other', title: 'Other' }
+    ]);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      marks: [],
+      bookmarks: [{ url: 'https://algo.monster/other', title: 'Other' }]
+    });
+  });
+
+  it('preserves bookmark when deleting a mark if another mark or active draft remains for that URL', () => {
+    highlighter.state.marks = [
+      { id: 'mark_1', createdAt: 4001, url: 'https://algo.monster/problem?tab=1', text: 'one', color: '#e74c3c' },
+      { id: 'mark_2', createdAt: 4002, url: 'https://algo.monster/problem', text: 'two', color: '#f1c40f' }
+    ];
+    highlighter.state.bookmarks = [
+      { url: 'https://algo.monster/problem', title: 'Problem' }
+    ];
+
+    const getSpy = jest.spyOn(chrome.storage.local, 'get');
+    highlighter.createHighlighterUI();
+    highlighter.deleteHighlight('mark_1');
+
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(highlighter.state.bookmarks).toHaveLength(1);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      marks: [{ id: 'mark_2', createdAt: 4002, url: 'https://algo.monster/problem', text: 'two', color: '#f1c40f' }]
+    });
+
+    // Now delete the last mark, but keep an active draft for that URL
+    getSpy.mockImplementation((keys: any, cb: any) => {
+      cb({ approachDrafts: { 'https://algo.monster/problem': { approach: 'Active draft' } } });
+    });
+    highlighter.deleteHighlight('mark_2');
+
+    expect(highlighter.state.bookmarks).toHaveLength(1);
+    expect(chrome.storage.local.set).toHaveBeenLastCalledWith({ marks: [] });
+  });
+
   // ─── linkHighlightToCard ──────────────────────────────────────────────
   it('links highlight to existing FSRS card', () => {
     highlighter.state.marks.push({

@@ -24,7 +24,7 @@ import { h, Fragment, render, ComponentChildren, VNode, JSX } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { Logger } from '@common/logger';
-import { cleanUrl, getDraftKey, updateApproachDrafts } from '@common/utils/cardUtils';
+import { cleanUrl, normalizeDraftUrl, extractDraftBaseUrl, getMeaningfulDraftEntries, getDraftKey, updateApproachDrafts } from '@common/utils/cardUtils';
 import { HighlightMark, DOMMeta, ExtensionSettings, BookmarkItem, Card } from '../../types/domain';
 import { DEFAULT_EXTENSION_SETTINGS, DEFAULT_PALETTES, DEFAULT_HIGHLIGHT_COLOR } from '../common/constants';
 import { Utils } from '../../content/utils';
@@ -1505,6 +1505,9 @@ export class Highlighter {
 
     /**
      * Deletes a highlight mark from extension storage and clears its CSS highlight overlay.
+     * Prunes the corresponding `BookmarkItem` when zero marks remain for that URL and no
+     * meaningful `approachDrafts` entry exists for it (preserving bookmarks used as a title
+     * fallback by `drafts.tsx` / `editor.tsx`).
      * 
      * @param {string} markId - ID of the mark to delete.
      * @returns {void}
@@ -1516,8 +1519,50 @@ export class Highlighter {
                 return;
             }
             Logger.debug('Highlighter', `Deleting highlight ID: ${markId}`);
+            const deletedMark = this.state.marks.find((m: HighlightMark) => (m.id || m.createdAt.toString()) === markId);
             this.state.marks = this.state.marks.filter((m: HighlightMark) => (m.id || m.createdAt.toString()) !== markId);
-            chrome.storage.local.set({ marks: this.state.marks });
+
+            const targetCleanUrl = deletedMark?.url ? cleanUrl(deletedMark.url) : '';
+            const hasRemainingMarks = targetCleanUrl
+                ? this.state.marks.some((m: HighlightMark) => cleanUrl(m.url) === targetCleanUrl)
+                : true;
+            const hasMatchingBookmark = Boolean(
+                targetCleanUrl &&
+                Array.isArray(this.state.bookmarks) &&
+                this.state.bookmarks.some((b: BookmarkItem) => cleanUrl(b.url) === targetCleanUrl)
+            );
+
+            if (!hasRemainingMarks && hasMatchingBookmark && deletedMark?.url) {
+                const targetDraftUrl = normalizeDraftUrl(deletedMark.url);
+                chrome.storage.local.get(['approachDrafts'], (result: { approachDrafts?: Record<string, unknown> }) => {
+                    try {
+                        if (chrome.runtime?.lastError) {
+                            chrome.storage.local.set({ marks: this.state.marks });
+                            return;
+                        }
+                        const hasActiveDraft = getMeaningfulDraftEntries(result?.approachDrafts).some(
+                            ([draftKey]) => extractDraftBaseUrl(draftKey) === targetDraftUrl
+                        );
+                        if (!hasActiveDraft && Array.isArray(this.state.bookmarks)) {
+                            this.state.bookmarks = this.state.bookmarks.filter(
+                                (b: BookmarkItem) => cleanUrl(b.url) !== targetCleanUrl
+                            );
+                            chrome.storage.local.set({
+                                marks: this.state.marks,
+                                bookmarks: this.state.bookmarks
+                            });
+                        } else {
+                            chrome.storage.local.set({ marks: this.state.marks });
+                        }
+                    } catch (storageErr) {
+                        const errorMessage = storageErr instanceof Error ? storageErr.message : String(storageErr);
+                        Logger.error('Highlighter', `Error pruning bookmark for ${markId}: ${errorMessage}`, { markId, err: storageErr });
+                        chrome.storage.local.set({ marks: this.state.marks });
+                    }
+                });
+            } else {
+                chrome.storage.local.set({ marks: this.state.marks });
+            }
 
             this.hideTooltip();
             this.state.hoveredMarkId = null;

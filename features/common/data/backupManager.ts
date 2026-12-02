@@ -224,15 +224,6 @@ export class BackupManager {
                 getOrCreatePageId(m.url);
             }
 
-            // Populate URLs from meaningful approachDrafts
-            const meaningfulDrafts = getMeaningfulDraftEntries(raw.approachDrafts);
-            for (const [key] of meaningfulDrafts) {
-                const baseUrl = extractDraftBaseUrl(key);
-                if (baseUrl) {
-                    getOrCreatePageId(baseUrl);
-                }
-            }
-
             // Generate deduplicated structures
             const dupBookmarks: BackupBookmarkData[] = (raw.bookmarks || []).map((b) => {
                 const copy: BackupBookmarkData = {
@@ -263,18 +254,20 @@ export class BackupManager {
                 return copy;
             });
 
+            const meaningfulDrafts = getMeaningfulDraftEntries(raw.approachDrafts);
             const exportTimestamp = Date.now();
             const dupDrafts: BackupDraftData[] = [];
             for (const [key, draft] of meaningfulDrafts) {
                 const isNewSlot = isNewCardDraftKey(key);
                 const baseUrl = extractDraftBaseUrl(key);
-                const pageId = baseUrl ? (urlToPageId.get(baseUrl) ?? undefined) : undefined;
                 const normalizedKey = baseUrl
                     ? (isNewSlot ? `${baseUrl}${NEW_CARD_DRAFT_SUFFIX}` : baseUrl)
                     : key;
                 const normalizedDraft = normalizeDraftEntry(draft, baseUrl || key, exportTimestamp);
                 if (!normalizedDraft) continue;
 
+                // Register draft page only after normalization succeeds so skipped drafts leave no orphan page
+                const pageId = baseUrl ? (getOrCreatePageId(baseUrl) ?? undefined) : undefined;
                 const data: BackupDraftData = {
                     key: normalizedKey,
                     draft: normalizedDraft
@@ -288,6 +281,35 @@ export class BackupManager {
                 dupDrafts.push(data);
             }
 
+            // Defensive reachability & dense 0..M-1 re-indexing pass across all emitted entities
+            const entityLists: Array<Array<{ u?: number }>> = [dupCards, dupMarks, dupBookmarks, dupDrafts];
+            const referencedIds = new Set<number>();
+            for (const list of entityLists) {
+                for (const item of list) {
+                    if (item.u !== undefined) {
+                        referencedIds.add(item.u);
+                    }
+                }
+            }
+
+            const activePages: BackupPageData[] = [];
+            const oldIdToNewId = new Map<number, number>();
+            for (const page of pages) {
+                if (referencedIds.has(page.id)) {
+                    const newId = activePages.length;
+                    oldIdToNewId.set(page.id, newId);
+                    activePages.push({ ...page, id: newId });
+                }
+            }
+
+            for (const list of entityLists) {
+                for (const item of list) {
+                    if (item.u !== undefined) {
+                        item.u = oldIdToNewId.get(item.u);
+                    }
+                }
+            }
+
             // Generator yielding each serialized line
             function* generateLines(): Generator<string, void, unknown> {
                 const header: BackupHeaderRecord = {
@@ -296,7 +318,7 @@ export class BackupManager {
                         version: 3,
                         timestamp: Date.now(),
                         counts: {
-                            pages: pages.length,
+                            pages: activePages.length,
                             cards: dupCards.length,
                             marks: dupMarks.length,
                             bookmarks: dupBookmarks.length,
@@ -307,7 +329,7 @@ export class BackupManager {
                 };
                 yield JSON.stringify(header);
 
-                for (const p of pages) {
+                for (const p of activePages) {
                     yield JSON.stringify({ type: "page", data: p });
                 }
                 for (const c of dupCards) {
@@ -527,7 +549,7 @@ export class BackupManager {
                 stream = stream.pipeThrough(new windowWithDecompression.DecompressionStream('gzip'));
             }
 
-            const pages: BackupPageData[] = [];
+            const pageMap = new Map<number, BackupPageData>();
             const cards: BackupCardData[] = [];
             const marks: BackupMarkData[] = [];
             const bookmarks: BackupBookmarkData[] = [];
@@ -555,7 +577,9 @@ export class BackupManager {
 
                 switch (parsed.type) {
                     case "page":
-                        if (parsed.data.id !== undefined) pages[parsed.data.id] = parsed.data;
+                        if (typeof parsed.data.id === 'number' && Number.isFinite(parsed.data.id)) {
+                            pageMap.set(parsed.data.id, parsed.data);
+                        }
                         break;
                     case "card":
                         cards.push(parsed.data);
@@ -587,45 +611,62 @@ export class BackupManager {
                 }
             }
 
-            // Reconstruct URL references
+            const getPage = (u: unknown): BackupPageData | undefined =>
+                typeof u === 'number' && Number.isFinite(u) ? pageMap.get(u) : undefined;
+
+            // Reconstruct URL references (safely stripping any dangling `u` references)
             const reconstructedCards: Card[] = cards.map(c => {
-                const page = c.u !== undefined ? pages[c.u] : undefined;
-                if (!page) return c as unknown as Card;
+                const page = getPage(c.u);
                 const rc: Card = { ...(c as unknown as Card) };
-                rc.problemUrl = page.url;
-                rc.problemTitle = page.title;
                 delete (rc as unknown as BackupCardData).u;
+                if (page) {
+                    rc.problemUrl = page.url;
+                    rc.problemTitle = page.title;
+                }
                 return rc;
             });
             ensureCardIds(reconstructedCards);
 
-            const reconstructedBookmarks = bookmarks.map(b => {
-                const page = b.u !== undefined ? pages[b.u] : undefined;
-                if (!page) return b;
+            const reconstructedBookmarks: BackupBookmarkData[] = [];
+            for (const b of bookmarks) {
+                const page = getPage(b.u);
+                if (!page) {
+                    if (b.url) {
+                        const rb: BackupBookmarkData = { ...b };
+                        delete rb.u;
+                        reconstructedBookmarks.push(rb);
+                    }
+                    continue;
+                }
                 const meta: Record<string, unknown> = b.meta ? { ...(b.meta as Record<string, unknown>) } : {};
                 if (page.icon && !meta.favIconUrl) {
                     meta.favIconUrl = page.icon;
                 }
-                return {
+                reconstructedBookmarks.push({
                     url: page.url,
                     title: page.title,
                     meta: Object.keys(meta).length > 0 ? meta : undefined
-                };
-            });
+                });
+            }
 
-            const reconstructedMarks = marks.map(m => {
-                const page = m.u !== undefined ? pages[m.u] : undefined;
-                if (!page) return m;
-                const rm = { ...m };
-                rm.url = page.url;
+            const reconstructedMarks: BackupMarkData[] = [];
+            for (const m of marks) {
+                const page = getPage(m.u);
+                if (!page && !m.url) {
+                    continue;
+                }
+                const rm: BackupMarkData = { ...m };
                 delete rm.u;
+                if (page) {
+                    rm.url = page.url;
+                }
                 rm.type = rm.type || 'highlight';
-                return rm;
-            });
+                reconstructedMarks.push(rm);
+            }
 
             const importedDrafts: Record<string, unknown> = {};
             for (const d of drafts) {
-                const page = d.u !== undefined ? pages[d.u] : undefined;
+                const page = getPage(d.u);
                 const rawKey = typeof d.key === 'string' && d.key ? d.key : (page?.url || '');
                 if (!rawKey) continue;
                 const isNewSlot = isNewCardDraftKey(rawKey);
