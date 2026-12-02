@@ -18,7 +18,7 @@ import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_EXTENSION_SETTINGS } from '../co
 import { BROWSER_CONFIG } from '../browserConfig';
 import { BackupManager } from '../data/backupManager';
 import { ActionService } from '../services/actionService';
-import { getMeaningfulDraftEntries } from '../utils/cardUtils';
+import { getMeaningfulDraftEntries, updateApproachDrafts } from '../utils/cardUtils';
 
 /**
  * Extended notification preferences including legacy and UI convenience keys.
@@ -649,6 +649,8 @@ export interface DataPanelProps {
     onImportBackup?: (file: File) => void | Promise<void>;
     /** Callback to export Anki TSV deck */
     onExportAnki?: () => void | Promise<void>;
+    /** Callback to clear all saved approach drafts */
+    onClearDrafts?: () => void | Promise<void>;
     /** Optional toast feedback function */
     showToast?: (message: string, isError?: boolean) => void;
 }
@@ -661,7 +663,8 @@ export function DataPanel({
     unsavedDraftCount = 0,
     onExportBackup,
     onImportBackup,
-    onExportAnki
+    onExportAnki,
+    onClearDrafts
 }: DataPanelProps): JSX.Element {
     const importFileRef = useRef<HTMLInputElement>(null);
 
@@ -707,11 +710,20 @@ export function DataPanel({
                         </svg>
                         <div className="unsaved-drafts-warning-text">
                             <strong>
-                                {unsavedDraftCount} unsaved approach {unsavedDraftCount === 1 ? 'draft' : 'drafts'}
+                                {unsavedDraftCount} saved approach {unsavedDraftCount === 1 ? 'draft' : 'drafts'}
                             </strong>{' '}
-                            {unsavedDraftCount === 1 ? 'is' : 'are'} not included in backups until saved as{' '}
-                            {unsavedDraftCount === 1 ? 'a card' : 'cards'}.
+                            (not yet promoted to FSRS cards — included in backups).
                         </div>
+                        {onClearDrafts && (
+                            <button
+                                id="settings-clear-drafts-btn"
+                                type="button"
+                                className="btn btn-sm btn-danger unsaved-drafts-clear-btn"
+                                onClick={onClearDrafts}
+                            >
+                                Clear Drafts
+                            </button>
+                        )}
                     </div>
                 )}
 
@@ -1393,6 +1405,24 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
         }
     }, [showToast]);
 
+    const handleClearDrafts = useCallback(async () => {
+        if (
+            typeof window !== 'undefined' &&
+            typeof window.confirm === 'function' &&
+            !window.confirm('Clear all saved approach drafts? This cannot be undone.')
+        ) {
+            return;
+        }
+        try {
+            await updateApproachDrafts(() => ({}));
+            setUnsavedDraftCount(0);
+            showToast('Saved approach drafts cleared');
+        } catch (err) {
+            Logger.error('SettingsApp', 'Error clearing approach drafts', { err });
+            showToast('Failed to clear approach drafts', true);
+        }
+    }, [showToast]);
+
     const handleTestNotification = useCallback(() => {
         if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
             chrome.runtime.sendMessage({ action: 'send_test_notification' });
@@ -1446,6 +1476,7 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
                         onExportBackup={handleExportBackup}
                         onImportBackup={handleImportBackup}
                         onExportAnki={handleExportAnki}
+                        onClearDrafts={handleClearDrafts}
                         showToast={showToast}
                     />
                     <IntegrationsPanel
