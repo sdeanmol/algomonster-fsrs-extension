@@ -53,8 +53,6 @@ export interface HighlighterState {
     marks: HighlightMark[];
     /** Saved problem page bookmarks. */
     bookmarks: BookmarkItem[];
-    /** Injected page content excerpts and length metadata. */
-    pagecontents: Array<{ url: string; description: string; length: number; [key: string]: unknown }>;
     /** Active live DOM Range references and colors for hover detection. */
     activeMarkRanges: Array<{ markId: string; range: Range; color: string }>;
     /** Optional cached study cards collection for approach linking. */
@@ -86,8 +84,6 @@ export interface HighlighterUtils {
     getActiveCardIdFromDOM?: () => string | null;
     /** Updates problem approach textarea value for specified card. */
     updateApproachAreaValue?: (cardId: string | null, value: string) => void;
-    /** Extracts text content and length metadata from host page. */
-    getPageTextMetadata?: () => { innerText: string; length: number; description: string };
     /** Cleans up floating symbols injected into the host page. */
     cleanFloatingSymbols?: () => void;
     /** Gets or creates the persistent host container element for the highlighter. */
@@ -619,7 +615,6 @@ export class Highlighter {
                 extensionSettings: { ...DEFAULT_EXTENSION_SETTINGS },
                 marks: [],
                 bookmarks: [],
-                pagecontents: [],
                 activeMarkRanges: [],
                 hoveredMarkId: null,
                 hideTooltipTimer: null,
@@ -635,7 +630,6 @@ export class Highlighter {
                 extensionSettings: { ...DEFAULT_EXTENSION_SETTINGS },
                 marks: [],
                 bookmarks: [],
-                pagecontents: [],
                 activeMarkRanges: [],
                 hoveredMarkId: null,
                 hideTooltipTimer: null,
@@ -1466,19 +1460,9 @@ export class Highlighter {
                 });
             }
 
-            if (!this.state.pagecontents) this.state.pagecontents = [];
-            this.state.pagecontents = this.state.pagecontents.filter((p: { url: string }) => p.url !== cleanUrl);
-            const pageMeta = (this.utils?.getPageTextMetadata ? this.utils.getPageTextMetadata() : (Utils as any).getPageTextMetadata?.()) || { innerText: '', length: 0, description: '' };
-            this.state.pagecontents.push({
-                url: cleanUrl,
-                description: pageMeta.description || '',
-                length: pageMeta.length || 0
-            });
-
             chrome.storage.local.set({
                 marks: this.state.marks,
-                bookmarks: this.state.bookmarks,
-                pagecontents: this.state.pagecontents
+                bookmarks: this.state.bookmarks
             });
 
             const isPickerOpen = Boolean(this.state.isColorPickerOpen || this.tooltipState.pickerOpen);

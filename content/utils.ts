@@ -325,24 +325,6 @@ export class Utils {
     }
 
     /**
-     * Extracts text metadata from the document body for page indexation.
-     * Boundary 2: Content script third-party DOM inspection.
-     * @returns {Object} Extracted innerText, length, and description snippet.
-     */
-    static getPageTextMetadata(): { innerText: string; length: number; description: string } {
-        try {
-            const text = (typeof document !== 'undefined' && document.body && document.body.innerText) ? document.body.innerText : '';
-            return {
-                innerText: text,
-                length: text.length,
-                description: text.substring(0, 100)
-            };
-        } catch (err) {
-            return { innerText: '', length: 0, description: '' };
-        }
-    }
-
-    /**
      * Removes all floating symbol DOM nodes injected into the host page.
      * Boundary 2: Content script third-party DOM mutation.
      */

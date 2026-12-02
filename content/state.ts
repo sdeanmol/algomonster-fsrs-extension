@@ -40,8 +40,6 @@ export interface AlgoRecallState {
     marks: HighlightMark[];
     /** Saved problem and article bookmarks. */
     bookmarks: BookmarkItem[];
-    /** Injected notes and DOM content collections. */
-    pagecontents: unknown[];
     /** User settings, UI preferences, and palette selections. */
     extensionSettings: ExtensionSettings;
     /** Set tracking registered custom CSS Highlight names to avoid duplicate DOM style rules. */
@@ -158,9 +156,6 @@ algoGlobal.state = {
 
     // Saved page bookmarks
     bookmarks: [],
-
-    // Injected notes/highlights content collections
-    pagecontents: [],
 
     // User settings layout preferences
     extensionSettings: {

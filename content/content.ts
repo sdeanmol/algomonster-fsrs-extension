@@ -146,10 +146,9 @@ export class AlgoRecallOrchestrator {
                 Logger.timeEnd('ContentScript', 'Init Storage Load');
                 return;
             }
-            chrome.storage.local.get(['fsrsCards', 'tagRegistry', 'fsrsTopicWeights', 'marks', 'bookmarks', 'pagecontents', 'extensionSettings', 'theme', 'whitelistedWebsites', 'fsrsGlobalParams'], (result: StorageData & {
+            chrome.storage.local.get(['fsrsCards', 'tagRegistry', 'fsrsTopicWeights', 'marks', 'bookmarks', 'extensionSettings', 'theme', 'whitelistedWebsites', 'fsrsGlobalParams'], (result: StorageData & {
                 marks?: HighlightMark[];
                 bookmarks?: BookmarkItem[];
-                pagecontents?: unknown[];
                 whitelistedWebsites?: Array<{ domain: string }>;
             }) => {
                 try {
@@ -179,7 +178,6 @@ export class AlgoRecallOrchestrator {
 
                     if (result.marks) this.state.marks = result.marks;
                     if (result.bookmarks) this.state.bookmarks = result.bookmarks;
-                    if (result.pagecontents) this.state.pagecontents = result.pagecontents;
                     if (result.theme) this.state.currentTheme = result.theme;
                     if (result.extensionSettings) {
                         this.state.extensionSettings = { ...this.state.extensionSettings, ...result.extensionSettings };
@@ -453,9 +451,6 @@ export class AlgoRecallOrchestrator {
                 }
                 if (changes.bookmarks) {
                     this.state.bookmarks = (changes.bookmarks.newValue as BookmarkItem[]) || [];
-                }
-                if (changes.pagecontents) {
-                    this.state.pagecontents = (changes.pagecontents.newValue as unknown[]) || [];
                 }
                 if (changes.whitelistedWebsites) {
                     const currentDomain = window.location.hostname;
