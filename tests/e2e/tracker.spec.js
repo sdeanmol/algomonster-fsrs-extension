@@ -96,6 +96,11 @@ test.describe('FSRS Tracker & Fullscreen Card Editor E2E Workflows', () => {
     await expect(timeCompInput).toHaveValue('O(n)');
     await expect(spaceCompInput).toHaveValue('O(n)');
 
+    // Defaults to preview mode; switch to edit mode before filling notes
+    await expect(page.locator('#editor-preview')).toBeVisible();
+    await page.locator('#preview-toggle-btn').click();
+    await expect(editorArea).toBeVisible();
+
     await timeCompInput.fill('O(N)');
     await spaceCompInput.fill('O(N) space');
     await editorArea.fill('## Optimized Strategy\n- Step 1: Initialize HashMap');
@@ -121,6 +126,9 @@ test.describe('FSRS Tracker & Fullscreen Card Editor E2E Workflows', () => {
 
     const editorArea = page.locator('#editor-textarea');
     const tcInput = page.locator('#time-complexity-input');
+
+    // Switch from default preview mode to edit mode
+    await page.locator('#preview-toggle-btn').click();
 
     await editorArea.fill('Doubly Linked List + HashMap for O(1) get and put operations.');
     await tcInput.fill('O(1) amortized');
@@ -166,13 +174,21 @@ test.describe('FSRS Tracker & Fullscreen Card Editor E2E Workflows', () => {
 
     const saveStatus = page.locator('#save-status');
     const editorArea = page.locator('#editor-textarea');
+    const previewBtn = page.locator('#preview-toggle-btn');
+    const previewArea = page.locator('#editor-preview');
+
+    // Starts in preview mode by default
+    await expect(previewArea).toBeVisible();
+    await expect(editorArea).not.toBeVisible();
+
+    // Switch to edit mode and type
+    await previewBtn.click();
+    await expect(editorArea).toBeVisible();
 
     await editorArea.type(' Real-time typing notes...');
     await expect(saveStatus).toHaveText('Typing...');
 
-    const previewBtn = page.locator('#preview-toggle-btn');
-    const previewArea = page.locator('#editor-preview');
-
+    // Toggle back to preview mode
     await previewBtn.click();
     await expect(editorArea).not.toBeVisible();
     await expect(previewArea).toBeVisible();
@@ -227,6 +243,9 @@ test.describe('FSRS Tracker & Fullscreen Card Editor E2E Workflows', () => {
     // Open editor with a URL that has no card or draft
     const editorHtmlPath = `${buildFileUrl('features/tracker/editor/editor.html')}?url=https%3A%2F%2Fleetcode.com%2Fproblems%2Fmedian-of-two-sorted-arrays%2F`;
     await page.goto(editorHtmlPath);
+
+    // Switch from default preview mode to edit mode
+    await page.locator('#preview-toggle-btn').click();
 
     // Fill in approach and complexities
     const textarea = page.locator('#editor-textarea');

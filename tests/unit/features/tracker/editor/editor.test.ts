@@ -202,6 +202,13 @@ describe('EditorManager', () => {
       const editorPreview = document.getElementById('editor-preview') as HTMLElement;
       const textarea = document.getElementById('editor-textarea') as HTMLTextAreaElement;
 
+      // Starts in preview mode by default
+      expect(editor.isPreviewMode).toBe(true);
+
+      // Toggle to edit mode first
+      previewToggleBtn.click();
+      expect(editor.isPreviewMode).toBe(false);
+
       textarea.value = '## Heading\n- Item 1\n`code`';
 
       // 1. Fallback regex rendering mode
@@ -295,17 +302,17 @@ describe('EditorManager', () => {
       const editorPreview = document.getElementById('editor-preview') as HTMLElement;
       const textarea = document.getElementById('editor-textarea') as HTMLTextAreaElement;
 
+      // Toggle to edit mode, enter whitespace, then toggle back to preview
+      previewToggleBtn.click();
+      expect(editor.isPreviewMode).toBe(false);
+      expect(textarea.style.display).toBe('');
+      expect(editorPreview.style.display).toBe('none');
+
       textarea.value = '   \n   ';
       previewToggleBtn.click();
       expect(editor.isPreviewMode).toBe(true);
       expect(editorPreview.innerHTML).toContain('editor-preview-empty');
       expect(editorPreview.innerHTML).toContain('No content to preview');
-
-      // Toggling back to edit mode restores textarea and focus
-      previewToggleBtn.click();
-      expect(editor.isPreviewMode).toBe(false);
-      expect(textarea.style.display).toBe('');
-      expect(editorPreview.style.display).toBe('none');
     });
 
     it('renders the Section 9 mandatory fixture correctly in editor preview mode', () => {
@@ -341,6 +348,9 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
 
 ---`;
 
+      // Switch to edit mode, populate fixture, then switch back to preview mode
+      previewToggleBtn.click();
+      expect(editor.isPreviewMode).toBe(false);
       textarea.value = MANDATORY_FIXTURE;
 
       previewToggleBtn.click();
@@ -376,6 +386,10 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
       const textarea = document.getElementById('editor-textarea') as HTMLTextAreaElement;
 
       const initialMarkdown = '### Complexity Analysis\n- Time: **O(N)**\n- Space: *O(1)*\n\n```ts\nreturn 0;\n```';
+      // Starts in preview mode; toggle to edit mode first
+      expect(editor.isPreviewMode).toBe(true);
+      previewToggleBtn.click();
+      expect(editor.isPreviewMode).toBe(false);
       textarea.value = initialMarkdown;
 
       // Repeat toggle 5 times
@@ -405,6 +419,10 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
       const textarea = document.getElementById('editor-textarea') as HTMLTextAreaElement;
 
       const rawMarkdown = '#### Binary Search\n* Step 1: `mid = (lo + hi) / 2`\n* Step 2: **Compare** target';
+      // Starts in preview mode; switch to edit mode first
+      expect(editor.isPreviewMode).toBe(true);
+      previewToggleBtn.click();
+      expect(editor.isPreviewMode).toBe(false);
       textarea.value = rawMarkdown;
 
       // 1. Save from Edit mode
@@ -504,23 +522,25 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
       const previewEl = preactContainer.querySelector('#editor-preview') as HTMLElement;
       const textarea = preactContainer.querySelector('#editor-textarea') as HTMLTextAreaElement;
 
+      // Defaults to preview mode
+      expect(previewEl.style.display).toBe('block');
+      expect(textarea.style.display).toBe('none');
+      expect(previewEl.innerHTML).toContain('Hash Map Lookup');
+
+      // Toggle to edit
+      toggleBtn.click();
+      await flush();
+
       expect(previewEl.style.display).toBe('none');
       expect(textarea.style.display).toBe('');
 
-      // Toggle to preview
+      // Toggle back to preview
       toggleBtn.click();
       await flush();
 
       expect(previewEl.style.display).toBe('block');
       expect(textarea.style.display).toBe('none');
       expect(previewEl.innerHTML).toContain('Hash Map Lookup');
-
-      // Toggle back to edit
-      toggleBtn.click();
-      await flush();
-
-      expect(previewEl.style.display).toBe('none');
-      expect(textarea.style.display).toBe('');
 
       delete (global as any).marked;
       delete (window as any).marked;

@@ -225,10 +225,8 @@ describe('Editor Preact Components', () => {
             render(<EditorApp manager={manager} />, container);
 
             const previewBtn = container.querySelector('#preview-toggle-btn') as HTMLButtonElement;
-            // Edit -> Preview
-            previewBtn.click();
             const textareaInPreview = container.querySelector('#editor-textarea') as HTMLTextAreaElement | null;
-            // The textarea is hidden with display:none in preview mode (not unmounted)
+            // Defaults to preview mode: textarea is hidden with display:none (not unmounted)
             expect(textareaInPreview?.style.display).toBe('none');
 
             // Preview -> Edit

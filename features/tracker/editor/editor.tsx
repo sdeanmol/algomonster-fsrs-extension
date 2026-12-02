@@ -679,7 +679,7 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
     const [confusableCardIds, setConfusableCardIds] = useState<string[]>(() => manager.confusableCardIds || []);
     const [availableCards, setAvailableCards] = useState<Card[]>([]);
     const [leechInfo, setLeechInfo] = useState<{ lapses: number; reasons: string[] } | null>(null);
-    const [isPreviewMode, setIsPreviewMode] = useState<boolean>(() => manager.isPreviewMode || false);
+    const [isPreviewMode, setIsPreviewMode] = useState<boolean>(() => manager.isPreviewMode ?? true);
     const [toastMessage, setToastMessage] = useState<string>('Progress saved!');
     const [isToastVisible, setIsToastVisible] = useState<boolean>(false);
     const [isCardExisting, setIsCardExisting] = useState<boolean>(() => manager.isCardExisting || false);
@@ -1293,7 +1293,7 @@ export class EditorManager {
         this.cardId = '';
         this.isCardExisting = false;
         this.autoSaveTimer = null;
-        this.isPreviewMode = false;
+        this.isPreviewMode = true;
         this.title = '';
         this.approach = '';
         this.timeComplexity = '';
