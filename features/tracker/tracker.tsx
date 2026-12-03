@@ -244,7 +244,7 @@ export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({ problem
                 <span>{problemTitle ? `AlgoRecall Tracker - ${problemTitle}` : 'AlgoRecall Tracker'}</span>
             </div>
             <div class="fsrs-controls">
-                <button
+                {/* <button
                     id="fsrs-min-btn"
                     class="fsrs-icon-btn"
                     aria-label="Minimize"
@@ -256,7 +256,7 @@ export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({ problem
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="5" y1="12" x2="19" y2="12" />
                     </svg>
-                </button>
+                </button> */}
                 <button
                     id="fsrs-close-btn"
                     class="fsrs-icon-btn"
