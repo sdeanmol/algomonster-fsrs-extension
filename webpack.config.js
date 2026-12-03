@@ -6,10 +6,13 @@ const webpack = require('webpack');
 const ignorePatterns = ['**/*.test.js', '**/__tests__/**', '**/*.md', '**/*.ts', '**/*.tsx'];
 
 // Browser-specific store configuration injected at build time
+const chromeExtensionId = process.env.CHROME_EXTENSION_ID || 'algorecall';
+const safariAppId = process.env.SAFARI_APP_ID;
+
 const BROWSER_STORE_CONFIG = {
   chrome: {
     storeName: 'Chrome Web Store',
-    reviewUrl: 'https://chromewebstore.google.com/detail/YOUR_EXTENSION_ID/reviews',
+    reviewUrl: `https://chromewebstore.google.com/detail/${chromeExtensionId}/reviews`,
   },
   firefox: {
     storeName: 'Firefox Add-ons',
@@ -17,8 +20,9 @@ const BROWSER_STORE_CONFIG = {
   },
   safari: {
     storeName: 'App Store',
-    // Replace with the real Mac App Store URL once the containing app is published.
-    reviewUrl: 'https://apps.apple.com/app/algorecall/idYOUR_APP_ID',
+    reviewUrl: safariAppId
+      ? `https://apps.apple.com/app/algorecall/id${String(safariAppId).replace(/^id/i, '')}`
+      : 'https://apps.apple.com/app/algorecall',
   },
 };
 

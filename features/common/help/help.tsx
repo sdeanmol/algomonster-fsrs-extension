@@ -9,6 +9,7 @@
 import { h, render, JSX } from 'preact';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'preact/hooks';
 import { UIUtils } from '../utils/uiUtils';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import {
     OverviewTabContent,
     FsrsTabContent,
@@ -402,7 +403,12 @@ export function initHelpCenter(): void {
     try {
         const root = document.getElementById('root');
         if (root) {
-            render(<HelpApp />, root);
+            render(
+                <ErrorBoundary name="HelpApp" fallbackTitle="Failed to load Help Center">
+                    <HelpApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('HelpCenter', 'Initialization failed', err);

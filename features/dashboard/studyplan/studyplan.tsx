@@ -26,6 +26,7 @@ import { getLastReviewDate } from '../../common/utils/cardUtils';
 import { TagRegistry } from '@common/tags/tagRegistry';
 import { FsrsScheduler } from '@tracker/scheduler/fsrsScheduler';
 import { Card, StorageData, TagEntry, TopicGoal } from '../../../types/domain';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 /**
  * Persistent configuration settings for active Exam Countdown Mode.
@@ -1121,7 +1122,12 @@ export function initStudyPlan(): void {
         const root = document.getElementById('root');
         const controller = new StudyPlanController();
         if (root) {
-            render(<StudyPlanApp controller={controller} />, root);
+            render(
+                <ErrorBoundary name="StudyPlanApp" fallbackTitle="Failed to load Study Plan">
+                    <StudyPlanApp controller={controller} />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('StudyPlan', 'Initialization failed', err);

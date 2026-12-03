@@ -11,6 +11,7 @@ import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { Card, StorageData, TagEntry } from '../../../types/domain';
 import { TagRegistry } from './tagRegistry';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 export type TagSortOption = 'name-asc' | 'name-desc' | 'count-desc' | 'count-asc';
 
@@ -334,7 +335,12 @@ if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', () => {
         const root = document.getElementById('root');
         if (root) {
-            render(<TagManagerApp />, root);
+            render(
+                <ErrorBoundary name="TagManagerApp" fallbackTitle="Failed to load Tag Manager">
+                    <TagManagerApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     });
 }

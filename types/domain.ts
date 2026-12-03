@@ -481,9 +481,16 @@ export interface DraftEntry {
 }
 
 /**
+ * Current storage schema version for `chrome.storage.local` data migrations.
+ */
+export const CURRENT_STORAGE_SCHEMA_VERSION = 1;
+
+/**
  * Root schema definition for all entities persisted in `chrome.storage.local`.
  */
 export interface StorageData {
+    /** Monotonically increasing storage schema version for idempotent update migrations */
+    schemaVersion?: number;
     /** Collection of all tracked spaced repetition cards */
     fsrsCards?: Card[];
     /** Uncommitted approach drafts keyed by normalized URL (or url::__new__) */

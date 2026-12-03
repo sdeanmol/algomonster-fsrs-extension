@@ -28,6 +28,7 @@ import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
 import { StorageData, ReflectionEntry } from '../../../types/domain';
 import { DEFAULT_POMODORO_SETTINGS } from '../../common/constants';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 /**
  * User-configurable duration and interval settings for the Pomodoro timer.
@@ -1289,7 +1290,12 @@ function initPomodoro(): void {
             const win = window as unknown as { pomodoro?: PomodoroTimer };
             win.pomodoro = new PomodoroTimer();
             win.pomodoro.init();
-            render(<PomodoroApp timer={win.pomodoro} />, root);
+            render(
+                <ErrorBoundary name="PomodoroApp" fallbackTitle="Failed to load Pomodoro Timer">
+                    <PomodoroApp timer={win.pomodoro} />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('PomodoroTimer', 'Initialization failed', err);

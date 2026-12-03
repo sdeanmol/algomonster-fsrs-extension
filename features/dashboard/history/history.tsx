@@ -22,6 +22,7 @@ import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
 import { Card, StorageData, ExtensionSettings, ReviewLog } from '../../../types/domain';
 import { MONTH_NAMES } from '../../common/constants';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PREACT UI COMPONENTS
@@ -990,7 +991,12 @@ export function initHistory(): void {
         const root = document.getElementById('root');
         const history = new FSRSHistoryDashboard();
         if (root) {
-            render(<HistoryApp dashboard={history} />, root);
+            render(
+                <ErrorBoundary name="HistoryApp" fallbackTitle="Failed to load Review History">
+                    <HistoryApp dashboard={history} />
+                </ErrorBoundary>,
+                root
+            );
         } else {
             history.init();
         }

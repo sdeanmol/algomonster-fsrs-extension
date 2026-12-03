@@ -25,7 +25,10 @@ import { Utils } from './utils';
 import { Notifier } from './notifications';
 import { Highlighter } from '../features/highlighter/highlighter';
 import Tracker from '../features/tracker/tracker';
-import { DEFAULT_WHITELISTED_WEBSITES, DEFAULT_PALETTES } from '../features/common/constants';
+import { DEFAULT_WHITELISTED_WEBSITES, DEFAULT_PALETTES, DEFAULT_EXTENSION_SETTINGS } from '../features/common/constants';
+import { isExtensionContextValid } from '@common/utils/extensionContext';
+
+const INITIAL_RUNTIME_ID = isExtensionContextValid() ? chrome.runtime.id : '';
 
 import {
     getOrCreateTrackerHost,
@@ -109,6 +112,18 @@ export class AlgoRecallOrchestrator {
     _deferredDraftRefreshTimer: ReturnType<typeof setTimeout> | null = null;
     /** Retry counter for deferred draft refresh to avoid unbounded timer loops. */
     _deferredDraftRefreshAttempts = 0;
+    /** Pending SPA navigation debounce timers created by click or runtime messages. */
+    private _pendingTimers: Set<ReturnType<typeof setTimeout>> = new Set();
+    /** Bound document click listener reference for teardown in destroy(). */
+    private _boundClickListener: ((e: MouseEvent) => void) | null = null;
+    /** Bound window popstate listener reference for teardown in destroy(). */
+    private _boundPopstateListener: (() => void) | null = null;
+    /** Bound chrome.storage.onChanged listener reference for teardown in destroy(). */
+    private _boundStorageListener: ((changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => void) | null = null;
+    /** Bound chrome.runtime.onMessage listener reference for teardown in destroy(). */
+    private _boundMessageListener: ((request: ExtensionMessage, sender: chrome.runtime.MessageSender, sendResponse: (response?: MessageResponse) => void) => boolean | void) | null = null;
+    /** Whether this orchestrator instance has been torn down. */
+    private _destroyed = false;
 
     /**
      * Initializes orchestrator references and instantiates component controllers.
@@ -140,8 +155,9 @@ export class AlgoRecallOrchestrator {
      */
     async init(): Promise<void> {
         Logger.time('ContentScript', 'Init Storage Load');
+        this._destroyed = false;
         try {
-            if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local || !chrome.runtime) {
+            if (!isExtensionContextValid() || !chrome.storage || !chrome.storage.local) {
                 Logger.warn('ContentScript', 'Extension context invalid or chrome APIs unavailable during init.');
                 Logger.timeEnd('ContentScript', 'Init Storage Load');
                 return;
@@ -152,16 +168,25 @@ export class AlgoRecallOrchestrator {
                 whitelistedWebsites?: Array<{ domain: string }>;
             }) => {
                 try {
+                    if (!isExtensionContextValid()) {
+                        Logger.warn('ContentScript', 'Extension context invalidated before init storage callback completed.');
+                        this.destroy();
+                        return;
+                    }
                     if (chrome.runtime.lastError) {
                         const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
                         Logger.error('ContentScript', `Chrome storage error in init: ${errorMessage}`, { error: chrome.runtime.lastError });
                         return;
                     }
-                    // Verify whitelisting
-                    const whitelistedWebsites: Array<{ domain: string }> = result.whitelistedWebsites || DEFAULT_WHITELISTED_WEBSITES;
+                    // Verify whitelisting (guard against malformed non-array storage values)
+                    const whitelistedWebsites: Array<{ domain: string }> = Array.isArray(result.whitelistedWebsites)
+                        ? result.whitelistedWebsites
+                        : DEFAULT_WHITELISTED_WEBSITES;
 
                     const currentDomain = window.location.hostname;
-                    const isWhitelisted = whitelistedWebsites.some(site => currentDomain.includes(site.domain));
+                    const isWhitelisted = whitelistedWebsites.some(
+                        (site) => site && typeof site.domain === 'string' && currentDomain.includes(site.domain)
+                    );
                     if (!isWhitelisted) {
                         Logger.info('ContentScript', `Domain ${currentDomain} is not whitelisted. Exiting.`);
                         return; // Exit early, disabled by user
@@ -218,6 +243,19 @@ export class AlgoRecallOrchestrator {
     }
 
     /**
+     * Schedules a tracked timeout that automatically removes itself on execution
+     * and can be cancelled in `destroy()`.
+     */
+    private _scheduleTrackedTimeout(fn: () => void, delayMs: number): void {
+        const timer = setTimeout(() => {
+            this._pendingTimers.delete(timer);
+            if (this._destroyed) return;
+            fn();
+        }, delayMs);
+        this._pendingTimers.add(timer);
+    }
+
+    /**
      * Binds general orchestrator events: click listeners for SPA navigation heuristics,
      * `chrome.storage.onChanged` for live configuration synchronization, and `chrome.runtime.onMessage`
      * for commands from the background service worker.
@@ -229,12 +267,22 @@ export class AlgoRecallOrchestrator {
      */
     bindEvents(): void {
         try {
+            this._destroyed = false;
+
             // 1. Hyper-Responsive Click Listener
-            document.addEventListener('click', (e: MouseEvent) => {
+            if (this._boundClickListener) {
+                document.removeEventListener('click', this._boundClickListener);
+            }
+            this._boundClickListener = (e: MouseEvent) => {
                 try {
+                    if (this._destroyed) return;
+                    if (!isExtensionContextValid()) {
+                        this.destroy();
+                        return;
+                    }
                     const target = e.target as HTMLElement | null;
                     if (target && target.closest('a, button, [role="button"]')) {
-                        setTimeout(() => {
+                        this._scheduleTrackedTimeout(() => {
                             try {
                                 this.triggerAggressiveUIUpdate();
                             } catch (err) {
@@ -242,7 +290,7 @@ export class AlgoRecallOrchestrator {
                                 Logger.error('ContentScript', `Error in click update timeout 50ms: ${errorMessage}`, { err });
                             }
                         }, 50);
-                        setTimeout(() => {
+                        this._scheduleTrackedTimeout(() => {
                             try {
                                 this.triggerAggressiveUIUpdate();
                             } catch (err) {
@@ -256,33 +304,128 @@ export class AlgoRecallOrchestrator {
                     const errorMessage = err instanceof Error ? err.message : String(err);
                     Logger.error('ContentScript', `Error in click listener: ${errorMessage}`, { err });
                 }
-            });
+            };
+            document.addEventListener('click', this._boundClickListener);
 
             // 2. Storage Changed Listener
-            if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
-                chrome.storage.onChanged.addListener(this.handleStorageChanged.bind(this));
+            if (isExtensionContextValid() && chrome.storage?.onChanged) {
+                if (this._boundStorageListener) {
+                    try {
+                        chrome.storage.onChanged.removeListener(this._boundStorageListener);
+                    } catch {
+                        // Ignore listener cleanup error
+                    }
+                }
+                this._boundStorageListener = this.handleStorageChanged.bind(this);
+                chrome.storage.onChanged.addListener(this._boundStorageListener);
             }
 
             // 3. Message Listener
-            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
-                chrome.runtime.onMessage.addListener(this.handleMessage.bind(this));
+            if (isExtensionContextValid() && chrome.runtime?.onMessage) {
+                if (this._boundMessageListener) {
+                    try {
+                        chrome.runtime.onMessage.removeListener(this._boundMessageListener);
+                    } catch {
+                        // Ignore listener cleanup error
+                    }
+                }
+                this._boundMessageListener = this.handleMessage.bind(this);
+                chrome.runtime.onMessage.addListener(this._boundMessageListener);
             }
 
             // 4. Popstate Listener for browser Back/Forward navigation
             if (typeof window !== 'undefined') {
-                window.addEventListener('popstate', () => {
+                if (this._boundPopstateListener) {
+                    window.removeEventListener('popstate', this._boundPopstateListener);
+                }
+                this._boundPopstateListener = () => {
                     try {
+                        if (this._destroyed) return;
+                        if (!isExtensionContextValid()) {
+                            this.destroy();
+                            return;
+                        }
                         this.triggerAggressiveUIUpdate();
                     } catch (err) {
                         const errorMessage = err instanceof Error ? err.message : String(err);
                         Logger.error('ContentScript', `Error in popstate handler: ${errorMessage}`, { err });
                     }
-                });
+                };
+                window.addEventListener('popstate', this._boundPopstateListener);
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('ContentScript', `Error binding orchestrator events: ${errorMessage}`, { err });
             // Comment: Catch event registration error to prevent stopping script injection
+        }
+    }
+
+    /**
+     * Tears down the orchestrator lifecycle: disconnects the DOM MutationObserver,
+     * clears all pending debounce/deferred timers, and detaches document, window,
+     * storage, and runtime listeners.
+     *
+     * @returns {void}
+     */
+    destroy(): void {
+        if (this._destroyed) return;
+        this._destroyed = true;
+
+        if (this.domObserver) {
+            try {
+                this.domObserver.disconnect();
+            } catch {
+                // Ignore disconnect error if observer was already stopped
+            }
+            this.domObserver = null;
+        }
+
+        if (this.state.highlightDebounceTimer) {
+            clearTimeout(this.state.highlightDebounceTimer);
+            this.state.highlightDebounceTimer = null;
+        }
+
+        this._clearDeferredDraftRefresh();
+
+        for (const timer of this._pendingTimers) {
+            clearTimeout(timer);
+        }
+        this._pendingTimers.clear();
+
+        if (this._boundClickListener) {
+            try {
+                document.removeEventListener('click', this._boundClickListener);
+            } catch {
+                // Ignore listener removal error
+            }
+            this._boundClickListener = null;
+        }
+
+        if (this._boundPopstateListener && typeof window !== 'undefined') {
+            try {
+                window.removeEventListener('popstate', this._boundPopstateListener);
+            } catch {
+                // Ignore listener removal error
+            }
+            this._boundPopstateListener = null;
+        }
+
+        if (this._boundStorageListener && typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+            try {
+                chrome.storage.onChanged.removeListener(this._boundStorageListener);
+            } catch {
+                // Ignore listener removal error
+            }
+            this._boundStorageListener = null;
+        }
+
+        if (this._boundMessageListener && typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+            try {
+                chrome.runtime.onMessage.removeListener(this._boundMessageListener);
+            } catch {
+                // Ignore listener removal error
+            }
+            this._boundMessageListener = null;
         }
     }
 
@@ -343,6 +486,11 @@ export class AlgoRecallOrchestrator {
                 if (this.state.highlightDebounceTimer) clearTimeout(this.state.highlightDebounceTimer);
                 this.state.highlightDebounceTimer = setTimeout(() => {
                     try {
+                        if (this._destroyed) return;
+                        if (!isExtensionContextValid()) {
+                            this.destroy();
+                            return;
+                        }
                         this.highlighter.applyHighlightsForCurrentPage();
 
                         // If client-side routing/hydration wiped out our elements, re-inject them
@@ -400,7 +548,11 @@ export class AlgoRecallOrchestrator {
             }
             if (areaName === 'local') {
                 if (changes.extensionSettings) {
-                    this.state.extensionSettings = { ...this.state.extensionSettings, ...changes.extensionSettings.newValue };
+                    if (changes.extensionSettings.newValue === undefined) {
+                        this.state.extensionSettings = { ...DEFAULT_EXTENSION_SETTINGS };
+                    } else {
+                        this.state.extensionSettings = { ...this.state.extensionSettings, ...changes.extensionSettings.newValue };
+                    }
                     const launcher = document.getElementById('algo-fsrs-launcher') as HTMLElement | null;
                     const container = document.getElementById('algo-fsrs-container') as HTMLElement | null;
                     if (launcher) {
@@ -454,11 +606,17 @@ export class AlgoRecallOrchestrator {
                 }
                 if (changes.whitelistedWebsites) {
                     const currentDomain = window.location.hostname;
-                    const whitelistedWebsites: Array<{ domain: string }> = (changes.whitelistedWebsites.newValue as Array<{ domain: string }>) || DEFAULT_WHITELISTED_WEBSITES;
-                    const isWhitelisted = whitelistedWebsites.some(site => currentDomain.includes(site.domain));
+                    const rawWhitelisted = changes.whitelistedWebsites.newValue;
+                    const whitelistedWebsites: Array<{ domain: string }> = Array.isArray(rawWhitelisted)
+                        ? rawWhitelisted
+                        : DEFAULT_WHITELISTED_WEBSITES;
+                    const isWhitelisted = whitelistedWebsites.some(
+                        (site) => site && typeof site.domain === 'string' && currentDomain.includes(site.domain)
+                    );
                     if (!isWhitelisted) {
                         this.highlighter.removeHighlighterUI();
                         this.tracker.removeUI?.();
+                        this.destroy();
                     } else {
                         if ((!document.getElementById('algo-tracker-host') || !document.getElementById('algo-fsrs-launcher')) && document.body) {
                             this.tracker.createUI();
@@ -538,7 +696,7 @@ export class AlgoRecallOrchestrator {
         try {
             Logger.debug('ContentScript', `Received message: ${request.action}`);
             if (request.action === "spa_url_changed") {
-                setTimeout(() => {
+                this._scheduleTrackedTimeout(() => {
                     try {
                         this.triggerAggressiveUIUpdate();
                     } catch (err) {
@@ -572,6 +730,11 @@ export class AlgoRecallOrchestrator {
      */
     triggerAggressiveUIUpdate(): void {
         try {
+            if (this._destroyed) return;
+            if (!isExtensionContextValid()) {
+                this.destroy();
+                return;
+            }
             this.state.lastCheckedUrl = window.location.href;
 
             if ((!document.getElementById('algo-tracker-host') || !document.getElementById('algo-fsrs-launcher')) && document.body) {
@@ -678,7 +841,19 @@ if (document.readyState === 'interactive' || document.readyState === 'complete')
 // Global Error Handlers for Content Script Isolation
 window.addEventListener('error', function (event: ErrorEvent) {
     try {
-        if (event.filename && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && event.filename.includes(chrome.runtime.id)) {
+        const filename = event.filename || '';
+        const message = event.message || '';
+        const isCurrentExtensionError =
+            isExtensionContextValid() && Boolean(filename) && filename.includes(chrome.runtime.id);
+        const isPostInvalidationExtensionError =
+            !isExtensionContextValid() &&
+            ((Boolean(INITIAL_RUNTIME_ID) && filename.includes(INITIAL_RUNTIME_ID)) ||
+                filename.startsWith('chrome-extension://') ||
+                filename.startsWith('moz-extension://') ||
+                filename.startsWith('safari-web-extension://') ||
+                message.includes('Extension context invalidated'));
+
+        if (isCurrentExtensionError || isPostInvalidationExtensionError) {
             Logger.error('ContentScript', 'Unhandled runtime error', { message: event.message, filename: event.filename, lineno: event.lineno, colno: event.colno, error: event.error });
         }
     } catch (err) {

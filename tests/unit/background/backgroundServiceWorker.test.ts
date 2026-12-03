@@ -102,14 +102,79 @@ describe('BackgroundServiceWorker', () => {
   });
 
   // ─── handleInstalled ──────────────────────────────────────────────────
-  it('opens welcome page on install', async () => {
+  it('opens welcome page and stamps schemaVersion on install', async () => {
+    (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
+      const data = {};
+      if (typeof cb === 'function') cb(data);
+      return Promise.resolve(data);
+    });
     await worker.handleInstalled({ reason: 'install' } as chrome.runtime.InstalledDetails);
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: expect.stringContaining('welcome.html') });
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({ schemaVersion: 1 });
   });
 
-  it('opens welcome page on update', async () => {
-    await worker.handleInstalled({ reason: 'update' } as chrome.runtime.InstalledDetails);
-    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: expect.stringContaining('welcome.html') });
+  it('does not open welcome page on update and runs migrations with previousVersion', async () => {
+    const store: Record<string, any> = {
+      notificationSettings: { enabled: false, sound: false }
+    };
+    (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
+      const data: Record<string, any> = {};
+      const keyList = Array.isArray(keys) ? keys : [keys];
+      for (const k of keyList) {
+        if (k in store) data[k] = store[k];
+      }
+      if (typeof cb === 'function') cb(data);
+      return Promise.resolve(data);
+    });
+    (chrome.storage.local.set as jest.Mock).mockImplementation((patch: any, cb?: any) => {
+      Object.assign(store, patch);
+      if (typeof cb === 'function') cb();
+      return Promise.resolve();
+    });
+
+    await worker.handleInstalled({ reason: 'update', previousVersion: '3.0' } as chrome.runtime.InstalledDetails);
+
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(store.schemaVersion).toBe(1);
+    expect(store.notificationSettings).toEqual(expect.objectContaining({
+      enabled: false,
+      sound: false,
+      frequency: expect.any(String),
+      requireInteraction: expect.any(Boolean)
+    }));
+  });
+
+  it('runStorageMigrations is idempotent when schemaVersion is already current', async () => {
+    (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
+      const data = { schemaVersion: 1, notificationSettings: { enabled: true } };
+      if (typeof cb === 'function') cb(data);
+      return Promise.resolve(data);
+    });
+
+    const version = await worker.runStorageMigrations('3.1');
+    expect(version).toBe(1);
+    expect(chrome.storage.local.set).not.toHaveBeenCalled();
+  });
+
+  it('handleUpdateAvailable reloads immediately when Pomodoro is idle and defers when running', async () => {
+    const reloadMock = jest.fn();
+    (chrome.runtime as any).reload = reloadMock;
+
+    (chrome.storage.local.get as jest.Mock).mockImplementationOnce((_keys: any, cb?: any) => {
+      const data = { pomodoroState: { state: 'idle' } };
+      if (typeof cb === 'function') cb(data);
+      return Promise.resolve(data);
+    });
+    await worker.handleUpdateAvailable({ version: '3.2' });
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+
+    (chrome.storage.local.get as jest.Mock).mockImplementationOnce((_keys: any, cb?: any) => {
+      const data = { pomodoroState: { state: 'running' } };
+      if (typeof cb === 'function') cb(data);
+      return Promise.resolve(data);
+    });
+    await worker.handleUpdateAvailable({ version: '3.2' });
+    expect(reloadMock).toHaveBeenCalledTimes(1);
   });
 
   it('sends test notification on other install reasons', async () => {

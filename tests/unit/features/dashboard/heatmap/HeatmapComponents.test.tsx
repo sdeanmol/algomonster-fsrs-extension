@@ -205,14 +205,14 @@ describe('Heatmap Preact Components', () => {
 
             yearSelect.value = pastYear;
             yearSelect.dispatchEvent(new Event('change', { bubbles: true }));
-            await Promise.resolve();
+            await new Promise((r) => setTimeout(r, 50));
 
             expect(monthSelect.value).toBe('03');
             expect(daySelect.value).toBe('15');
 
             monthSelect.value = '07';
             monthSelect.dispatchEvent(new Event('change', { bubbles: true }));
-            await Promise.resolve();
+            await new Promise((r) => setTimeout(r, 50));
 
             expect(daySelect.value).toBe('08');
         });

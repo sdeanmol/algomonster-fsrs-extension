@@ -23,6 +23,7 @@ import FsrsScheduler from './scheduler/fsrsScheduler';
 import { interleaveDueCards } from '@tracker/scheduler/queueInterleaver';
 import { Logger } from '@common/logger';
 import { Markdown } from '@common/markdown';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import { Notifier } from '../../content/notifications';
 import {
     getOrCreateTrackerHost,
@@ -32,6 +33,9 @@ import {
 } from '../../content/utils';
 
 declare const jest: any;
+
+const isExtensionContextValid = (): boolean =>
+    typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
 
 // Synchronous rendering configurations for test environments
 const origRaf = options.requestAnimationFrame;
@@ -218,7 +222,7 @@ export const TrackerFloatingLauncher: FunctionalComponent<TrackerFloatingLaunche
             onKeyDown={onKeyDown}
             onContextMenu={onContextMenu}
         >
-            <svg class="launcher-svg" viewBox="0 0 24 24" style={{ width: '26px', height: '26px', stroke: 'currentColor', fill: 'none', strokeWidth: 2 }}>
+            <svg class="algo-launcher-svg" viewBox="0 0 24 24" style={{ width: '26px', height: '26px', stroke: 'currentColor', fill: 'none', strokeWidth: 2 }}>
                 <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-2.5 2.5C6 22 4 19.5 4 17c0-1.5 1-2.5 1-3.5 0-1-1-2-1-3.5 0-2.5 2-5 5.5-6z"></path>
                 <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 2.5 2.5C18 22 20 19.5 20 17c0-1.5-1-2.5-1-3.5 0-1 1-2 1-3.5 0-2.5-2-5-5.5-6z"></path>
                 <path d="M12 8h2M12 12h3M12 16h2M10 8h2M9 12h3M10 16h2"></path>
@@ -1959,6 +1963,9 @@ export class Tracker {
     /** Keys of drafts currently being deleted so immediate refreshWidgetState ignores stale storage reads. */
     _pendingDeletedDraftKeys: Set<string>;
 
+    /** Once-per-instance guard so stale-context refresh notices do not spam toasts. */
+    private staleContextNotified: boolean = false;
+
     /**
      * Initializes default widget state and binds callback handlers.
      */
@@ -2096,6 +2103,7 @@ export class Tracker {
     saveCards(): void {
         const logger = getLogger();
         try {
+            if (!isExtensionContextValid() || !chrome.storage?.local) return;
             if (logger) logger.info('Tracker', `Saving ${this.state.cards.length} FSRS cards to storage`);
             chrome.storage.local.set({ fsrsCards: this.state.cards }, () => {
                 try {
@@ -2123,6 +2131,7 @@ export class Tracker {
     logReviewActivity(): void {
         const logger = getLogger();
         try {
+            if (!isExtensionContextValid() || !chrome.storage?.local) return;
             chrome.storage.local.get(['fsrsActivity'], (result: StorageData & { fsrsActivity?: Record<string, number> }) => {
                 try {
                     if (chrome.runtime.lastError) {
@@ -2166,10 +2175,13 @@ export class Tracker {
      */
     refreshWidgetState(): void {
         try {
-            if (!chrome.runtime?.id) {
-                const logger = getLogger();
-                if (logger) {
-                    logger.warn('Tracker', 'Extension context invalidated. Ignoring refresh.');
+            if (!isExtensionContextValid()) {
+                if (!this.staleContextNotified) {
+                    this.staleContextNotified = true;
+                    const logger = getLogger();
+                    if (logger) {
+                        logger.warn('Tracker', 'Extension context invalidated. Ignoring refresh.');
+                    }
                     const notifier = (this.notifier as any) || (getAlgoRecallGlobal() as any)?.Notifier || Notifier;
                     if (notifier?.showPageNotification) {
                         notifier.showPageNotification('AlgoRecall Notice', 'Extension updated. Please refresh the page.', 'test');
@@ -2177,6 +2189,7 @@ export class Tracker {
                 }
                 return;
             }
+            this.staleContextNotified = false;
 
             // Reset to default edit view on SPA navigation
             this._cleanupReviewKeyboard();
@@ -2255,6 +2268,7 @@ export class Tracker {
                         const isNewCardSlot = this.activeCardId === '__new__';
                         const draftKey = getDraftKey(targetCleanUrl, isNewCardSlot);
                         const refreshGen = ++this._draftRefreshGeneration;
+                        if (!isExtensionContextValid() || !chrome.storage?.local) return;
                         chrome.storage.local.get(['approachDrafts'], (res: { approachDrafts?: Record<string, DraftEntry | string> }) => {
                             try {
                                 if (chrome.runtime.lastError) {
@@ -2418,7 +2432,12 @@ export class Tracker {
                 }
             }
 
-            render(<TrackerApp tracker={this} />, host);
+            render(
+                <ErrorBoundary name="TrackerApp" compact fallbackTitle="Tracker unavailable">
+                    <TrackerApp tracker={this} />
+                </ErrorBoundary>,
+                host
+            );
             this.isMounted = true;
 
             try {
@@ -2800,9 +2819,10 @@ export class Tracker {
                 ...(this.state.extensionSettings || {}),
                 hideTagsDuringReview: enabled
             };
-            if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+            if (isExtensionContextValid() && chrome.storage?.local) {
                 chrome.storage.local.get(['extensionSettings'], (res: StorageData) => {
                     try {
+                        if (!isExtensionContextValid() || !chrome.storage?.local) return;
                         const nextSettings: ExtensionSettings = {
                             ...(res?.extensionSettings || {}),
                             hideTagsDuringReview: enabled
@@ -2847,7 +2867,7 @@ export class Tracker {
      */
     showReviewFeedback(rating?: number, preConfidence?: 1 | 2 | 3 | null): void {
         try {
-            if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+            if (!isExtensionContextValid() || !chrome.storage?.local) return;
             chrome.storage.local.get(['fsrsActivity', 'dailyGoalTarget'], (res: StorageData & { dailyGoalTarget?: number }) => {
                 try {
                     const activity = (res?.fsrsActivity || {}) as Record<string, number>;
@@ -3088,12 +3108,13 @@ export class Tracker {
                     this.state.cards[index].mentalModel = this.currentMentalModel.trim();
                     this.saveCards();
                 }
+                if (!isExtensionContextValid() || typeof chrome.runtime.sendMessage !== 'function') return;
                 chrome.runtime.sendMessage({
                     action: "open_fullscreen_editor",
                     url: targetCleanUrl,
                     cardId: existingId
                 }, () => {
-                    if (chrome.runtime.lastError) {
+                    if (chrome.runtime?.lastError) {
                         const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
                         Logger.error('Tracker', `Chrome runtime error sending open_fullscreen_editor message: ${errorMessage}`, { error: chrome.runtime.lastError });
                     }
@@ -3103,6 +3124,7 @@ export class Tracker {
                 const draftKey = getDraftKey(targetCleanUrl, isNewCardSlot);
                 void this.flushPendingDraftSave().then(() => {
                     try {
+                        if (!isExtensionContextValid() || typeof chrome.runtime.sendMessage !== 'function') return;
                         chrome.runtime.sendMessage({
                             action: "open_fullscreen_editor",
                             url: targetCleanUrl,
@@ -3110,7 +3132,7 @@ export class Tracker {
                             draftKey,
                             ...(isNewCardSlot ? { cardId: '__new__' } : {})
                         }, () => {
-                            if (chrome.runtime.lastError) {
+                            if (chrome.runtime?.lastError) {
                                 const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
                                 Logger.error('Tracker', `Chrome runtime error sending open_fullscreen_editor message: ${errorMessage}`, { error: chrome.runtime.lastError });
                             }

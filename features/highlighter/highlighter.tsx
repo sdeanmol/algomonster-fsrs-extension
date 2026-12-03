@@ -24,10 +24,14 @@ import { h, Fragment, render, ComponentChildren, VNode, JSX } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { Logger } from '@common/logger';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import { cleanUrl, normalizeDraftUrl, extractDraftBaseUrl, getMeaningfulDraftEntries, getDraftKey, updateApproachDrafts } from '@common/utils/cardUtils';
 import { HighlightMark, DOMMeta, ExtensionSettings, BookmarkItem, Card } from '../../types/domain';
 import { DEFAULT_EXTENSION_SETTINGS, DEFAULT_PALETTES, DEFAULT_HIGHLIGHT_COLOR } from '../common/constants';
 import { Utils } from '../../content/utils';
+
+const isExtensionContextValid = (): boolean =>
+    typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
 
 function safeFlushSync(fn: () => void): void {
     try {
@@ -572,6 +576,11 @@ export class Highlighter {
     isHighlighterListenersBound: boolean = false;
     /** Active annotation type ('highlight' or 'underline') for new marks. */
     activeType: string = 'highlight';
+    private boundPointerUpHandler: ((e: MouseEvent) => void) | null = null;
+    private boundMouseMoveHandler: ((e: MouseEvent) => void) | null = null;
+    private boundKeyUpHandler: ((e: KeyboardEvent) => void) | null = null;
+    private mouseMoveRafId: number | null = null;
+    private pendingMouseMoveEvent: { clientX: number; clientY: number; target: EventTarget | null } | null = null;
     /** Declarative state governing tooltip visibility, position, theme, and content. */
     tooltipState: {
         visible: boolean;
@@ -677,6 +686,30 @@ export class Highlighter {
             if (currentActiveHighlighter === this) {
                 currentActiveHighlighter = null;
             }
+            if (this.state.hideTooltipTimer) {
+                clearTimeout(this.state.hideTooltipTimer);
+                this.state.hideTooltipTimer = null;
+            }
+            if (this.mouseMoveRafId !== null && typeof cancelAnimationFrame === 'function') {
+                cancelAnimationFrame(this.mouseMoveRafId);
+                this.mouseMoveRafId = null;
+            }
+            this.pendingMouseMoveEvent = null;
+
+            if (this.boundPointerUpHandler) {
+                window.removeEventListener('pointerup', this.boundPointerUpHandler, true);
+                this.boundPointerUpHandler = null;
+            }
+            if (this.boundMouseMoveHandler) {
+                window.removeEventListener('mousemove', this.boundMouseMoveHandler);
+                this.boundMouseMoveHandler = null;
+            }
+            if (this.boundKeyUpHandler) {
+                window.removeEventListener('keyup', this.boundKeyUpHandler);
+                this.boundKeyUpHandler = null;
+            }
+            this.isHighlighterListenersBound = false;
+
             const host = (this.utils?.getOrCreateHighlighterHost || (Utils as any).getOrCreateHighlighterHost)?.();
             if (host) {
                 render(null, host);
@@ -697,9 +730,9 @@ export class Highlighter {
     bindEvents(): void {
         try {
             // 1. Text Selection Logic (For NEW highlights)
-            window.addEventListener('pointerup', (e: MouseEvent) => {
+            this.boundPointerUpHandler = (e: MouseEvent) => {
                 try {
-                    if (currentActiveHighlighter && currentActiveHighlighter !== this) return;
+                    if (currentActiveHighlighter !== this) return;
                     const showPopup = this.state.extensionSettings?.showMarkerPopup !== false;
                     if (!showPopup) return;
 
@@ -751,12 +784,13 @@ export class Highlighter {
                     const errorMessage = err instanceof Error ? err.message : String(err);
                     Logger.error('Highlighter', `Error in pointerup event handler: ${errorMessage}`, { err });
                 }
-            }, true);
+            };
+            window.addEventListener('pointerup', this.boundPointerUpHandler, true);
 
             // 2. Hover Detection Logic (For EXISTING highlights)
-            window.addEventListener('mousemove', (e: MouseEvent) => {
+            const processMouseMove = (evt: { clientX: number; clientY: number; target: EventTarget | null }) => {
                 try {
-                    if (currentActiveHighlighter && currentActiveHighlighter !== this) return;
+                    if (currentActiveHighlighter !== this) return;
                     const showPopup = this.state.extensionSettings?.showMarkerPopup !== false;
                     if (!showPopup) return;
 
@@ -769,7 +803,7 @@ export class Highlighter {
                         return;
                     }
 
-                    const target = e.target as HTMLElement | null;
+                    const target = evt.target as HTMLElement | null;
                     if (target && typeof target.closest === 'function' && (target.closest('#algo-highlight-tooltip') || target.closest('#algo-fsrs-container'))) {
                         if (this.state.hideTooltipTimer) {
                             clearTimeout(this.state.hideTooltipTimer);
@@ -782,12 +816,12 @@ export class Highlighter {
                     if (selection && !selection.isCollapsed && selection.toString().trim() !== '') return;
 
                     let foundMark: { markId: string; range: Range; color: string } | null = null;
-                    if (this.state.activeMarkRanges) {
+                    if (this.state.activeMarkRanges && this.state.activeMarkRanges.length > 0) {
                         for (const item of this.state.activeMarkRanges) {
                             const rects = item.range.getClientRects();
                             for (let i = 0; i < rects.length; i++) {
                                 const r = rects[i];
-                                if (e.clientX >= r.left - 5 && e.clientX <= r.right + 5 && e.clientY >= r.top - 5 && e.clientY <= r.bottom + 5) {
+                                if (evt.clientX >= r.left - 5 && evt.clientX <= r.right + 5 && evt.clientY >= r.top - 5 && evt.clientY <= r.bottom + 5) {
                                     foundMark = item;
                                     break;
                                 }
@@ -806,7 +840,7 @@ export class Highlighter {
                             this.state.hoveredMarkId = foundMark.markId;
                             this.renderTooltipColors(this.state.hoveredMarkId, foundMark.color);
                             const r = foundMark.range.getBoundingClientRect();
-                            this.positionTooltip(e.clientX + window.scrollX + 15, e.clientY + window.scrollY, r.top + window.scrollY);
+                            this.positionTooltip(evt.clientX + window.scrollX + 15, evt.clientY + window.scrollY, r.top + window.scrollY);
                         }
                     } else {
                         if (this.state.hoveredMarkId !== null && !this.state.hideTooltipTimer) {
@@ -826,12 +860,34 @@ export class Highlighter {
                     const errorMessage = err instanceof Error ? err.message : String(err);
                     Logger.error('Highlighter', `Error in mousemove event handler: ${errorMessage}`, { err });
                 }
-            });
+            };
+
+            this.boundMouseMoveHandler = (e: MouseEvent) => {
+                if (currentActiveHighlighter !== this) return;
+                if ((!this.state.activeMarkRanges || this.state.activeMarkRanges.length === 0) && this.state.hoveredMarkId === null) {
+                    return;
+                }
+                this.pendingMouseMoveEvent = { clientX: e.clientX, clientY: e.clientY, target: e.target };
+                if (this.mouseMoveRafId !== null) return;
+                if (typeof requestAnimationFrame === 'function') {
+                    this.mouseMoveRafId = requestAnimationFrame(() => {
+                        this.mouseMoveRafId = null;
+                        const evt = this.pendingMouseMoveEvent;
+                        this.pendingMouseMoveEvent = null;
+                        if (evt) processMouseMove(evt);
+                    });
+                } else {
+                    const evt = this.pendingMouseMoveEvent;
+                    this.pendingMouseMoveEvent = null;
+                    if (evt) processMouseMove(evt);
+                }
+            };
+            window.addEventListener('mousemove', this.boundMouseMoveHandler);
 
             // Fallback for keyboard selection shifts
-            window.addEventListener('keyup', (e: KeyboardEvent) => {
+            this.boundKeyUpHandler = (e: KeyboardEvent) => {
                 try {
-                    if (currentActiveHighlighter && currentActiveHighlighter !== this) return;
+                    if (currentActiveHighlighter !== this) return;
                     if (e.key === 'Shift' || e.key.startsWith('Arrow')) {
                         this.handleTextSelection();
                     }
@@ -839,7 +895,8 @@ export class Highlighter {
                     const errorMessage = err instanceof Error ? err.message : String(err);
                     Logger.error('Highlighter', `Error in keyup event handler: ${errorMessage}`, { err });
                 }
-            });
+            };
+            window.addEventListener('keyup', this.boundKeyUpHandler);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Highlighter', `Error binding events: ${errorMessage}`, { err });
@@ -1131,33 +1188,35 @@ export class Highlighter {
 
             safeFlushSync(() => {
                 render(
-                    <HighlighterTooltipView
-                        renderCount={this.tooltipState.renderCount}
-                        visible={this.tooltipState.visible}
-                        left={this.tooltipState.left}
-                        top={this.tooltipState.top}
-                        caretLeft={this.tooltipState.caretLeft}
-                        isCaretBottom={this.tooltipState.isCaretBottom}
-                        theme={this.tooltipState.theme}
-                        pickerOpen={this.tooltipState.pickerOpen}
-                        existingMarkId={existingMarkId}
-                        currentColor={currentColor}
-                        activeType={this.activeType}
-                        paletteColors={paletteColors}
-                        defaultHighlightColor={defaultHighlightColor}
-                        mark={existingMark}
-                        onSelectType={handleSelectType}
-                        onSelectColor={handleSelectColor}
-                        onColorInput={handleColorInput}
-                        onColorChange={handleColorChange}
-                        onColorBlur={handleColorBlur}
-                        onCacheSelection={handleCacheSelection}
-                        onDelete={handleDelete}
-                        onSaveCategory={handleSaveCategory}
-                        onSaveNote={handleSaveNote}
-                        onLinkCard={handleLinkCard}
-                        onCreateRetrievalCue={handleCreateRetrievalCue}
-                    />,
+                    <ErrorBoundary name="HighlighterTooltipView" compact fallbackTitle="Highlighter unavailable">
+                        <HighlighterTooltipView
+                            renderCount={this.tooltipState.renderCount}
+                            visible={this.tooltipState.visible}
+                            left={this.tooltipState.left}
+                            top={this.tooltipState.top}
+                            caretLeft={this.tooltipState.caretLeft}
+                            isCaretBottom={this.tooltipState.isCaretBottom}
+                            theme={this.tooltipState.theme}
+                            pickerOpen={this.tooltipState.pickerOpen}
+                            existingMarkId={existingMarkId}
+                            currentColor={currentColor}
+                            activeType={this.activeType}
+                            paletteColors={paletteColors}
+                            defaultHighlightColor={defaultHighlightColor}
+                            mark={existingMark}
+                            onSelectType={handleSelectType}
+                            onSelectColor={handleSelectColor}
+                            onColorInput={handleColorInput}
+                            onColorChange={handleColorChange}
+                            onColorBlur={handleColorBlur}
+                            onCacheSelection={handleCacheSelection}
+                            onDelete={handleDelete}
+                            onSaveCategory={handleSaveCategory}
+                            onSaveNote={handleSaveNote}
+                            onLinkCard={handleLinkCard}
+                            onCreateRetrievalCue={handleCreateRetrievalCue}
+                        />
+                    </ErrorBoundary>,
                     host
                 );
             });
@@ -1179,7 +1238,9 @@ export class Highlighter {
             const markIndex = this.state.marks.findIndex((m: HighlightMark) => (m.id || m.createdAt.toString()) === markId);
             if (markIndex > -1) {
                 this.state.marks[markIndex].category = category;
-                chrome.storage.local.set({ marks: this.state.marks });
+                if (isExtensionContextValid() && chrome.storage?.local) {
+                    chrome.storage.local.set({ marks: this.state.marks });
+                }
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1212,6 +1273,7 @@ export class Highlighter {
             const clean = cleanUrl(window.location.href);
             const appendText = buildSnippet(mark);
 
+            if (!isExtensionContextValid() || !chrome.storage?.local) return;
             chrome.storage.local.get(['fsrsCards', 'approachDrafts'], (result: { fsrsCards?: Card[]; approachDrafts?: Record<string, ApproachDraft | string> }) => {
                 try {
                     const lastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
@@ -1259,6 +1321,7 @@ export class Highlighter {
                             if (stateCard) stateCard.approach = targetCard.approach;
                         }
 
+                        if (!isExtensionContextValid() || !chrome.storage?.local) return;
                         chrome.storage.local.set({ fsrsCards: cards }, () => {
                             try {
                                 const setLastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
@@ -1377,7 +1440,9 @@ export class Highlighter {
             this.state.extensionSettings.defaultHighlightColor = newColor;
             const recent = this.state.extensionSettings.recentColors || [];
             this.state.extensionSettings.recentColors = [newColor, ...recent.filter((c: string) => c !== newColor)].slice(0, 4);
-            chrome.storage.local.set({ extensionSettings: this.state.extensionSettings });
+            if (isExtensionContextValid() && chrome.storage?.local) {
+                chrome.storage.local.set({ extensionSettings: this.state.extensionSettings });
+            }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Highlighter', `Error updating recent colors with ${newColor}: ${errorMessage}`, { newColor, err });
@@ -1460,10 +1525,12 @@ export class Highlighter {
                 });
             }
 
-            chrome.storage.local.set({
-                marks: this.state.marks,
-                bookmarks: this.state.bookmarks
-            });
+            if (isExtensionContextValid() && chrome.storage?.local) {
+                chrome.storage.local.set({
+                    marks: this.state.marks,
+                    bookmarks: this.state.bookmarks
+                });
+            }
 
             const isPickerOpen = Boolean(this.state.isColorPickerOpen || this.tooltipState.pickerOpen);
             if (!isPickerOpen) this.hideTooltip();
@@ -1491,7 +1558,9 @@ export class Highlighter {
             const markIndex = this.state.marks.findIndex((m: HighlightMark) => (m.id || m.createdAt.toString()) === markId);
             if (markIndex > -1) {
                 this.state.marks[markIndex].color = newColor;
-                chrome.storage.local.set({ marks: this.state.marks });
+                if (isExtensionContextValid() && chrome.storage?.local) {
+                    chrome.storage.local.set({ marks: this.state.marks });
+                }
                 this.applyHighlightsForCurrentPage();
                 if (!this.state.isColorPickerOpen) {
                     this.renderTooltipColors(markId, newColor);

@@ -93,4 +93,64 @@ describe('AlgoRecallOrchestrator (Content Script)', () => {
     orchestrator.applyThemeClass();
     expect(launcher.classList.contains('light-theme')).toBe(false);
   });
+
+  it('handles malformed non-array whitelistedWebsites in init() without throwing', async () => {
+    const trackerCreateSpy = jest.spyOn(orchestrator.tracker, 'createUI').mockImplementation(() => {});
+    const highlighterCreateSpy = jest.spyOn(orchestrator.highlighter, 'createHighlighterUI').mockImplementation(() => {});
+
+    jest.spyOn(chrome.storage.local, 'get').mockImplementation((_keys: any, callback: any) => {
+      callback({
+        whitelistedWebsites: { bad: true } as any,
+        fsrsCards: []
+      });
+    });
+
+    await expect(orchestrator.init()).resolves.toBeUndefined();
+    expect(trackerCreateSpy).toHaveBeenCalled();
+    expect(highlighterCreateSpy).toHaveBeenCalled();
+  });
+
+  it('destroy() disconnects domObserver and removes document, window, and chrome listeners', async () => {
+    const docRemoveSpy = jest.spyOn(document, 'removeEventListener');
+    const winRemoveSpy = jest.spyOn(window, 'removeEventListener');
+    const storageRemoveSpy = jest.spyOn(chrome.storage.onChanged, 'removeListener');
+    const runtimeRemoveSpy = jest.spyOn(chrome.runtime.onMessage, 'removeListener');
+
+    jest.spyOn(chrome.storage.local, 'get').mockImplementation((_keys: any, callback: any) => {
+      callback({
+        whitelistedWebsites: [{ domain: 'algo.monster' }],
+        fsrsCards: []
+      });
+    });
+
+    await orchestrator.init();
+    const disconnectSpy = jest.spyOn(orchestrator.domObserver!, 'disconnect');
+
+    orchestrator.destroy();
+
+    expect(disconnectSpy).toHaveBeenCalled();
+    expect(orchestrator.domObserver).toBeNull();
+    expect(docRemoveSpy).toHaveBeenCalledWith('click', expect.any(Function));
+    expect(winRemoveSpy).toHaveBeenCalledWith('popstate', expect.any(Function));
+    expect(storageRemoveSpy).toHaveBeenCalledWith(expect.any(Function));
+    expect(runtimeRemoveSpy).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  it('calls destroy() when current domain is un-whitelisted via handleStorageChanged', async () => {
+    jest.spyOn(chrome.storage.local, 'get').mockImplementation((_keys: any, callback: any) => {
+      callback({
+        whitelistedWebsites: [{ domain: 'algo.monster' }],
+        fsrsCards: []
+      });
+    });
+
+    await orchestrator.init();
+    const destroySpy = jest.spyOn(orchestrator, 'destroy');
+
+    orchestrator.handleStorageChanged({
+      whitelistedWebsites: { newValue: [{ domain: 'leetcode.com' }] }
+    }, 'local');
+
+    expect(destroySpy).toHaveBeenCalledTimes(1);
+  });
 });

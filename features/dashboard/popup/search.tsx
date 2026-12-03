@@ -22,6 +22,7 @@ import { DashboardComponent, DashboardCoordinator } from './DashboardComponent';
 import { Card, StorageData, TagEntry } from '../../../types/domain';
 import { TagRegistry } from '../../common/tags/tagRegistry';
 import { MultiSelect, MultiSelectOption } from '../../common/ui/components/MultiSelect';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import { SEARCH_DEBOUNCE_MS, SEARCH_MAX_RESULTS } from '../../common/constants';
 
 function safeFlushSync(fn: () => void): void {
@@ -494,7 +495,12 @@ export class QuickSearchComponent extends DashboardComponent {
     render(container?: HTMLElement | null): void {
         const root = container || this.container || (typeof document !== 'undefined' ? document.getElementById('root') : null);
         if (!root) return;
-        render(<QuickSearchApp component={this} />, root);
+        render(
+            <ErrorBoundary name="QuickSearchApp" compact fallbackTitle="Quick search unavailable">
+                <QuickSearchApp component={this} />
+            </ErrorBoundary>,
+            root
+        );
     }
 
     /**

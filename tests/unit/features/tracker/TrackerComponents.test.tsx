@@ -50,7 +50,7 @@ describe('Tracker Preact Components', () => {
             expect(launcher?.getAttribute('aria-label')).toBe('Open AlgoRecall Tracker');
             expect(launcher?.getAttribute('aria-expanded')).toBe('false');
 
-            const svg = container.querySelector('svg.launcher-svg');
+            const svg = container.querySelector('svg.algo-launcher-svg');
             expect(svg).toBeTruthy();
 
             (launcher as HTMLElement).click();
@@ -59,7 +59,7 @@ describe('Tracker Preact Components', () => {
     });
 
     describe('TrackerHeader', () => {
-        it('renders title, minimize button, and close button', () => {
+        it('renders title and close button', () => {
             const onMinimize = jest.fn();
             const onClose = jest.fn();
             render(
@@ -71,12 +71,7 @@ describe('Tracker Preact Components', () => {
             );
 
             expect(container.textContent).toContain('AlgoRecall Tracker');
-
-            const minBtn = container.querySelector('#fsrs-min-btn') as HTMLElement;
-            expect(minBtn).toBeTruthy();
-            expect(minBtn?.getAttribute('aria-label')).toBe('Minimize');
-            minBtn.click();
-            expect(onMinimize).toHaveBeenCalledTimes(1);
+            expect(container.querySelector('#fsrs-min-btn')).toBeNull();
 
             const closeBtn = container.querySelector('#fsrs-close-btn') as HTMLElement;
             expect(closeBtn).toBeTruthy();

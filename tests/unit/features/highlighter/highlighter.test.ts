@@ -1283,4 +1283,57 @@ describe('Highlighter Component', () => {
     expect(setPayload.fsrsCards[0].approach).toContain('{{c1::monotonic stack}}');
   });
 
+  it('removeHighlighterUI() removes window pointerup, mousemove, and keyup listeners', () => {
+    const winRemoveSpy = jest.spyOn(window, 'removeEventListener');
+
+    highlighter.createHighlighterUI();
+    highlighter.removeHighlighterUI();
+
+    expect(winRemoveSpy).toHaveBeenCalledWith('pointerup', expect.any(Function), true);
+    expect(winRemoveSpy).toHaveBeenCalledWith('mousemove', expect.any(Function));
+    expect(winRemoveSpy).toHaveBeenCalledWith('keyup', expect.any(Function));
+  });
+
+  it('throttles mousemove getClientRects() via requestAnimationFrame and early-exits when activeMarkRanges is empty', () => {
+    const getClientRectsSpy = jest.fn(() => []);
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const origRaf = window.requestAnimationFrame;
+    const origCancelRaf = window.cancelAnimationFrame;
+
+    window.requestAnimationFrame = jest.fn((cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    }) as any;
+    window.cancelAnimationFrame = jest.fn() as any;
+
+    try {
+      highlighter.createHighlighterUI();
+
+      // Early exit when activeMarkRanges is empty: no rAF scheduled
+      highlighter.state.activeMarkRanges = [];
+      for (let i = 0; i < 10; i++) {
+        window.dispatchEvent(new MouseEvent('mousemove', { clientX: 50, clientY: 50 }));
+      }
+      expect(rafCallbacks.length).toBe(0);
+
+      // With activeMarkRanges present: burst of 20 mousemoves schedules only 1 rAF
+      highlighter.state.activeMarkRanges = [
+        { markId: 'm1', color: '#f1c40f', range: { getClientRects: getClientRectsSpy } as any }
+      ];
+      for (let i = 0; i < 20; i++) {
+        window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + i, clientY: 100 }));
+      }
+      expect(rafCallbacks.length).toBe(1);
+      expect(getClientRectsSpy).not.toHaveBeenCalled();
+
+      // Flushing the single rAF invokes getClientRects() once
+      rafCallbacks[0](16);
+      expect(getClientRectsSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.requestAnimationFrame = origRaf;
+      window.cancelAnimationFrame = origCancelRaf;
+      highlighter.removeHighlighterUI();
+    }
+  });
+
 });

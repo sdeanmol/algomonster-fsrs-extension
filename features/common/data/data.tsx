@@ -9,6 +9,7 @@ import { TagInput } from '../utils/tagInput';
 import { MultiSelect, MultiSelectOption } from '../ui/components/MultiSelect';
 import { Toast } from '../ui/components/Toast';
 import { PLATFORM_NAMES, MONTH_NAMES } from '../constants';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 /**
  * @file Full Problem Pattern Database Table and Management Dashboard
@@ -1906,7 +1907,12 @@ export function initDataDashboard(): void {
     try {
         const root = document.getElementById('root');
         if (root) {
-            render(<DataApp />, root);
+            render(
+                <ErrorBoundary name="DataApp" fallbackTitle="Failed to load Problem Database">
+                    <DataApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('DataDashboard', 'Error instantiating Data Dashboard UI', err);

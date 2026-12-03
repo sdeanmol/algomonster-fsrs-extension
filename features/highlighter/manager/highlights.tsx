@@ -23,6 +23,7 @@ import { HighlightMark, BookmarkItem, StorageData } from '../../../types/domain'
 import { BROWSER_CONFIG } from '../../common/browserConfig';
 import { ActionService } from '@common/services/actionService';
 import { MultiSelect, MultiSelectOption } from '../../common/ui/components/MultiSelect';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 function safeFlushSync(fn: () => void): void {
     try {
@@ -687,7 +688,12 @@ export class HighlightsManager {
             const root = (typeof document !== 'undefined' ? document.getElementById('root') : null) || (typeof document !== 'undefined' ? document.body : null);
             if (root) {
                 safeFlushSync(() => {
-                    render(<HighlightsManagerApp manager={this} />, root);
+                    render(
+                        <ErrorBoundary name="HighlightsManagerApp" fallbackTitle="Failed to load Highlights Manager">
+                            <HighlightsManagerApp manager={this} />
+                        </ErrorBoundary>,
+                        root
+                    );
                 });
             }
 
@@ -728,7 +734,12 @@ export class HighlightsManager {
                         const root = document.getElementById('root') || document.body;
                         if (root) {
                             safeFlushSync(() => {
-                                render(<HighlightsManagerApp manager={this} />, root);
+                                render(
+                        <ErrorBoundary name="HighlightsManagerApp" fallbackTitle="Failed to load Highlights Manager">
+                            <HighlightsManagerApp manager={this} />
+                        </ErrorBoundary>,
+                        root
+                    );
                             });
                         }
                     }
@@ -758,7 +769,12 @@ export class HighlightsManager {
                 const root = document.getElementById('root') || document.body;
                 if (root) {
                     safeFlushSync(() => {
-                        render(<HighlightsManagerApp manager={this} />, root);
+                        render(
+                        <ErrorBoundary name="HighlightsManagerApp" fallbackTitle="Failed to load Highlights Manager">
+                            <HighlightsManagerApp manager={this} />
+                        </ErrorBoundary>,
+                        root
+                    );
                     });
                 }
             }
@@ -779,7 +795,12 @@ export class HighlightsManager {
                 const root = document.getElementById('root') || document.body;
                 if (root) {
                     safeFlushSync(() => {
-                        render(<HighlightsManagerApp manager={this} />, root);
+                        render(
+                        <ErrorBoundary name="HighlightsManagerApp" fallbackTitle="Failed to load Highlights Manager">
+                            <HighlightsManagerApp manager={this} />
+                        </ErrorBoundary>,
+                        root
+                    );
                     });
                 }
             }
@@ -827,7 +848,12 @@ export class HighlightsManager {
                 const root = document.getElementById('root') || document.body;
                 if (root) {
                     safeFlushSync(() => {
-                        render(<HighlightsManagerApp manager={this} />, root);
+                        render(
+                        <ErrorBoundary name="HighlightsManagerApp" fallbackTitle="Failed to load Highlights Manager">
+                            <HighlightsManagerApp manager={this} />
+                        </ErrorBoundary>,
+                        root
+                    );
                     });
                 }
             }

@@ -1,4 +1,5 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import { Notifier } from '../../../../content/notifications';
 
 jest.mock('../../../../features/common/utils/cardUtils', () => {
   const actual = jest.requireActual('../../../../features/common/utils/cardUtils') as Record<string, any>;
@@ -1360,6 +1361,30 @@ describe('Tracker Floating Widget', () => {
         expect.objectContaining({ approach: 'Auto-saved draft' })
       );
       expect(tracker.state.cards).toHaveLength(0);
+    });
+
+    it('deduplicates stale-tab toast across repeated refreshWidgetState calls when extension context is invalidated', () => {
+      const showNotificationSpy = jest.spyOn(Notifier, 'showPageNotification').mockImplementation(() => {});
+
+      const originalId = chrome.runtime.id;
+      Object.defineProperty(chrome.runtime, 'id', { value: undefined, configurable: true });
+
+      try {
+        expect(() => {
+          tracker.refreshWidgetState();
+          tracker.refreshWidgetState();
+          tracker.refreshWidgetState();
+        }).not.toThrow();
+
+        expect(showNotificationSpy).toHaveBeenCalledTimes(1);
+        expect(showNotificationSpy).toHaveBeenCalledWith(
+          'AlgoRecall Notice',
+          'Extension updated. Please refresh the page.',
+          'test'
+        );
+      } finally {
+        Object.defineProperty(chrome.runtime, 'id', { value: originalId, configurable: true });
+      }
     });
   });
 });

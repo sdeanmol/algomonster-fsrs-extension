@@ -1416,5 +1416,44 @@ describe('backupManager', () => {
       expect(setArg.marks[0].url).toBe('https://leetcode.com/problems/sparse');
       expect(setArg.marks[0].u).toBeUndefined();
     });
+
+    it('routes uncompressed V2 NDJSON starting with { to NDJSON import instead of importLegacy', async () => {
+      const nonFooterLines = [
+        JSON.stringify({ type: 'header', data: { version: 2, timestamp: 1, counts: { pages: 1, cards: 1 } } }),
+        JSON.stringify({ type: 'page', data: { id: 1, url: 'https://algo.monster/problems/v2', title: 'V2 Problem', icon: '' } }),
+        JSON.stringify({ type: 'card', data: { id: 'c-v2', u: 1, tags: [] } })
+      ];
+      const hasher = new Fnv1aHasher();
+      for (const line of nonFooterLines) {
+        hasher.update(line + '\n');
+      }
+      const footer = JSON.stringify({ type: 'footer', data: { checksum: hasher.digest(), count: nonFooterLines.length } });
+      const ndjson = [...nonFooterLines, footer].join('\n') + '\n';
+
+      const spyLegacy = jest.spyOn(BackupManager, 'importLegacy');
+      const onStatus = jest.fn();
+      await BackupManager.importBackup(makeStreamFile(ndjson, 'v2-uncompressed.jsonl') as any, onStatus);
+
+      expect(spyLegacy).not.toHaveBeenCalled();
+      expect(onStatus).toHaveBeenCalledWith('Backup restored successfully!');
+      const setArg = (global as any).chrome.storage.local.set.mock.calls[0][0];
+      expect(setArg.fsrsCards).toHaveLength(1);
+      expect(setArg.fsrsCards[0].id).toBe('c-v2');
+    });
+
+    it('validateStream rejects missing, non-numeric, non-finite, < 1, and > 3 header versions', async () => {
+      const badVersions: unknown[] = [undefined, '2', 'bad', NaN, 0, -1, 4, 99];
+      for (const version of badVersions) {
+        const headerLine = JSON.stringify({ type: 'header', data: version === undefined ? { timestamp: 1 } : { version, timestamp: 1 } });
+        const hasher = new Fnv1aHasher();
+        hasher.update(headerLine + '\n');
+        const footerLine = JSON.stringify({ type: 'footer', data: { checksum: hasher.digest(), count: 1 } });
+        const ndjson = `${headerLine}\n${footerLine}\n`;
+
+        await expect(
+          BackupManager.validateStream(makeStreamFile(ndjson, 'bad-version.jsonl') as any, false)
+        ).rejects.toThrow();
+      }
+    });
   });
 });

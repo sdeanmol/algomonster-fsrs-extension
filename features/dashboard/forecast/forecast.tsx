@@ -23,6 +23,7 @@ import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
 import { Card, StorageData, ExtensionSettings } from '../../../types/domain';
 import { FORECAST_DAYS_TO_SHOW, DAY_NAMES_SHORT } from '../../common/constants';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PREACT UI COMPONENTS
@@ -600,7 +601,12 @@ function initForecast(): void {
     try {
         const root = document.getElementById('root');
         if (root) {
-            render(<ForecastApp />, root);
+            render(
+                <ErrorBoundary name="ForecastApp" fallbackTitle="Failed to load Review Forecast">
+                    <ForecastApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('ForecastDashboard', 'Initialization failed', err);

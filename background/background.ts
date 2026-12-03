@@ -12,6 +12,7 @@ import { Logger } from '@common/logger';
 import {
     Card,
     StorageData,
+    CURRENT_STORAGE_SCHEMA_VERSION,
     ExtensionMessage,
     MessageResponse,
     NotificationSettings,
@@ -74,6 +75,8 @@ export class AlgoRecallBackground {
     private _lastPomodoroColor: string | null = null;
     /** Re-entrancy guard preventing concurrent `checkDueCards` executions */
     private isCheckingDueCards: boolean = false;
+    /** Tracks whether an extension update reload was deferred while a Pomodoro timer was running */
+    private pendingExtensionUpdate: boolean = false;
 
     /**
      * Initializes service worker lifecycle hooks, alarm schedules, and badge state.
@@ -119,6 +122,9 @@ export class AlgoRecallBackground {
     bindEvents(): void {
         try {
             chrome.runtime.onInstalled.addListener(this.handleInstalled.bind(this));
+            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onUpdateAvailable) {
+                chrome.runtime.onUpdateAvailable.addListener(this.handleUpdateAvailable.bind(this));
+            }
             // Safari does not support chrome.alarms — skip alarm listener registration.
             if (BROWSER_CONFIG.supportsAlarms) {
                 chrome.alarms.onAlarm.addListener(this.handleAlarm.bind(this));
@@ -172,9 +178,223 @@ export class AlgoRecallBackground {
     }
 
     /**
+     * Merges missing default keys into an existing `NotificationSettings` object without
+     * overwriting user-configured preferences.
+     */
+    private mergeNotificationSettings(existing?: unknown): { merged: NotificationSettings; changed: boolean } {
+        const current =
+            existing && typeof existing === 'object'
+                ? (existing as Partial<NotificationSettings>)
+                : undefined;
+        const merged: NotificationSettings = { ...DEFAULT_NOTIFICATION_SETTINGS };
+
+        if (current) {
+            for (const [key, value] of Object.entries(current)) {
+                if (value !== undefined) {
+                    (merged as Record<string, unknown>)[key] = value;
+                }
+            }
+        }
+
+        const changed =
+            !current ||
+            Object.keys(DEFAULT_NOTIFICATION_SETTINGS).some(
+                (key) => (current as Record<string, unknown>)[key] === undefined
+            );
+
+        return { merged, changed };
+    }
+
+    /**
+     * Runs an ordered, idempotent, non-destructive storage migration pipeline on extension update.
+     * Stamps `schemaVersion` in `chrome.storage.local` without overwriting existing user data.
+     * @param previousVersion - Previous extension version string reported by `onInstalled`.
+     * @returns The resulting storage schema version.
+     */
+    async runStorageMigrations(previousVersion?: string): Promise<number> {
+        try {
+            const storage = (await chrome.storage.local.get(['schemaVersion', 'notificationSettings'])) as StorageData;
+            if (chrome.runtime.lastError) {
+                Logger.error('Background', `Storage get error in runStorageMigrations: ${chrome.runtime.lastError.message}`, { error: chrome.runtime.lastError });
+            }
+
+            let currentVersion = typeof storage.schemaVersion === 'number' ? storage.schemaVersion : 0;
+
+            const migrations: Array<{ targetVersion: number; description: string; migrate: () => Promise<void> }> = [
+                {
+                    targetVersion: 1,
+                    description: 'Backfill missing notificationSettings defaults and initialize schemaVersion',
+                    migrate: async () => {
+                        const { merged, changed } = this.mergeNotificationSettings(storage.notificationSettings);
+                        if (changed) {
+                            await chrome.storage.local.set({ notificationSettings: merged });
+                            if (chrome.runtime.lastError) {
+                                Logger.error('Background', `Storage set error in migration v1: ${chrome.runtime.lastError.message}`, { error: chrome.runtime.lastError });
+                            }
+                        }
+                    }
+                }
+            ];
+
+            for (const step of migrations) {
+                if (step.targetVersion > currentVersion) {
+                    Logger.info('Background', `Running storage migration v${step.targetVersion}: ${step.description}`, {
+                        previousVersion,
+                        fromSchemaVersion: currentVersion
+                    });
+                    await step.migrate();
+                    currentVersion = step.targetVersion;
+                    await chrome.storage.local.set({ schemaVersion: currentVersion });
+                    if (chrome.runtime.lastError) {
+                        Logger.error('Background', `Storage set error stamping schemaVersion ${currentVersion}: ${chrome.runtime.lastError.message}`, { error: chrome.runtime.lastError });
+                    }
+                }
+            }
+
+            if (currentVersion < CURRENT_STORAGE_SCHEMA_VERSION) {
+                currentVersion = CURRENT_STORAGE_SCHEMA_VERSION;
+                await chrome.storage.local.set({ schemaVersion: currentVersion });
+            }
+
+            return currentVersion;
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Background', `Error running storage migrations: ${errorMessage}`, { previousVersion, err });
+            return 0;
+        }
+    }
+
+    /**
+     * Re-syncs dynamically registered `site-*` content scripts on update if their
+     * bundle paths or injection options drifted from the current release.
+     */
+    async syncDynamicContentScripts(): Promise<void> {
+        try {
+            const scriptingApi = typeof chrome !== 'undefined' ? (chrome as unknown as {
+                scripting?: {
+                    getRegisteredContentScripts?: () => Promise<Array<{
+                        id: string;
+                        matches?: string[];
+                        js?: string[];
+                        css?: string[];
+                        runAt?: string;
+                        allFrames?: boolean;
+                    }>>;
+                    updateContentScripts?: (scripts: Array<{
+                        id: string;
+                        matches?: string[];
+                        js?: string[];
+                        css?: string[];
+                        runAt?: string;
+                        allFrames?: boolean;
+                    }>) => Promise<void>;
+                };
+            }).scripting : undefined;
+
+            if (
+                !scriptingApi ||
+                typeof scriptingApi.getRegisteredContentScripts !== 'function' ||
+                typeof scriptingApi.updateContentScripts !== 'function'
+            ) {
+                return;
+            }
+
+            const expectedJs = [
+                'features/common/marked.min.js',
+                'dist/fsrsScheduler.bundle.js',
+                'content/content.js'
+            ];
+            const expectedCss = ['features/highlighter/style.css'];
+            const expectedRunAt = 'document_idle';
+            const expectedAllFrames = true;
+
+            const arraysEqual = (a?: string[], b?: string[]): boolean =>
+                Array.isArray(a) &&
+                Array.isArray(b) &&
+                a.length === b.length &&
+                a.every((val, idx) => val === b[idx]);
+
+            const registered = await scriptingApi.getRegisteredContentScripts();
+            if (!Array.isArray(registered) || registered.length === 0) {
+                return;
+            }
+
+            const drifted = registered.filter(
+                (script) =>
+                    typeof script.id === 'string' &&
+                    script.id.startsWith('site-') &&
+                    (!arraysEqual(script.js, expectedJs) ||
+                        !arraysEqual(script.css, expectedCss) ||
+                        script.runAt !== expectedRunAt ||
+                        script.allFrames !== expectedAllFrames)
+            );
+
+            if (drifted.length > 0) {
+                await scriptingApi.updateContentScripts(
+                    drifted.map((script) => ({
+                        id: script.id,
+                        matches: script.matches,
+                        js: expectedJs,
+                        css: expectedCss,
+                        runAt: expectedRunAt,
+                        allFrames: expectedAllFrames
+                    }))
+                );
+                Logger.info('Background', `Re-synced ${drifted.length} dynamic content script(s) on update.`);
+            }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.warn('Background', `Failed to re-sync dynamic content scripts: ${errorMessage}`, { err });
+        }
+    }
+
+    /**
+     * Reloads the extension runtime to apply a pending update once safe to do so.
+     */
+    private applyPendingUpdateReload(): void {
+        this.pendingExtensionUpdate = false;
+        try {
+            const runtimeApi = typeof chrome !== 'undefined' ? (chrome.runtime as unknown as { reload?: () => void }) : undefined;
+            if (runtimeApi && typeof runtimeApi.reload === 'function') {
+                runtimeApi.reload();
+            }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Background', `Failed to reload extension for pending update: ${errorMessage}`, { err });
+        }
+    }
+
+    /**
+     * Handles `chrome.runtime.onUpdateAvailable` events.
+     * Reloads immediately unless a Pomodoro session is actively running, in which case
+     * reload is deferred until the Pomodoro timer pauses, resets, skips, or completes.
+     * @param details - Optional update metadata containing the incoming version.
+     */
+    async handleUpdateAvailable(details?: { version?: string }): Promise<void> {
+        try {
+            Logger.info('Background', 'Extension update available', { version: details?.version });
+            const result = (await chrome.storage.local.get(['pomodoroState'])) as { pomodoroState?: PomodoroState };
+            if (chrome.runtime.lastError) {
+                Logger.error('Background', `Storage get error in handleUpdateAvailable: ${chrome.runtime.lastError.message}`, { error: chrome.runtime.lastError });
+            }
+
+            if (result?.pomodoroState?.state === 'running') {
+                this.pendingExtensionUpdate = true;
+                Logger.info('Background', 'Deferring extension update reload while Pomodoro timer is running.');
+                return;
+            }
+
+            this.applyPendingUpdateReload();
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Background', `Error handling onUpdateAvailable: ${errorMessage}`, { details, err });
+        }
+    }
+
+    /**
      * Handles extension installation or update lifecycle events.
-     * Seeds initial default notification preferences, sets up alarm schedules,
-     * and displays the welcome walkthrough page on first install.
+     * Seeds/merges default notification preferences, runs versioned storage migrations on update,
+     * sets up alarm schedules, and displays the welcome walkthrough page on fresh install only.
      * @param details - Details of install event.
      * @async
      * @fires chrome.storage.local.set
@@ -182,14 +402,13 @@ export class AlgoRecallBackground {
      */
     async handleInstalled(details?: chrome.runtime.InstalledDetails): Promise<void> {
         try {
-            // Initialize default notification settings if they don't exist
-            const result = await chrome.storage.local.get(['notificationSettings']);
+            // Initialize or backfill missing default notification settings without overwriting user preferences
+            const result = await chrome.storage.local.get(['notificationSettings', 'schemaVersion']);
             if (chrome.runtime.lastError) {
                 Logger.error('Background', `Storage get error in handleInstalled: ${chrome.runtime.lastError.message}`, { error: chrome.runtime.lastError });
             }
-            let settings = result.notificationSettings;
-            if (!settings) {
-                settings = { ...DEFAULT_NOTIFICATION_SETTINGS };
+            const { merged: settings, changed } = this.mergeNotificationSettings(result.notificationSettings);
+            if (changed) {
                 await chrome.storage.local.set({ notificationSettings: settings });
                 if (chrome.runtime.lastError) {
                     Logger.error('Background', `Storage set error in handleInstalled: ${chrome.runtime.lastError.message}`, { error: chrome.runtime.lastError });
@@ -201,9 +420,14 @@ export class AlgoRecallBackground {
             await this.setupDailyNudgeAlarm();
             Logger.debug('Background', `Extension installed/updated. Reason: ${details ? details.reason : 'unknown'}`);
 
-            // Redirect to Onboarding Welcome page on initial install (and update for debugging)
-            if (details && (details.reason === 'install' || details.reason === 'update')) {
+            if (details?.reason === 'install') {
+                if (typeof result.schemaVersion !== 'number') {
+                    await chrome.storage.local.set({ schemaVersion: CURRENT_STORAGE_SCHEMA_VERSION });
+                }
                 chrome.tabs.create({ url: chrome.runtime.getURL('features/common/welcome/welcome.html') });
+            } else if (details?.reason === 'update') {
+                await this.runStorageMigrations(details.previousVersion);
+                await this.syncDynamicContentScripts();
             } else {
                 this.dispatchSystemNotification(
                     'test-install',
@@ -419,6 +643,12 @@ export class AlgoRecallBackground {
             }
             if (areaName === 'local' && changes.fsrsCards) {
                 await this.updateDueCardsBadge();
+            }
+            if (areaName === 'local' && changes.pomodoroState && this.pendingExtensionUpdate) {
+                const nextPomodoroState = changes.pomodoroState.newValue as PomodoroState | undefined;
+                if (nextPomodoroState?.state !== 'running') {
+                    this.applyPendingUpdateReload();
+                }
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1220,6 +1450,10 @@ export class AlgoRecallBackground {
                     chrome.action.setBadgeBackgroundColor({ color: '#95a5a6' });
                     chrome.action.setTitle({ title: 'AlgoRecall (Paused)' });
                 }
+
+                if (this.pendingExtensionUpdate) {
+                    this.applyPendingUpdateReload();
+                }
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1372,6 +1606,9 @@ export class AlgoRecallBackground {
             );
 
             await this.updateDueCardsBadge();
+            if (this.pendingExtensionUpdate) {
+                this.applyPendingUpdateReload();
+            }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Background', `Error handling pomodoro end: ${errorMessage}`, { err });

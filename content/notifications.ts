@@ -13,6 +13,7 @@
 
 import { h, Fragment, FunctionalComponent, render } from 'preact';
 import { Logger } from '@common/logger';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import { AlgoRecallState, getAlgoRecallGlobal } from './state';
 import { MessageResponse } from '../types/domain';
 import { SNOOZE_DEFAULT_MINUTES } from '../features/common/constants';
@@ -200,7 +201,7 @@ export class Notifier {
                     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                         chrome.runtime.sendMessage({ action: 'snooze_notification', minutes: SNOOZE_DEFAULT_MINUTES }, (_response?: MessageResponse) => {
                             try {
-                                if (chrome.runtime.lastError) {
+                                if (chrome.runtime?.lastError) {
                                     const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
                                     Logger.error('Notifier', `Error sending snooze message: ${errorMessage}`, { error: chrome.runtime.lastError });
                                 }
@@ -241,15 +242,19 @@ export class Notifier {
             };
 
             render(
-                h(NotificationToast, {
-                    title,
-                    message,
-                    type,
-                    onClose: handleClose,
-                    onDismiss: handleDismiss,
-                    onReview: handleReview,
-                    onSnooze: handleSnooze
-                }),
+                h(
+                    ErrorBoundary,
+                    { name: 'NotificationToast', compact: true, fallbackTitle: 'Notification unavailable' },
+                    h(NotificationToast, {
+                        title,
+                        message,
+                        type,
+                        onClose: handleClose,
+                        onDismiss: handleDismiss,
+                        onReview: handleReview,
+                        onSnooze: handleSnooze
+                    })
+                ),
                 notification
             );
 

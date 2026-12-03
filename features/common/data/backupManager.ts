@@ -512,11 +512,33 @@ export class BackupManager {
         Logger.time('Backup', 'importBackup');
         Logger.info('Backup', `Starting backup import from file: ${file.name} (${file.size} bytes)`);
         try {
-            // 1. Detect format using magic bytes
-            const headerBuffer = await file.slice(0, 2).arrayBuffer();
+            // 1. Detect format using magic bytes and first-line header inspection
+            const headerBuffer = await file.slice(0, 4096).arrayBuffer();
             const bytes = new Uint8Array(headerBuffer);
             const isGzip = (bytes[0] === 0x1f && bytes[1] === 0x8b);
-            const isLegacy = !isGzip && (bytes[0] === 0x7b || bytes[0] === 0x5b); // '{' or '['
+            let isLegacy = false;
+            if (!isGzip && (bytes[0] === 0x7b || bytes[0] === 0x5b)) { // '{' or '['
+                if (bytes[0] === 0x5b) {
+                    isLegacy = true;
+                } else {
+                    const preview = new TextDecoder('utf-8').decode(bytes);
+                    const newlineIdx = preview.indexOf('\n');
+                    const firstLine = (newlineIdx !== -1 ? preview.slice(0, newlineIdx) : preview).trim();
+                    let isNdjsonHeader = false;
+                    try {
+                        const parsed = JSON.parse(firstLine) as { type?: unknown };
+                        if (parsed && typeof parsed === 'object' && parsed.type === 'header') {
+                            isNdjsonHeader = true;
+                        }
+                    } catch {
+                        // Incomplete first line (> 4096 bytes) or truncated mock; check for NDJSON header prefix
+                        if (newlineIdx === -1 && /^\{\s*"type"\s*:\s*"header"/.test(firstLine)) {
+                            isNdjsonHeader = true;
+                        }
+                    }
+                    isLegacy = !isNdjsonHeader;
+                }
+            }
 
             if (isLegacy) {
                 onStatus("Parsing legacy backup file...");
@@ -799,7 +821,10 @@ export class BackupManager {
             }
 
             const version = header.data?.version;
-            if (typeof version === 'number' && version > 3) {
+            if (typeof version !== 'number' || !Number.isFinite(version) || version < 1) {
+                throw new Error("Corrupted file: Missing or invalid backup version");
+            }
+            if (version > 3) {
                 throw new Error("This backup was created by a newer version of AlgoRecall. Please update the extension to restore it.");
             }
 

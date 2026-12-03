@@ -89,9 +89,21 @@ export class Utils {
         }
     }
 
+    private static failedRestoreCache = new Map<string, { domSignature: string; timestamp: number }>();
+    private static readonly FAILED_RESTORE_TTL_MS = 1000;
+    private static readonly MAX_FAILED_CACHE_ENTRIES = 200;
+    private static readonly MAX_TREE_WALKER_NODES = 5000;
+
+    private static getDomEpochSignature(): string {
+        const href = typeof window !== 'undefined' && window.location ? window.location.href : '';
+        const elemCount = typeof document !== 'undefined' ? document.getElementsByTagName('*').length : 0;
+        const bodyChildren = typeof document !== 'undefined' && document.body ? document.body.childNodes.length : 0;
+        return `${href}|${elemCount}|${bodyChildren}`;
+    }
+
     /**
      * Restores a DOM selection range from serialized meta coordinates.
-     * Attempts precise tree path traversal first, with a fallback text tree walker
+     * Attempts precise tree path traversal first, with a bounded fallback text tree walker
      * search based on tag names and indices if page elements changed.
      * 
      * @param {HighlightMetaSource} highlightSource - Serialized start/end coordinates object.
@@ -100,7 +112,14 @@ export class Utils {
      */
     static restoreRangeFromMeta(highlightSource: HighlightMetaSource, markText?: string): Range | null {
         try {
-            if (!highlightSource || !highlightSource.startMeta || !highlightSource.endMeta) {
+            if (!highlightSource || !highlightSource.startMeta || !highlightSource.endMeta || !document.body) {
+                return null;
+            }
+
+            const cacheKey = `${highlightSource.startMeta.parentTagName}:${highlightSource.startMeta.parentIndex}:${highlightSource.startMeta.textOffset}|${highlightSource.endMeta.parentTagName}:${highlightSource.endMeta.parentIndex}:${highlightSource.endMeta.textOffset}|${markText || ''}`;
+            const domSignature = Utils.getDomEpochSignature();
+            const cachedFail = Utils.failedRestoreCache.get(cacheKey);
+            if (cachedFail && cachedFail.domSignature === domSignature && (Date.now() - cachedFail.timestamp) < Utils.FAILED_RESTORE_TTL_MS) {
                 return null;
             }
 
@@ -128,18 +147,31 @@ export class Utils {
             }
 
             if (!startNode || !endNode) {
+                const targetStartTag = highlightSource.startMeta.parentTagName;
+                const targetEndTag = highlightSource.endMeta.parentTagName;
                 const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
                 let node: Node | null;
+                let visited = 0;
                 while ((node = walker.nextNode())) {
-                    const parent = node.parentNode as HTMLElement;
-                    if (!parent) continue;
-                    const parentTagName = parent.tagName.toLowerCase();
-                    const parentIndex = Array.from(parent.childNodes).indexOf(node as ChildNode);
-
-                    if (!startNode && parentTagName === highlightSource.startMeta.parentTagName && parentIndex === highlightSource.startMeta.parentIndex) startNode = node;
-                    if (startNode && parentTagName === highlightSource.endMeta.parentTagName && parentIndex === highlightSource.endMeta.parentIndex) {
-                        endNode = node;
+                    if (++visited > Utils.MAX_TREE_WALKER_NODES) {
                         break;
+                    }
+                    const parent = node.parentNode as HTMLElement | null;
+                    if (!parent || !parent.tagName) continue;
+                    const parentTagName = parent.tagName.toLowerCase();
+
+                    if (!startNode && parentTagName === targetStartTag) {
+                        const parentIndex = Array.prototype.indexOf.call(parent.childNodes, node);
+                        if (parentIndex === highlightSource.startMeta.parentIndex) {
+                            startNode = node;
+                        }
+                    }
+                    if (startNode && parentTagName === targetEndTag) {
+                        const parentIndex = Array.prototype.indexOf.call(parent.childNodes, node);
+                        if (parentIndex === highlightSource.endMeta.parentIndex) {
+                            endNode = node;
+                            break;
+                        }
                     }
                 }
             }
@@ -157,18 +189,36 @@ export class Utils {
                     const markTextClean = markText.replace(/\s+/g, '');
 
                     if (rangeTextClean !== markTextClean) {
-                        if (!markTextClean.includes(rangeTextClean) && !rangeTextClean.includes(markTextClean)) return null;
-                        if (rangeTextClean.length < (markTextClean.length * 0.5)) return null;
+                        if (!markTextClean.includes(rangeTextClean) && !rangeTextClean.includes(markTextClean)) {
+                            Utils.recordFailedRestore(cacheKey, domSignature);
+                            return null;
+                        }
+                        if (rangeTextClean.length < (markTextClean.length * 0.5)) {
+                            Utils.recordFailedRestore(cacheKey, domSignature);
+                            return null;
+                        }
                     }
                 }
+                Utils.failedRestoreCache.delete(cacheKey);
                 return range;
             }
+            Utils.recordFailedRestore(cacheKey, domSignature);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('ContentUtils', `Failed to restore range from meta: ${errorMessage}`, { highlightSource, err });
             // Comment: Return null so caller can drop invalid/outdated DOM mark gracefully
         }
         return null;
+    }
+
+    private static recordFailedRestore(cacheKey: string, domSignature: string): void {
+        if (Utils.failedRestoreCache.size >= Utils.MAX_FAILED_CACHE_ENTRIES) {
+            const firstKey = Utils.failedRestoreCache.keys().next().value;
+            if (firstKey !== undefined) {
+                Utils.failedRestoreCache.delete(firstKey);
+            }
+        }
+        Utils.failedRestoreCache.set(cacheKey, { domSignature, timestamp: Date.now() });
     }
 
     /**

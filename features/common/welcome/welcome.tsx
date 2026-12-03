@@ -11,6 +11,7 @@ import { useState, useEffect, useCallback, useMemo } from 'preact/hooks';
 import { UIUtils } from '../utils/uiUtils';
 import { Toast } from '../ui/components/Toast';
 import { BROWSER_CONFIG } from '@common/browserConfig';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 /**
  * Props for the StepIndicators component.
@@ -469,7 +470,12 @@ export function initWelcome(): void {
     try {
         const root = document.getElementById('root');
         if (root) {
-            render(<WelcomeApp />, root);
+            render(
+                <ErrorBoundary name="WelcomeApp" fallbackTitle="Failed to load Welcome Wizard">
+                    <WelcomeApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('Onboarding', 'Initialization failed', err);

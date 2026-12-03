@@ -23,6 +23,7 @@ import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
 import { StorageData, Card, TagEntry } from '../../../types/domain';
 import { generateSummaryReport, SummaryReport, TopicMastery, SummaryInsight, DailyActivityPoint, LeechCardSummary } from './summaryGenerator';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PREACT UI COMPONENTS
@@ -635,7 +636,12 @@ export function initSummaryDashboard(): void {
         const root = document.getElementById('root');
         const summaryApp = new SummaryDashboard();
         if (root) {
-            render(<SummaryApp dashboard={summaryApp} />, root);
+            render(
+                <ErrorBoundary name="SummaryApp" fallbackTitle="Failed to load Summary Dashboard">
+                    <SummaryApp dashboard={summaryApp} />
+                </ErrorBoundary>,
+                root
+            );
         } else {
             summaryApp.init();
         }

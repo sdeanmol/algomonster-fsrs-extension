@@ -19,6 +19,7 @@ import {
 import { TagRegistry } from '@common/tags/tagRegistry';
 import { MultiSelect, MultiSelectOption } from '@common/ui/components/MultiSelect';
 import { Toast } from '@common/ui/components/Toast';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import { BookmarkItem, Card, DraftEntry, StorageData, TagEntry } from '../../../types/domain';
 import { withErrorHandling } from '../../../decorators';
 
@@ -668,7 +669,12 @@ export function initDrafts(): void {
     withErrorHandling(() => {
         const root = document.getElementById('root');
         if (root) {
-            render(<DraftsApp />, root);
+            render(
+                <ErrorBoundary name="DraftsApp" fallbackTitle="Failed to load Approach Drafts">
+                    <DraftsApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     }, 'DraftsApp', 'Error instantiating Drafts UI')();
 }

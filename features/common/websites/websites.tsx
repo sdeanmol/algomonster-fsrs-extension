@@ -12,6 +12,7 @@ import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 import { UIUtils } from '../utils/uiUtils';
 import { Toast } from '../ui/components/Toast';
 import { DEFAULT_WHITELISTED_WEBSITES } from '../constants';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 /**
  * Record representing a whitelisted website domain and its default status.
@@ -412,7 +413,12 @@ export function initWebsitesManager(): void {
     try {
         const root = document.getElementById('root');
         if (root) {
-            render(<WebsitesApp />, root);
+            render(
+                <ErrorBoundary name="WebsitesApp" fallbackTitle="Failed to load Whitelisted Websites">
+                    <WebsitesApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('WhitelistedWebsites', 'Initialization failed', err);

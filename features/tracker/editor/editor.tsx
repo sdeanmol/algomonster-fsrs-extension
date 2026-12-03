@@ -52,6 +52,7 @@ import { Logger } from '@common/logger';
 import { UIUtils } from '@common/utils/uiUtils';
 import { cleanUrl, getDraftKey, hasMeaningfulDraftContent, updateApproachDrafts } from '@common/utils/cardUtils';
 import { Card, StorageData } from '../../../types/domain';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 /**
  * Shape of an uncommitted approach draft stored for a problem URL without an existing card.
@@ -1447,7 +1448,12 @@ export class EditorManager {
                 while (root.firstChild) {
                     (root.firstChild as any).remove();
                 }
-                render(<EditorApp manager={this} />, root);
+                render(
+                    <ErrorBoundary name="EditorApp" fallbackTitle="Failed to load Problem Note Editor">
+                        <EditorApp manager={this} />
+                    </ErrorBoundary>,
+                    root
+                );
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1710,7 +1716,12 @@ export function initEditor(): void {
     try {
         const root = document.getElementById('root');
         if (root) {
-            render(<EditorApp />, root);
+            render(
+                <ErrorBoundary name="EditorApp" fallbackTitle="Failed to load Problem Note Editor">
+                    <EditorApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);

@@ -23,6 +23,7 @@ import { UIUtils } from '../../common/utils/uiUtils';
 import { HeatmapStats, HeatmapStatsDashboard } from './heatmap-stats';
 import { StorageData } from '../../../types/domain';
 import { MS_PER_DAY, DAYS_PER_YEAR, HEATMAP_LEVEL_THRESHOLDS, MONTH_NAMES } from '../../common/constants';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PREACT UI COMPONENTS
@@ -557,7 +558,12 @@ function initHeatmap(): void {
     try {
         const root = document.getElementById('root');
         if (root) {
-            render(<HeatmapApp />, root);
+            render(
+                <ErrorBoundary name="HeatmapApp" fallbackTitle="Failed to load Activity Heatmap">
+                    <HeatmapApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('HeatmapDashboard', 'Initialization failed', err);

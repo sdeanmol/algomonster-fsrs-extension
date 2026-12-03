@@ -11,6 +11,7 @@ import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { Toast } from '../ui/components/Toast';
 import { Toggle } from '../ui/components/Toggle';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import { UIUtils } from '../utils/uiUtils';
 import { CatchAndLog, withErrorHandling } from '../../../decorators';
 import { StorageData, NotificationSettings, ExtensionSettings, Card } from '../../../types/domain';
@@ -1086,6 +1087,9 @@ export interface AboutPanelProps {
  * AboutPanel Preact component presenting version info, privacy statement, and rating links.
  */
 export function AboutPanel({ isActive }: AboutPanelProps): JSX.Element {
+    const extensionVersion =
+        (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.()?.version) || '3.1';
+
     return (
         <section
             id="panel-about"
@@ -1109,7 +1113,7 @@ export function AboutPanel({ isActive }: AboutPanelProps): JSX.Element {
                     </div>
                     <div className="about-info">
                         <h3>AlgoRecall Browser Extension</h3>
-                        <p className="version-text">Version 3.1 &bull; Local-First Spaced Repetition for LeetCode &amp; Coding Interviews</p>
+                        <p className="version-text">Version {extensionVersion} &bull; Local-First Spaced Repetition for LeetCode &amp; Coding Interviews</p>
                     </div>
                 </div>
 
@@ -1515,7 +1519,12 @@ export function initSettings(): void {
     withErrorHandling(() => {
         const root = document.getElementById('root');
         if (root) {
-            render(<SettingsApp />, root);
+            render(
+                <ErrorBoundary name="SettingsApp">
+                    <SettingsApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     }, 'SettingsApp', 'Error instantiating Settings UI')();
 }

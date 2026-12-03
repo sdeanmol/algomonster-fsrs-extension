@@ -20,6 +20,7 @@ import { flushSync } from 'preact/compat';
 import { Logger } from '@common/logger';
 import { StorageData, ExtensionSettings } from '../../../types/domain';
 import { DEFAULT_PALETTES, DEFAULT_EXTENSION_SETTINGS, DEFAULT_HIGHLIGHT_COLOR } from '../../common/constants';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 function safeFlushSync(fn: () => void): void {
     try {
@@ -629,7 +630,12 @@ export class HighlightOptionsManager {
                         const root = document.getElementById('root');
                         if (root) {
                             safeFlushSync(() => {
-                                render(<HighlightOptionsApp manager={this} />, root);
+                                render(
+                                    <ErrorBoundary name="HighlightOptionsApp" fallbackTitle="Failed to load Highlight Options">
+                                        <HighlightOptionsApp manager={this} />
+                                    </ErrorBoundary>,
+                                    root
+                                );
                             });
                         }
                     }
@@ -657,7 +663,12 @@ export class HighlightOptionsManager {
                 const root = document.getElementById('root');
                 if (root) {
                     safeFlushSync(() => {
-                        render(<HighlightOptionsApp manager={this} />, root);
+                        render(
+                                    <ErrorBoundary name="HighlightOptionsApp" fallbackTitle="Failed to load Highlight Options">
+                                        <HighlightOptionsApp manager={this} />
+                                    </ErrorBoundary>,
+                                    root
+                                );
                     });
                 }
             }
@@ -677,7 +688,12 @@ export class HighlightOptionsManager {
                 const root = document.getElementById('root');
                 if (root) {
                     safeFlushSync(() => {
-                        render(<HighlightOptionsApp manager={this} />, root);
+                        render(
+                                    <ErrorBoundary name="HighlightOptionsApp" fallbackTitle="Failed to load Highlight Options">
+                                        <HighlightOptionsApp manager={this} />
+                                    </ErrorBoundary>,
+                                    root
+                                );
                     });
                 }
             }
@@ -726,7 +742,12 @@ export class HighlightOptionsManager {
                 const root = document.getElementById('root');
                 if (root) {
                     safeFlushSync(() => {
-                        render(<HighlightOptionsApp manager={this} />, root);
+                        render(
+                                    <ErrorBoundary name="HighlightOptionsApp" fallbackTitle="Failed to load Highlight Options">
+                                        <HighlightOptionsApp manager={this} />
+                                    </ErrorBoundary>,
+                                    root
+                                );
                     });
                     const toastFn = (this as any).onToast as ((msg: string) => void) | null;
                     if (toastFn) {

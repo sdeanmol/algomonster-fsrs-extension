@@ -19,6 +19,7 @@ import { BROWSER_CONFIG } from '../../common/browserConfig';
 import { calculateStreaks, triggerConfetti } from './stats';
 import { TagRegistry } from '../../common/tags/tagRegistry';
 import { MultiSelect, MultiSelectOption } from '../../common/ui/components/MultiSelect';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import {
     DEFAULT_DAILY_GOAL,
     DEFAULT_EXTENSION_SETTINGS,
@@ -2267,7 +2268,12 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
 export const initPopupDashboard = withErrorHandling((): void => {
     const root = document.getElementById('root') || document.body;
     if (root) {
-        render(<PopupApp />, root);
+        render(
+            <ErrorBoundary name="PopupApp" fallbackTitle="Failed to load AlgoRecall Popup">
+                <PopupApp />
+            </ErrorBoundary>,
+            root
+        );
     }
 }, { context: 'Popup', message: 'Initialization failed' });
 

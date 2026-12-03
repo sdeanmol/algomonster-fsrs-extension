@@ -5,10 +5,11 @@
  * Eliminates all imperative DOM querying, classList toggling, and multi-mount tab sub-trees.
  */
 
-import { h, Fragment, Component, ComponentChildren, FunctionalComponent, render } from 'preact';
+import { h, Fragment, ComponentChildren, FunctionalComponent, render } from 'preact';
 import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import { RECALL_THRESHOLD_GOOD, RECALL_THRESHOLD_WARNING, DUE_CARDS_THRESHOLD_WARNING } from '@common/constants';
 import { DataUtils, SummaryStats } from './utils/dataUtils';
 import { OverviewTab } from './overview/overview';
@@ -33,59 +34,23 @@ export interface AnalyticsTabErrorBoundaryProps {
     children: ComponentChildren;
 }
 
-export interface AnalyticsTabErrorBoundaryState {
-    hasError: boolean;
-    errorMessage: string;
-}
-
 /**
  * Error boundary wrapping individual analytics tab sub-trees so a render crash
  * in one tab displays a fallback `.error-card` without breaking the SPA shell.
  */
-export class AnalyticsTabErrorBoundary extends Component<AnalyticsTabErrorBoundaryProps, AnalyticsTabErrorBoundaryState> {
-    constructor(props: AnalyticsTabErrorBoundaryProps) {
-        super(props);
-        this.state = { hasError: false, errorMessage: '' };
-    }
-
-    static getDerivedStateFromError(error: unknown): AnalyticsTabErrorBoundaryState {
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        return { hasError: true, errorMessage };
-    }
-
-    componentDidCatch(error: unknown): void {
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        Logger.error('AnalyticsDashboardSPA', `Failed to render tab '${this.props.tabId}': ${errorMessage}`, {
-            tabId: this.props.tabId,
-            err: error
-        });
-    }
-
-    componentDidUpdate(prevProps: AnalyticsTabErrorBoundaryProps): void {
-        if (prevProps.tabId !== this.props.tabId && this.state.hasError) {
-            this.setState({ hasError: false, errorMessage: '' });
-        }
-    }
-
-    render() {
-        if (this.state.hasError) {
-            return (
-                <div class="error-card p-6 bg-red-900/20 border border-red-500/30 rounded-xl text-red-300">
-                    <h4 class="font-bold text-lg mb-2">Failed to render {this.props.tabTitle || this.props.tabId}</h4>
-                    <p class="text-sm opacity-80 mb-4">{this.state.errorMessage}</p>
-                    <button
-                        type="button"
-                        class="px-4 py-2 bg-red-600/40 hover:bg-red-600/60 text-white text-xs font-semibold rounded-lg transition-colors"
-                        onClick={() => window.location.reload()}
-                    >
-                        Reload Page
-                    </button>
-                </div>
-            );
-        }
-        return this.props.children;
-    }
-}
+export const AnalyticsTabErrorBoundary: FunctionalComponent<AnalyticsTabErrorBoundaryProps> = ({
+    tabId,
+    tabTitle,
+    children
+}) => (
+    <ErrorBoundary
+        name="AnalyticsDashboardSPA"
+        fallbackTitle={`Failed to render ${tabTitle || tabId}`}
+        resetKey={tabId}
+    >
+        {children}
+    </ErrorBoundary>
+);
 
 export const TAB_TITLES: Record<TabKey, string> = {
     overview: 'Overview',
@@ -498,7 +463,12 @@ export function initAnalyticsApp(): void {
     try {
         const root = document.getElementById('root') || document.body;
         if (root) {
-            render(<AnalyticsApp />, root);
+            render(
+                <ErrorBoundary name="AnalyticsApp" fallbackTitle="Failed to load Analytics Dashboard">
+                    <AnalyticsApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         UIUtils.catchError('AnalyticsApp', 'Failed to initialize Analytics App', err);

@@ -28,6 +28,7 @@ import { Card, FSRSParameters, StorageData } from '../../../types/domain';
 import { Logger } from '@common/logger';
 import { UIUtils } from '@common/utils/uiUtils';
 import { BROWSER_CONFIG } from '@common/browserConfig';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import { ActionService } from '@common/services/actionService';
 import {
     DEFAULT_FSRS_W,
@@ -1161,7 +1162,12 @@ export class FSRSConfigManager {
         try {
             const root = document.getElementById('root');
             if (root) {
-                render(<FSRSConfigApp manager={this} />, root);
+                render(
+                    <ErrorBoundary name="FSRSConfigApp" fallbackTitle="Failed to load FSRS Configuration">
+                        <FSRSConfigApp manager={this} />
+                    </ErrorBoundary>,
+                    root
+                );
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1413,7 +1419,12 @@ export function initFSRSConfig(): void {
     try {
         const root = document.getElementById('root');
         if (root) {
-            render(<FSRSConfigApp />, root);
+            render(
+                <ErrorBoundary name="FSRSConfigApp" fallbackTitle="Failed to load FSRS Configuration">
+                    <FSRSConfigApp />
+                </ErrorBoundary>,
+                root
+            );
         }
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);

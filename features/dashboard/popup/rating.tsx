@@ -20,6 +20,7 @@ import { UIUtils } from '../../common/utils/uiUtils';
 import { DashboardComponent, DashboardCoordinator } from './DashboardComponent';
 import { StorageData } from '../../../types/domain';
 import { BROWSER_CONFIG } from '../../common/browserConfig';
+import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 
 function safeFlushSync(fn: () => void): void {
     try {
@@ -295,11 +296,13 @@ export class RatingComponent extends DashboardComponent {
         const root = container || this.container || (typeof document !== 'undefined' ? document.getElementById('root') : null);
         if (!root) return;
         render(
-            <QuickRatingSection
-                component={this}
-                initialStatus={this.status}
-                cardsCount={this.cardsCount}
-            />,
+            <ErrorBoundary name="QuickRatingSection" compact fallbackTitle="Rating prompt unavailable">
+                <QuickRatingSection
+                    component={this}
+                    initialStatus={this.status}
+                    cardsCount={this.cardsCount}
+                />
+            </ErrorBoundary>,
             root
         );
     }
