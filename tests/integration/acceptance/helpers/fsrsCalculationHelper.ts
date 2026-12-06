@@ -4,9 +4,38 @@
  * gamification level, study streak, and unlocked achievements.
  */
 
-import { fsrs, Card as TsFsrsCard } from 'ts-fsrs';
+import {
+    defineScheduler,
+    dateChrono,
+    State,
+    defaultLearningSteps,
+    defaultRelearningSteps,
+    DEFAULT_MAXIMUM_INTERVAL,
+    schedulerDesiredRetentionMiddleware,
+    schedulerFuzzingMiddleware,
+    schedulerStatsMiddleware,
+    schedulerScheduledDaysMiddleware,
+    schedulerLearningStepsMiddleware,
+    schedulerMaximumIntervalMiddleware,
+    schedulerMonotonicIntervalMiddleware
+} from 'ts-fsrs';
+import { FSRS6Model, migrateFSRS6Parameters } from 'ts-fsrs/models/fsrs-6';
 import { Card, FSRSParameters } from '../../../../types/domain';
 import { getLastReviewDate } from '@common/utils/cardUtils';
+
+const elapsedDaysChrono = dateChrono.create({ config: { fractionalDays: true } });
+
+const fsrs6HelperSchedulerDef = defineScheduler({
+    model: FSRS6Model,
+    chrono: dateChrono,
+})
+    .use(schedulerDesiredRetentionMiddleware)
+    .use(schedulerFuzzingMiddleware)
+    .use(schedulerStatsMiddleware)
+    .use(schedulerScheduledDaysMiddleware)
+    .use(schedulerLearningStepsMiddleware)
+    .use(schedulerMaximumIntervalMiddleware)
+    .use(schedulerMonotonicIntervalMiddleware);
 
 export interface AchievementCheckParams {
     totalReviews: number;
@@ -31,31 +60,32 @@ export function calculateExpectedRetention(
     fsrsParams: FSRSParameters,
     nowMs: number
 ): { retentionPercent: number; countEvaluated: number } {
-    const f = fsrs({
-        w: fsrsParams.w,
-        request_retention: fsrsParams.requestRetention
+    const scheduler = fsrs6HelperSchedulerDef.create({
+        config: {
+            weights: migrateFSRS6Parameters(fsrsParams.w),
+            desiredRetention: fsrsParams.requestRetention,
+            enableFuzz: false,
+            enableShortTerm: true,
+            learningSteps: Array.from(defaultLearningSteps),
+            relearningSteps: Array.from(defaultRelearningSteps),
+            numRelearningSteps: defaultRelearningSteps.length,
+            maximumInterval: DEFAULT_MAXIMUM_INTERVAL,
+            fractionalDays: false,
+        }
     });
 
-    const now = new Date(nowMs);
     let totalRetrievability = 0;
     let countEvaluated = 0;
 
     for (const card of cards) {
-        if (card.stability > 0) {
+        if (card.stability > 0 && card.state !== State.New) {
             const lastReview = getLastReviewDate(card);
             if (lastReview) {
-                const tsCard: TsFsrsCard = {
-                    due: new Date(card.due),
-                    stability: card.stability,
-                    difficulty: card.difficulty,
-                    scheduled_days: card.scheduled_days || 0,
-                    learning_steps: card.learning_steps || 0,
-                    reps: card.reps,
-                    lapses: card.lapses,
-                    state: card.state,
-                    last_review: new Date(lastReview)
-                };
-                const r = f.retrievability(tsCard, now) || 0;
+                const elapsedDays = Math.floor(Math.max(0, elapsedDaysChrono.difference(new Date(lastReview), new Date(nowMs))));
+                const r = scheduler.model.forgettingCurve(
+                    { stability: card.stability, difficulty: card.difficulty },
+                    elapsedDays
+                ) || 0;
                 totalRetrievability += r;
                 countEvaluated++;
             }

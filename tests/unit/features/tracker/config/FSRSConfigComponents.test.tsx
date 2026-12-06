@@ -7,10 +7,10 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 
-jest.mock('@open-spaced-repetition/binding/dynamic-wasi', () => ({
-  FSRS: jest.fn().mockImplementation(() => ({
-    compute_weights: jest.fn()
-  }))
+jest.mock('@open-spaced-repetition/binding-wasm32-wasip1', () => ({
+  FSRSBindingReview: jest.fn(),
+  FSRSBindingItem: jest.fn(),
+  computeParameters: jest.fn()
 }));
 
 import FsrsOptimizer from '../../../../../features/tracker/scheduler/fsrsOptimizer';

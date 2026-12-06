@@ -3,7 +3,6 @@
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { Rating } from 'ts-fsrs';
-import { initOptimizer } from '@open-spaced-repetition/binding/dynamic-wasi';
 import type * as BindingTypes from '@open-spaced-repetition/binding';
 import FsrsOptimizer from '../../features/tracker/scheduler/fsrsOptimizer';
 import type { Card } from '../../types/domain';
@@ -15,13 +14,11 @@ function isDefaultWeights(weights: number[]): boolean {
   return Math.abs(weights[0] - DEFAULT_W0) < 1e-4 && Math.abs(weights[1] - DEFAULT_W1) < 1e-4;
 }
 
-describe('FSRS WASM Optimizer (real dynamic-wasi binding)', () => {
+describe('FSRS WASM Optimizer (real binding-wasm32-wasip1)', () => {
   let binding: typeof BindingTypes;
 
   beforeAll(async () => {
-    const wasmPath = require.resolve('@open-spaced-repetition/binding-wasm32-wasi/fsrs-binding.wasm32-wasi.wasm');
-    const workerPath = require.resolve('@open-spaced-repetition/binding-wasm32-wasi/wasi-worker.mjs');
-    binding = await initOptimizer({ wasm: wasmPath, worker: workerPath });
+    binding = (await import('@open-spaced-repetition/binding-wasm32-wasip1')) as unknown as typeof BindingTypes;
   });
 
   it('throws NotEnoughData (GenericFailure) when >= 8 items all have 3+ reviews and 0 two-review items', async () => {

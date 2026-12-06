@@ -11,8 +11,28 @@
  *   algorithmic debouncing (< 1m window), rating correction rollbacks, and memory retrievability calculations.
  */
 
-import { fsrs, createEmptyCard, Rating, State, Card as TsFsrsCard, Grade, checkParameters, dateDiffInDays } from 'ts-fsrs';
-import { forgettingCurve as forgetting_curve } from 'ts-fsrs/models/fsrs-6';
+import {
+    defineScheduler,
+    dateChrono,
+    Rating,
+    State,
+    checkParameters,
+    defaultLearningSteps,
+    defaultRelearningSteps,
+    DEFAULT_MAXIMUM_INTERVAL,
+    schedulerDesiredRetentionMiddleware,
+    schedulerFuzzingMiddleware,
+    schedulerStatsMiddleware,
+    schedulerScheduledDaysMiddleware,
+    schedulerLearningStepsMiddleware,
+    schedulerMaximumIntervalMiddleware,
+    schedulerMonotonicIntervalMiddleware
+} from 'ts-fsrs';
+import {
+    FSRS6Model,
+    migrateFSRS6Parameters,
+    forgettingCurve as forgetting_curve
+} from 'ts-fsrs/models/fsrs-6';
 import { getLastReviewDate } from '../../common/utils/cardUtils';
 import { Card, FSRSParameters, ReviewLog } from '../../../types/domain';
 import {
@@ -48,6 +68,49 @@ export interface ReviewLogMetadata {
     lapseReason?: string;
     /** Pre-reveal metacognitive confidence rating (1=Low, 2=Medium, 3=High) */
     preConfidence?: 1 | 2 | 3;
+}
+
+const fsrs6SchedulerDefinition = defineScheduler({
+    model: FSRS6Model,
+    chrono: dateChrono,
+})
+    .use(schedulerDesiredRetentionMiddleware)
+    .use(schedulerFuzzingMiddleware)
+    .use(schedulerStatsMiddleware)
+    .use(schedulerScheduledDaysMiddleware)
+    .use(schedulerLearningStepsMiddleware)
+    .use(schedulerMaximumIntervalMiddleware)
+    .use(schedulerMonotonicIntervalMiddleware);
+
+const elapsedDaysChrono = dateChrono.create({ config: { fractionalDays: true } });
+
+function createFsrs6Scheduler(weights: number[] | undefined, desiredRetention: number) {
+    return fsrs6SchedulerDefinition.create({
+        config: {
+            weights: migrateFSRS6Parameters(weights ? Array.from(weights) : undefined),
+            desiredRetention,
+            enableFuzz: false,
+            enableShortTerm: true,
+            learningSteps: Array.from(defaultLearningSteps),
+            relearningSteps: Array.from(defaultRelearningSteps),
+            numRelearningSteps: defaultRelearningSteps.length,
+            maximumInterval: DEFAULT_MAXIMUM_INTERVAL,
+            fractionalDays: false,
+        }
+    });
+}
+
+function stateToScheduleStatus(state: State): 'new' | 'learning' | 'review' {
+    switch (state) {
+        case State.Learning:
+        case State.Relearning:
+            return 'learning';
+        case State.Review:
+            return 'review';
+        case State.New:
+        default:
+            return 'new';
+    }
 }
 
 /**
@@ -121,8 +184,9 @@ export class FsrsScheduler extends AbstractScheduler {
         }
         const now = new Date();
 
-        // ts-fsrs provides createEmptyCard() which scaffolds the standard FSRS structure
-        const emptyCard = createEmptyCard(now);
+        // ts-fsrs v6 scheduler.newCard() scaffolds the standard FSRS structure
+        const scheduler = createFsrs6Scheduler(this.hasCustomWeights ? this.w : undefined, this.requestRetention);
+        const emptyCard = scheduler.newCard({ now });
 
         return {
             id: Date.now().toString(),
@@ -134,16 +198,16 @@ export class FsrsScheduler extends AbstractScheduler {
             historyLog: [{ rating: Rating.Manual, date: now.getTime() }],
 
             // FSRS standardized schema fields:
-            due: emptyCard.due.getTime(),
+            due: emptyCard.dueAt.getTime(),
             stability: emptyCard.stability,
             difficulty: emptyCard.difficulty,
             elapsed_days: 0,
-            scheduled_days: emptyCard.scheduled_days,
-            learning_steps: emptyCard.learning_steps ?? 0,
+            scheduled_days: emptyCard.scheduledDays,
+            learning_steps: emptyCard.learningStep ?? 0,
             reps: emptyCard.reps,
             lapses: emptyCard.lapses,
             state: emptyCard.state,
-            last_review: emptyCard.last_review ? emptyCard.last_review.getTime() : null
+            last_review: emptyCard.lastReviewAt ? emptyCard.lastReviewAt.getTime() : null
         };
     }
 
@@ -362,41 +426,47 @@ export class FsrsScheduler extends AbstractScheduler {
     ): Partial<Card> {
         // Use custom tag/topic weights if provided, otherwise default to scheduler weights
         const w = isValidWeightsArray(customWeights) ? customWeights : this.w;
-        const scheduler = fsrs({
-            w: w,
-            request_retention: this.requestRetention
-        });
+        const scheduler = createFsrs6Scheduler(w, this.requestRetention);
 
-        // Convert stored card state into ts-fsrs TsFsrsCard interface
+        // Convert stored card state into ts-fsrs v6 card interface
         const cardExt = card as Card & { scheduledDays?: number; learningSteps?: number };
-        const tsCard: TsFsrsCard = {
-            due: new Date(card.due),
+        const state = (card.state ?? State.New) as State;
+        const v6Card = {
+            cardId: card.id || 'card',
+            dueAt: new Date(card.due),
             stability: card.stability,
             difficulty: card.difficulty,
-            scheduled_days: card.scheduled_days !== undefined ? card.scheduled_days : (cardExt.scheduledDays || 0),
-            learning_steps: card.learning_steps !== undefined ? card.learning_steps : (cardExt.learningSteps || 0),
+            scheduledDays: card.scheduled_days !== undefined ? card.scheduled_days : (cardExt.scheduledDays || 0),
+            learningStep: card.learning_steps !== undefined ? card.learning_steps : (cardExt.learningSteps || 0),
             reps: card.reps,
             lapses: card.lapses,
-            state: card.state,
-            last_review: lastReview ? new Date(lastReview) : undefined
+            state,
+            scheduleStatus: stateToScheduleStatus(state),
+            lastReviewAt: lastReview ? new Date(lastReview) : null
         };
 
-        // Invoke ts-fsrs next() algorithm
-        const result = scheduler.next(tsCard, new Date(now), rating as Grade);
-        const elapsedDays = lastReview ? Math.max(0, dateDiffInDays(new Date(lastReview), new Date(now))) : 0;
+        // Invoke ts-fsrs v6 review() algorithm
+        const result = scheduler.review({
+            card: v6Card,
+            now: new Date(now),
+            grade: rating as 1 | 2 | 3 | 4
+        });
+        const elapsedDays = lastReview
+            ? Math.floor(Math.max(0, elapsedDaysChrono.difference(new Date(lastReview), new Date(now))))
+            : 0;
 
         // Map computed ts-fsrs output card metrics back to serializable partial Card fields
         return {
-            due: result.card.due.getTime(),
+            due: result.card.dueAt.getTime(),
             stability: result.card.stability,
             difficulty: result.card.difficulty,
             elapsed_days: elapsedDays,
-            scheduled_days: result.card.scheduled_days,
-            learning_steps: result.card.learning_steps,
+            scheduled_days: result.card.scheduledDays,
+            learning_steps: result.card.learningStep,
             reps: result.card.reps,
             lapses: result.card.lapses,
             state: result.card.state,
-            last_review: result.card.last_review ? result.card.last_review.getTime() : null
+            last_review: result.card.lastReviewAt ? result.card.lastReviewAt.getTime() : null
         };
     }
 
@@ -415,33 +485,19 @@ export class FsrsScheduler extends AbstractScheduler {
         try {
             const lastReview = getLastReviewDate(card);
 
-            if (card.stability <= 0 || !lastReview) {
+            if (card.stability <= 0 || !lastReview || card.state === State.New || !Number.isFinite(card.due)) {
                 return 0;
             }
 
-            const cardExt = card as Card & { scheduledDays?: number; learningSteps?: number };
-            const tsCard: TsFsrsCard = {
-                due: new Date(card.due),
-                stability: card.stability,
-                difficulty: card.difficulty,
-                scheduled_days: card.scheduled_days !== undefined ? card.scheduled_days : (cardExt.scheduledDays || 0),
-                learning_steps: card.learning_steps !== undefined ? card.learning_steps : (cardExt.learningSteps || 0),
-                reps: card.reps,
-                lapses: card.lapses,
-                state: card.state,
-                last_review: new Date(lastReview)
-            };
-
-            const scheduler = this.hasCustomWeights
-                ? fsrs({
-                    w: this.w,
-                    request_retention: this.requestRetention
-                })
-                : fsrs({
-                    request_retention: this.requestRetention
-                });
-
-            return scheduler.retrievability(tsCard, new Date(now)) || 0;
+            const scheduler = createFsrs6Scheduler(
+                this.hasCustomWeights ? this.w : undefined,
+                this.requestRetention
+            );
+            const elapsedDays = Math.floor(Math.max(0, elapsedDaysChrono.difference(new Date(lastReview), new Date(now))));
+            return scheduler.model.forgettingCurve(
+                { stability: card.stability, difficulty: card.difficulty },
+                elapsedDays
+            ) || 0;
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             if (logger) logger.error('FSRS', `Error calculating retrievability for card ${card.id}: ${errorMessage}`, { cardId: card.id, err });

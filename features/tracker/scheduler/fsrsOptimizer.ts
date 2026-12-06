@@ -12,10 +12,13 @@
  */
 
 import type { FSRSBindingReview, FSRSBindingItem, computeParameters } from '@open-spaced-repetition/binding';
-import { initOptimizer } from '@open-spaced-repetition/binding/dynamic-wasi';
-import { Rating, dateDiffInDays } from 'ts-fsrs';
+import { dateChrono } from 'ts-fsrs';
 import { Card } from '../../../types/domain';
-import { OPTIMIZER_DEFAULT_THRESHOLD, OPTIMIZER_MAX_TRAINING_CARDS, DEFAULT_FSRS_REQUEST_RETENTION } from '../../common/constants';
+import {
+    OPTIMIZER_DEFAULT_THRESHOLD,
+    OPTIMIZER_MAX_TRAINING_CARDS,
+    DEFAULT_FSRS_REQUEST_RETENTION
+} from '../../common/constants';
 import { Logger } from '@common/logger';
 import {
     EligibilityResult,
@@ -39,21 +42,17 @@ export interface WasmBinding {
 }
 
 let _bindingInstance: WasmBinding | null = null;
-
-const wasmUrl = new URL('@open-spaced-repetition/binding-wasm32-wasi/fsrs-binding.wasm32-wasi.wasm', import.meta.url);
+const elapsedDaysChrono = dateChrono.create({ config: { fractionalDays: true } });
 
 /**
- * Lazily loads and instantiates the WebAssembly WASI optimizer worker.
+ * Lazily loads and instantiates the WebAssembly WASIP1 optimizer binding.
  * 
  * @async
  * @returns {Promise<WasmBinding>} The initialized WASM binding instance.
  */
 async function getBinding(): Promise<WasmBinding> {
     if (!_bindingInstance) {
-        _bindingInstance = await initOptimizer({
-            wasm: wasmUrl as unknown as string,
-            worker: () => new Worker(new URL('@open-spaced-repetition/binding-wasm32-wasi/wasi-worker-browser.mjs', import.meta.url))
-        }) as WasmBinding;
+        _bindingInstance = await import('@open-spaced-repetition/binding-wasm32-wasip1') as unknown as WasmBinding;
     }
     return _bindingInstance;
 }
@@ -116,10 +115,10 @@ export class FsrsOptimizer {
 
                 for (let index = 0; index < validReviews.length; index++) {
                     const curr = validReviews[index];
-                    // First review MUST have deltaT = 0; subsequent reviews compute elapsed days
+                    // First review MUST have deltaT = 0; subsequent reviews compute elapsed days via ts-fsrs dateChrono
                     const deltaT = index === 0
                         ? 0
-                        : Math.max(0, dateDiffInDays(new Date(validReviews[index - 1].date), new Date(curr.date)));
+                        : Math.floor(Math.max(0, elapsedDaysChrono.difference(new Date(validReviews[index - 1].date), new Date(curr.date))));
 
                     if (deltaT > 0 && firstValidDeltaTIndex === -1) {
                         firstValidDeltaTIndex = index;

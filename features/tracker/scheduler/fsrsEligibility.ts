@@ -5,7 +5,7 @@
  * without loading `@open-spaced-repetition/binding/dynamic-wasi`.
  */
 
-import { Rating, TypeConvert } from 'ts-fsrs';
+import { Rating, ratingSchema } from 'ts-fsrs';
 import { Card, ReviewLog } from '../../../types/domain';
 import { OPTIMIZER_DEFAULT_THRESHOLD } from '../../common/constants';
 
@@ -48,9 +48,31 @@ export function extractValidReviewLogs(historyLog?: Card['historyLog']): ParsedR
         if (typeof rawEntry === 'object' && rawEntry !== null) {
             const rawLog = rawEntry as Record<string, unknown>;
             if (rawLog.rating !== undefined && rawLog.rating !== null) {
-                try {
-                    ratingNum = TypeConvert.rating(rawLog.rating);
-                } catch {
+                if (typeof rawLog.rating === 'number') {
+                    const parsedRating = ratingSchema.safeParse(rawLog.rating);
+                    if (!parsedRating.success) {
+                        continue;
+                    }
+                    ratingNum = parsedRating.data;
+                } else if (typeof rawLog.rating === 'string') {
+                    const normalized = rawLog.rating.trim().toLowerCase();
+                    const labelMap: Record<string, number> = {
+                        manual: Rating.Manual,
+                        again: Rating.Again,
+                        hard: Rating.Hard,
+                        good: Rating.Good,
+                        easy: Rating.Easy
+                    };
+                    if (normalized in labelMap) {
+                        ratingNum = labelMap[normalized];
+                    } else {
+                        const parsedRating = ratingSchema.safeParse(Number(normalized));
+                        if (!parsedRating.success) {
+                            continue;
+                        }
+                        ratingNum = parsedRating.data;
+                    }
+                } else {
                     continue;
                 }
             }

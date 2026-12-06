@@ -35,7 +35,7 @@
     "@babel/core": "^7.29.17",
     "@babel/preset-env": "^7.29.17",
     "@open-spaced-repetition/binding": "^0.6.3",
-    "@open-spaced-repetition/binding-wasm32-wasi": "^0.6.3",
+    "@open-spaced-repetition/binding-wasm32-wasip1": "^0.6.3",
     "@playwright/test": "^1.65.2",
     "@types/chrome": "^0.0.260",
     "@types/dompurify": "^3.0.5",
@@ -53,5 +53,9 @@
     "webpack-cli": "^5.1.4"
   },
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "overrides": {
+    "@emnapi/core": "2.0.0-beta.3",
+    "@emnapi/runtime": "2.0.0-beta.3"
+  }
 }

@@ -1500,7 +1500,7 @@ export class Highlighter {
             const endMeta = this.utils.getDOMMeta ? this.utils.getDOMMeta(range.endContainer, range.endOffset) : undefined;
 
             const newMark: HighlightMark = {
-                id: `mark_${timestamp}_${Math.random().toString(36).substr(2, 5)}`,
+                id: `mark_${timestamp}_${Math.random().toString(36).slice(2, 7)}`,
                 createdAt: timestamp,
                 url: cleanUrl,
                 text: text,

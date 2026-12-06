@@ -11,25 +11,23 @@ const mockComputeParameters = jest.fn(async (_items: any[], options: any) => {
   return [0.5, 0.7, 2.5, 6.0, 5.0, 1.0, 0.9, 0.02, 1.5, 0.15, 1.0, 2.2, 0.06, 0.35, 1.3, 0.3, 2.7];
 });
 
-// Mock the WASM dynamic binding module
-jest.mock('@open-spaced-repetition/binding/dynamic-wasi', () => ({
-  initOptimizer: jest.fn(async () => ({
-    FSRSBindingReview: class MockReview {
-      rating: number;
-      deltaT: number;
-      constructor(rating: number, deltaT: number) {
-        this.rating = rating;
-        this.deltaT = deltaT;
-      }
-    },
-    FSRSBindingItem: class MockItem {
-      reviews: any[];
-      constructor(reviews: any[]) {
-        this.reviews = reviews;
-      }
-    },
-    computeParameters: mockComputeParameters
-  }))
+// Mock the WASIP1 binding module
+jest.mock('@open-spaced-repetition/binding-wasm32-wasip1', () => ({
+  FSRSBindingReview: class MockReview {
+    rating: number;
+    deltaT: number;
+    constructor(rating: number, deltaT: number) {
+      this.rating = rating;
+      this.deltaT = deltaT;
+    }
+  },
+  FSRSBindingItem: class MockItem {
+    reviews: any[];
+    constructor(reviews: any[]) {
+      this.reviews = reviews;
+    }
+  },
+  computeParameters: mockComputeParameters
 }));
 
 describe('FsrsOptimizer (WASM)', () => {
