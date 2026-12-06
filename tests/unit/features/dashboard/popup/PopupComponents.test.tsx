@@ -348,6 +348,7 @@ describe('Popup Preact Components', () => {
         it('renders Hero, Quad, and Trio tiles and handles action callbacks', () => {
             const onOpenStudyPlan = jest.fn();
             const onOpenPomodoro = jest.fn();
+            const onToggleOcclusion = jest.fn();
             const onOpenAnalytics = jest.fn();
             const onOpenForecast = jest.fn();
             const onOpenSummary = jest.fn();
@@ -360,6 +361,8 @@ describe('Popup Preact Components', () => {
                 <BentoCommandCenter
                     onOpenStudyPlan={onOpenStudyPlan}
                     onOpenPomodoro={onOpenPomodoro}
+                    onToggleOcclusion={onToggleOcclusion}
+                    occlusionEnabled={true}
                     onOpenAnalytics={onOpenAnalytics}
                     onOpenForecast={onOpenForecast}
                     onOpenSummary={onOpenSummary}
@@ -374,12 +377,26 @@ describe('Popup Preact Components', () => {
             expect(container.querySelector('.quick-launchpad-card')).not.toBeNull();
             expect(container.querySelector('.card-title')?.textContent).toBe('Command Center');
 
-            // Hero tier buttons
-            (container.querySelector('#studyplan-btn') as HTMLElement).click();
+            // Hero tier buttons: Exam Mode, Pomodoro, and Occlusion Box all visible
+            const studyPlanBtn = container.querySelector('#studyplan-btn') as HTMLElement;
+            expect(studyPlanBtn.querySelector('.tile-headline')?.textContent).toBe('Exam Mode');
+            studyPlanBtn.click();
             expect(onOpenStudyPlan).toHaveBeenCalledTimes(1);
 
-            (container.querySelector('#pomodoro-btn') as HTMLElement).click();
+            const pomodoroBtn = container.querySelector('#pomodoro-btn') as HTMLElement;
+            expect(pomodoroBtn.querySelector('.tile-headline')?.textContent).toBe('Pomodoro');
+            pomodoroBtn.click();
             expect(onOpenPomodoro).toHaveBeenCalledTimes(1);
+
+            const occlusionBtn = container.querySelector('#occlusion-btn') as HTMLElement;
+            expect(occlusionBtn).not.toBeNull();
+            expect(occlusionBtn.querySelector('.tile-headline')?.textContent).toBe('Occlusion');
+            expect(occlusionBtn.querySelector('.tile-status-badge')?.textContent).toBe('On');
+            expect(pomodoroBtn.nextElementSibling).toBe(occlusionBtn);
+            expect(occlusionBtn.classList.contains('is-active')).toBe(true);
+            expect(occlusionBtn.getAttribute('aria-pressed')).toBe('true');
+            occlusionBtn.click();
+            expect(onToggleOcclusion).toHaveBeenCalledTimes(1);
 
             // Quad tier buttons
             (container.querySelector('#analytics-btn') as HTMLElement).click();

@@ -14,7 +14,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'preact/hooks'
 import { Logger } from '@common/logger';
 import { UIUtils } from '../../common/utils/uiUtils';
 import { withErrorHandling } from '../../../decorators';
-import { Card, StorageData, ExtensionSettings, Achievement, PersonalRecords, FSRSParameters, TagEntry, State } from '../../../types/domain';
+import { Card, StorageData, ExtensionSettings, Achievement, PersonalRecords, FSRSParameters, TagEntry, State, OcclusionBoxSettings, MessageType } from '../../../types/domain';
 import { BROWSER_CONFIG } from '../../common/browserConfig';
 import { calculateStreaks, triggerConfetti } from './stats';
 import { TagRegistry } from '../../common/tags/tagRegistry';
@@ -23,6 +23,7 @@ import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
 import {
     DEFAULT_DAILY_GOAL,
     DEFAULT_EXTENSION_SETTINGS,
+    DEFAULT_OCCLUSION_SETTINGS,
     MS_PER_DAY,
     DAYS_PER_WEEK,
     HEATMAP_LEVEL_THRESHOLDS,
@@ -38,6 +39,7 @@ import { ActionService } from '../../common/services/actionService';
 import { getLastReviewDate } from '../../common/utils/cardUtils';
 import AbstractScheduler from '../../tracker/scheduler/scheduler';
 import FsrsScheduler from '@tracker/scheduler/fsrsScheduler';
+import { normalizeOcclusionSettings } from '../../occlusion/occlusionUtils';
 import { evaluateAchievements } from './achievements';
 
 function safeFlushSync(fn: () => void): void {
@@ -610,6 +612,8 @@ export function DailyFocusCard({
 export interface BentoCommandCenterProps {
     onOpenStudyPlan?: () => void;
     onOpenPomodoro?: () => void;
+    onToggleOcclusion?: () => void;
+    occlusionEnabled?: boolean;
     onOpenAnalytics?: () => void;
     onOpenForecast?: () => void;
     onOpenSummary?: () => void;
@@ -624,6 +628,8 @@ export interface BentoCommandCenterProps {
 export function BentoCommandCenter({
     onOpenStudyPlan,
     onOpenPomodoro,
+    onToggleOcclusion,
+    occlusionEnabled = false,
     onOpenAnalytics,
     onOpenForecast,
     onOpenSummary,
@@ -647,44 +653,75 @@ export function BentoCommandCenter({
             <div className="bento-row bento-row-hero">
                 <button
                     id="studyplan-btn"
+                    type="button"
                     className="launch-tile launch-tile-hero"
                     title="Open Exam Mode & Study Plan"
                     onClick={onOpenStudyPlan}
                 >
-                    <div className="tile-icon-wrap exam-color">
-                        <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 2L2 7l10 5 10-5-10-5z" />
-                            <path d="M2 17l10 5 10-5M2 12l10 5 10-5" />
+                    <div className="tile-top-row">
+                        <div className="tile-icon-wrap exam-color">
+                            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                                <path d="M2 17l10 5 10-5M2 12l10 5 10-5" />
+                            </svg>
+                        </div>
+                        <svg className="svg-icon tile-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                            <polyline points="9 18 15 12 9 6" />
                         </svg>
                     </div>
                     <div className="tile-content">
                         <span className="tile-headline">Exam Mode</span>
                         <span className="tile-subline">Study Plan</span>
                     </div>
-                    <svg className="svg-icon tile-arrow" viewBox="0 0 24 24" aria-hidden="true">
-                        <polyline points="9 18 15 12 9 6" />
-                    </svg>
                 </button>
 
                 <button
                     id="pomodoro-btn"
+                    type="button"
                     className="launch-tile launch-tile-hero"
                     title="Open Pomodoro Focus Timer"
                     onClick={onOpenPomodoro}
                 >
-                    <div className="tile-icon-wrap pomodoro-color">
-                        <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10" />
-                            <polyline points="12 6 12 12 16 14" />
+                    <div className="tile-top-row">
+                        <div className="tile-icon-wrap pomodoro-color">
+                            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" />
+                                <polyline points="12 6 12 12 16 14" />
+                            </svg>
+                        </div>
+                        <svg className="svg-icon tile-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                            <polyline points="9 18 15 12 9 6" />
                         </svg>
                     </div>
                     <div className="tile-content">
                         <span className="tile-headline">Pomodoro</span>
                         <span className="tile-subline">Focus Timer</span>
                     </div>
-                    <svg className="svg-icon tile-arrow" viewBox="0 0 24 24" aria-hidden="true">
-                        <polyline points="9 18 15 12 9 6" />
-                    </svg>
+                </button>
+
+                <button
+                    id="occlusion-btn"
+                    type="button"
+                    className={`launch-tile launch-tile-hero${occlusionEnabled ? ' is-active' : ''}`}
+                    title="Toggle Active-Recall Occlusion Box"
+                    aria-pressed={Boolean(occlusionEnabled)}
+                    onClick={onToggleOcclusion}
+                >
+                    <div className="tile-top-row">
+                        <div className="tile-icon-wrap occlusion-color">
+                            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="14" rx="2" />
+                                <path d="M3 10h18" />
+                            </svg>
+                        </div>
+                        <span className={`tile-status-badge${occlusionEnabled ? ' is-on' : ''}`}>
+                            {occlusionEnabled ? 'On' : 'Off'}
+                        </span>
+                    </div>
+                    <div className="tile-content">
+                        <span className="tile-headline">Occlusion</span>
+                        <span className="tile-subline">Recall Box</span>
+                    </div>
                 </button>
             </div>
 
@@ -1015,6 +1052,7 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
     const [isEditingGoal, setIsEditingGoal] = useState<boolean>(false);
     const [goalInputVal, setGoalInputVal] = useState<string>(String(DEFAULT_DAILY_GOAL));
     const [isCheckingNow, setIsCheckingNow] = useState<boolean>(false);
+    const [occlusionSettings, setOcclusionSettings] = useState<OcclusionBoxSettings>(() => ({ ...DEFAULT_OCCLUSION_SETTINGS }));
     const heatmapGridRef = useRef<HTMLDivElement>(null);
 
     // ── 2. Load Stored Data on Mount & Reloads ──
@@ -1032,7 +1070,8 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                     'lastCelebratedMilestone',
                     'unlockedAchievements',
                     'studyPlanSettings',
-                    'fsrsGlobalParams'
+                    'fsrsGlobalParams',
+                    'occlusionSettings'
                 ])) as StorageData & {
                     tagRegistry?: TagEntry[];
                     ratingPromptState?: { status?: string; snoozedUntil?: number };
@@ -1074,6 +1113,9 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                 }
                 if (result.fsrsGlobalParams) {
                     setFsrsGlobalParams(result.fsrsGlobalParams);
+                }
+                if (result.occlusionSettings) {
+                    setOcclusionSettings(normalizeOcclusionSettings(result.occlusionSettings));
                 }
 
                 // Rating Prompt State
@@ -1462,6 +1504,36 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
             UIUtils.catchError('PopupApp', `Error saving setting ${String(key)}`, err);
         }
     }, [settings, showStatus]);
+
+    const handleToggleOcclusion = useCallback(async () => {
+        const nextSettings: OcclusionBoxSettings = {
+            ...occlusionSettings,
+            enabled: !occlusionSettings.enabled
+        };
+        setOcclusionSettings(nextSettings);
+        try {
+            if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+                await chrome.storage.local.set({ occlusionSettings: nextSettings });
+            }
+            if (typeof chrome !== 'undefined' && chrome.tabs?.query) {
+                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                    const activeTabId = tabs?.[0]?.id;
+                    if (typeof activeTabId === 'number' && chrome.tabs?.sendMessage) {
+                        chrome.tabs.sendMessage(
+                            activeTabId,
+                            { action: MessageType.TOGGLE_OCCLUSION_BOX, enabled: nextSettings.enabled },
+                            () => {
+                                void chrome.runtime?.lastError;
+                            }
+                        );
+                    }
+                });
+            }
+            showStatus(nextSettings.enabled ? 'Occlusion box enabled!' : 'Occlusion box hidden!');
+        } catch (err) {
+            UIUtils.catchError('PopupApp', 'Failed to toggle occlusion box', err);
+        }
+    }, [occlusionSettings, showStatus]);
 
     const handleThemeToggle = useCallback(() => {
         try {
@@ -1991,6 +2063,8 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                 <BentoCommandCenter
                     onOpenStudyPlan={() => openTab('features/dashboard/studyplan/studyplan.html')}
                     onOpenPomodoro={() => openTab('features/dashboard/pomodoro/pomodoro.html')}
+                    onToggleOcclusion={handleToggleOcclusion}
+                    occlusionEnabled={occlusionSettings.enabled}
                     onOpenAnalytics={() => openTab('features/dashboard/analytics/analytics.html')}
                     onOpenForecast={() => openTab('features/dashboard/forecast/forecast.html')}
                     onOpenSummary={() => openTab('features/dashboard/summary/summary.html')}

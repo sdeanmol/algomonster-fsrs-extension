@@ -17,7 +17,8 @@ import {
     normalizeDraftEntry,
     normalizeDraftUrl
 } from '../utils/cardUtils';
-import { Card, DraftEntry, StorageData, UserSettings, WhitelistedWebsite, HighlightMark, BookmarkItem, TagEntry } from '../../../types/domain';
+import { Card, DraftEntry, StorageData, UserSettings, WhitelistedWebsite, HighlightMark, BookmarkItem, TagEntry, OcclusionBoxSettings } from '../../../types/domain';
+import { normalizeOcclusionSettings } from '../../occlusion/occlusionUtils';
 import {
     BackupRecord,
     BackupRecordType,
@@ -368,6 +369,9 @@ export class BackupManager {
                 }
                 if (raw.whitelistedWebsites !== undefined) {
                     settings.whitelistedWebsites = raw.whitelistedWebsites;
+                }
+                if (raw.occlusionSettings !== undefined) {
+                    settings.occlusionSettings = normalizeOcclusionSettings(raw.occlusionSettings);
                 }
                 yield JSON.stringify({ type: "settings", data: settings });
 
@@ -724,6 +728,10 @@ export class BackupManager {
                 storageUpdate.weeklySummaryEnabled = settings.weeklySummaryEnabled;
             }
 
+            if (settings.occlusionSettings !== undefined) {
+                storageUpdate.occlusionSettings = normalizeOcclusionSettings(settings.occlusionSettings);
+            }
+
             if (settings.whitelistedWebsites && Array.isArray(settings.whitelistedWebsites) && settings.whitelistedWebsites.length > 0) {
                 storageUpdate.whitelistedWebsites = settings.whitelistedWebsites as WhitelistedWebsite[];
             } else {
@@ -882,6 +890,7 @@ export class BackupManager {
                         dailyGoalTarget?: number | null;
                         longestStreak?: number;
                         approachDrafts?: Record<string, unknown>;
+                        occlusionSettings?: OcclusionBoxSettings;
                     } | Card[];
 
                     let rawImportedCards: Card[] = [];
@@ -918,6 +927,9 @@ export class BackupManager {
                         if (imported.ratingPromptState) storageUpdate.ratingPromptState = imported.ratingPromptState;
                         if (imported.dailyGoalTarget !== undefined) storageUpdate.dailyGoalTarget = imported.dailyGoalTarget;
                         if (imported.longestStreak !== undefined) storageUpdate.longestStreak = imported.longestStreak;
+                        if (imported.occlusionSettings !== undefined) {
+                            storageUpdate.occlusionSettings = normalizeOcclusionSettings(imported.occlusionSettings);
+                        }
                     }
 
                     let importedDrafts: Record<string, unknown> | undefined;

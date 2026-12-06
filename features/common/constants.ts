@@ -7,7 +7,7 @@
  * navigation routes, gamification milestones, and sanitization configurations.
  */
 
-import { Palette, NotificationSettings, ExtensionSettings, PomodoroSettings, PomodoroStats } from '../../types/domain';
+import { Palette, NotificationSettings, ExtensionSettings, PomodoroSettings, PomodoroStats, OcclusionBoxSettings } from '../../types/domain';
 import { BackupRecordType } from '../../types/backup';
 import type { FirebaseOptions } from 'firebase/app';
 
@@ -168,6 +168,36 @@ export const DEFAULT_POMODORO_STATS: PomodoroStats = {
     sessionsToday: 0,
     focusMinutesToday: 0,
     lastDate: ''
+};
+
+/** Minimum width in pixels for the active-recall occlusion box */
+export const OCCLUSION_MIN_WIDTH = 140;
+/** Minimum height in pixels for the active-recall occlusion box */
+export const OCCLUSION_MIN_HEIGHT = 80;
+/** Minimum opacity for the active-recall occlusion box */
+export const OCCLUSION_MIN_OPACITY = 0.1;
+/** Maximum opacity for the active-recall occlusion box */
+export const OCCLUSION_MAX_OPACITY = 1;
+
+/** Preset fill colors for the active-recall occlusion box */
+export const OCCLUSION_PRESET_COLORS: readonly string[] = [
+    '#1e1e2e',
+    '#0f172a',
+    '#334155',
+    '#fef3c7',
+    '#dbeafe',
+    '#dcfce7'
+];
+
+/** Default configuration for the active-recall 2D occlusion box */
+export const DEFAULT_OCCLUSION_SETTINGS: OcclusionBoxSettings = {
+    enabled: false,
+    color: '#1e1e2e',
+    opacity: 0.95,
+    x: 120,
+    y: 120,
+    width: 360,
+    height: 220
 };
 
 /**

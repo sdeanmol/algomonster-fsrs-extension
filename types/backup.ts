@@ -7,7 +7,7 @@
  */
 
 import { Rating, State } from 'ts-fsrs';
-import { ExtensionSettings, NotificationSettings, FSRSParameters, WhitelistedWebsite, ReviewLog, TagEntry } from './domain';
+import { ExtensionSettings, NotificationSettings, FSRSParameters, WhitelistedWebsite, ReviewLog, TagEntry, OcclusionBoxSettings } from './domain';
 
 /**
  * Line record discriminator identifiers for Backup NDJSON streams.
@@ -251,6 +251,8 @@ export interface SettingsData {
     longestStreak?: number;
     /** Array of user-whitelisted domains */
     whitelistedWebsites?: WhitelistedWebsite[];
+    /** Active-recall 2D occlusion box configuration */
+    occlusionSettings?: OcclusionBoxSettings;
     /** Extensible configuration parameters */
     [key: string]: unknown;
 }

@@ -210,7 +210,9 @@ export enum MessageType {
     /** Persist problem approach notes without mutating FSRS metrics */
     SAVE_APPROACH = 'SAVE_APPROACH',
     /** Broadcast a command to refresh active content script UI states */
-    REFRESH_STATE = 'REFRESH_STATE'
+    REFRESH_STATE = 'REFRESH_STATE',
+    /** Toggle or update the active-recall occlusion box overlay */
+    TOGGLE_OCCLUSION_BOX = 'TOGGLE_OCCLUSION_BOX'
 }
 
 /**
@@ -324,6 +326,26 @@ export interface ExtensionSettings {
     interleaveReviewQueue?: boolean;
     /** Whether to hide topic tags until the approach is revealed (Blind Mode) */
     hideTagsDuringReview?: boolean;
+}
+
+/**
+ * Configuration and geometry state for the active-recall 2D occlusion box overlay.
+ */
+export interface OcclusionBoxSettings {
+    /** Whether the occlusion box overlay is currently active/visible */
+    enabled: boolean;
+    /** Fill color hex string (e.g. "#1e1e2e") */
+    color: string;
+    /** Fill opacity in [0.1, 1] (from translucent peek to solid cover) */
+    opacity: number;
+    /** Viewport-relative left coordinate in pixels */
+    x: number;
+    /** Viewport-relative top coordinate in pixels */
+    y: number;
+    /** Box width in pixels */
+    width: number;
+    /** Box height in pixels */
+    height: number;
 }
 
 /**
@@ -535,6 +557,8 @@ export interface StorageData {
     reflectionLogs?: ReflectionEntry[];
     /** Curriculum topic mastery goals and prerequisite ordering */
     topicGoals?: TopicGoal[];
+    /** Active-recall 2D occlusion box configuration and geometry */
+    occlusionSettings?: OcclusionBoxSettings;
     /** Extensible storage properties */
     [key: string]: unknown;
 }

@@ -19,12 +19,13 @@ import './utils';
 import '../features/highlighter/highlighter';
 import './notifications';
 import '../features/tracker/tracker';
-import { Card, StorageData, ExtensionMessage, MessageResponse, FSRSParameters, HighlightMark, BookmarkItem, TagEntry } from '../types/domain';
+import { Card, StorageData, ExtensionMessage, MessageResponse, MessageType, FSRSParameters, HighlightMark, BookmarkItem, TagEntry } from '../types/domain';
 import { AlgoRecallState, getAlgoRecallGlobal } from './state';
 import { Utils } from './utils';
 import { Notifier } from './notifications';
 import { Highlighter } from '../features/highlighter/highlighter';
 import Tracker from '../features/tracker/tracker';
+import { OcclusionController, OCCLUSION_HOST_ID } from '../features/occlusion/occlusionController';
 import { DEFAULT_WHITELISTED_WEBSITES, DEFAULT_PALETTES, DEFAULT_EXTENSION_SETTINGS } from '../features/common/constants';
 import { isExtensionContextValid } from '@common/utils/extensionContext';
 
@@ -61,7 +62,7 @@ export function isIgnoredMutationNode(node: Node | null): boolean {
     if (!el) return false;
 
     if (typeof el.closest === 'function') {
-        if (el.closest('#algo-tracker-host, #algo-highlighter-host, #algo-custom-notification-el, .algo-custom-notification, #algo-fsrs-launcher, #algo-fsrs-container, .monaco-editor, .ace_editor, textarea')) {
+        if (el.closest(`#algo-tracker-host, #algo-highlighter-host, #${OCCLUSION_HOST_ID}, #algo-custom-notification-el, .algo-custom-notification, #algo-fsrs-launcher, #algo-fsrs-container, .monaco-editor, .ace_editor, textarea`)) {
             return true;
         }
     } else {
@@ -73,6 +74,7 @@ export function isIgnoredMutationNode(node: Node | null): boolean {
             if (
                 id === 'algo-tracker-host' ||
                 id === 'algo-highlighter-host' ||
+                id === OCCLUSION_HOST_ID ||
                 id === 'algo-custom-notification-el' ||
                 id === 'algo-fsrs-launcher' ||
                 id === 'algo-fsrs-container' ||
@@ -106,6 +108,8 @@ export class AlgoRecallOrchestrator {
     highlighter: Highlighter;
     /** Problem tracking floating widget and rating overlay controller. */
     tracker: Tracker;
+    /** Active-recall 2D occlusion box Shadow DOM controller. */
+    occlusionController: OcclusionController;
     /** MutationObserver monitoring DOM tree alterations during SPA navigations. */
     domObserver: MutationObserver | null;
     /** Timer for deferred widget refresh when approachDrafts changes during active editing. */
@@ -141,6 +145,7 @@ export class AlgoRecallOrchestrator {
         const TrackerClass = algoGlobal.Tracker || Tracker;
         this.highlighter = new HighlighterClass();
         this.tracker = new TrackerClass();
+        this.occlusionController = new OcclusionController();
 
         this.domObserver = null;
     }
@@ -162,7 +167,7 @@ export class AlgoRecallOrchestrator {
                 Logger.timeEnd('ContentScript', 'Init Storage Load');
                 return;
             }
-            chrome.storage.local.get(['fsrsCards', 'tagRegistry', 'fsrsTopicWeights', 'marks', 'bookmarks', 'extensionSettings', 'theme', 'whitelistedWebsites', 'fsrsGlobalParams'], (result: StorageData & {
+            chrome.storage.local.get(['fsrsCards', 'tagRegistry', 'fsrsTopicWeights', 'marks', 'bookmarks', 'extensionSettings', 'theme', 'whitelistedWebsites', 'fsrsGlobalParams', 'occlusionSettings'], (result: StorageData & {
                 marks?: HighlightMark[];
                 bookmarks?: BookmarkItem[];
                 whitelistedWebsites?: Array<{ domain: string }>;
@@ -217,6 +222,9 @@ export class AlgoRecallOrchestrator {
                     this.tracker.createUI();
                     this.highlighter.createHighlighterUI();
                     this.highlighter.applyHighlightsForCurrentPage();
+                    if (result.occlusionSettings) {
+                        this.occlusionController.applySettings(result.occlusionSettings);
+                    }
 
                     if (this.state.extensionSettings && this.state.extensionSettings.showLauncher === false) {
                         const launcher = document.getElementById('algo-fsrs-launcher');
@@ -386,6 +394,7 @@ export class AlgoRecallOrchestrator {
         }
 
         this._clearDeferredDraftRefresh();
+        this.occlusionController.destroy();
 
         for (const timer of this._pendingTimers) {
             clearTimeout(timer);
@@ -630,6 +639,7 @@ export class AlgoRecallOrchestrator {
                 if (changes.approachDrafts) {
                     if (!this.tracker.isActivelyEditingDraft?.()) {
                         this._clearDeferredDraftRefresh();
+        this.occlusionController.destroy();
                         this.tracker.refreshWidgetState();
                     } else {
                         this._scheduleDeferredDraftRefresh();
@@ -638,6 +648,9 @@ export class AlgoRecallOrchestrator {
                 if (changes.theme) {
                     this.state.currentTheme = (changes.theme.newValue as string) || 'dark';
                     this.applyThemeClass();
+                }
+                if (changes.occlusionSettings) {
+                    this.occlusionController.applySettings(changes.occlusionSettings.newValue);
                 }
             }
         } catch (err) {
@@ -704,6 +717,12 @@ export class AlgoRecallOrchestrator {
                         Logger.error('ContentScript', `Error in spa_url_changed update timeout: ${errorMessage}`, { err });
                     }
                 }, 50);
+            }
+            if (request.action === MessageType.TOGGLE_OCCLUSION_BOX || request.type === MessageType.TOGGLE_OCCLUSION_BOX) {
+                const enabled = this.occlusionController.toggle(
+                    typeof request.enabled === 'boolean' ? request.enabled : undefined
+                );
+                if (sendResponse) sendResponse({ success: true, data: { enabled } });
             }
             if (request.action === "show_custom_notification") {
                 try {
