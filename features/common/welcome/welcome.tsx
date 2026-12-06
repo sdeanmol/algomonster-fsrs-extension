@@ -150,6 +150,11 @@ export class OnboardingWelcome {
         }
     }
 
+    /** Navigates the current tab to the given URL (extracted for testability in JSDOM). */
+    navigateTo(url: string): void {
+        window.location.href = url;
+    }
+
     /**
      * Checks system notification permissions and storage settings.
      */
@@ -163,7 +168,8 @@ export class OnboardingWelcome {
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
                 chrome.storage.local.get(['notificationSettings'], (result) => {
                     if (UIUtils.checkStorageError('Onboarding', 'Storage error fetching notificationSettings in checkNotificationState')) return;
-                    const enabled = result.notificationSettings ? result.notificationSettings.enabled !== false : true;
+                    const notifSettings = result.notificationSettings as { enabled?: boolean } | undefined;
+                    const enabled = notifSettings ? notifSettings.enabled !== false : true;
                     if (this.onNotificationChange) this.onNotificationChange(perm, enabled);
                     if (callback) callback(perm, enabled);
                 });
@@ -237,7 +243,7 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
         if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
             chrome.storage.local.get(['notificationSettings'], (result) => {
                 if (UIUtils.checkStorageError('Onboarding', 'Storage error fetching notificationSettings')) return;
-                const settings = result.notificationSettings || { enabled: true };
+                const settings = (result.notificationSettings as { enabled: boolean } | undefined) || { enabled: true };
                 settings.enabled = checked;
                 chrome.storage.local.set({ notificationSettings: settings }, () => {
                     if (UIUtils.checkStorageError('Onboarding', 'Storage error saving notificationSettings')) return;
@@ -272,9 +278,9 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
         if (currentStep < controller.totalSteps) {
             handleStepChange(currentStep + 1);
         } else {
-            window.location.href = '../help/help.html';
+            controller.navigateTo('../help/help.html');
         }
-    }, [currentStep, controller.totalSteps, handleStepChange]);
+    }, [currentStep, controller, handleStepChange]);
 
     const handleSkip = useCallback(() => {
         window.close();

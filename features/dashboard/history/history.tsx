@@ -790,15 +790,19 @@ export class FSRSHistoryDashboard {
      * @param dateRange - ISO date string or year/month prefix to query.
      * @param event - Optional click event to prevent propagation.
      */
+    navigateTo(url: string): void {
+        if (typeof window !== 'undefined' && window.location) {
+            window.location.href = url;
+        }
+    }
+
     openDataTab(dateRange: string, event?: Event): void {
         try {
             if (event) event.stopPropagation();
             const targetUrl = typeof chrome !== 'undefined' && chrome.runtime?.getURL
                 ? chrome.runtime.getURL(`features/common/data/data.html?view=history&date=${encodeURIComponent(dateRange)}`)
                 : `../../common/data/data.html?view=history&date=${encodeURIComponent(dateRange)}`;
-            if (typeof window !== 'undefined' && window.location) {
-                window.location.href = targetUrl;
-            }
+            this.navigateTo(targetUrl);
         } catch (err) {
             UIUtils.catchError('FSRSHistoryDashboard', 'Error opening data tab', err, { dateRange });
         }

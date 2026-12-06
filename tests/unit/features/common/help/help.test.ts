@@ -13,8 +13,7 @@ describe('HelpCenterSPA & HelpApp', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
 
-    delete (window as any).location;
-    (window as any).location = new URL('https://algo.monster/help/help.html?tab=shortcuts');
+    (global as any).__setTestUrl('https://algo.monster/help/help.html?tab=shortcuts');
 
     window.close = jest.fn() as any;
     (window as any).scrollTo = jest.fn();
@@ -74,7 +73,7 @@ describe('HelpCenterSPA & HelpApp', () => {
     });
 
     it('activates privacy tab directly when ?tab=privacy is in URL', () => {
-      (window as any).location = new URL('https://algo.monster/help/help.html?tab=privacy');
+      (global as any).__setTestUrl('https://algo.monster/help/help.html?tab=privacy');
       const spyScroll = jest.spyOn(helpCenter, 'smoothScrollToTab');
       helpCenter.init();
 
@@ -119,7 +118,7 @@ describe('HelpCenterSPA & HelpApp', () => {
     });
 
     it('initializes tab from URL hash when query param is missing and smooth scrolls', () => {
-      (window as any).location = new URL('https://algo.monster/help/help.html#privacy');
+      (global as any).__setTestUrl('https://algo.monster/help/help.html#privacy');
       const spyScroll = jest.spyOn(helpCenter, 'smoothScrollToTab');
 
       helpCenter.init();
@@ -133,7 +132,7 @@ describe('HelpCenterSPA & HelpApp', () => {
         render(h(HelpApp, { spa: helpCenter }), container);
       });
 
-      (window as any).location = new URL('https://algo.monster/help/help.html#tab-privacy');
+      (global as any).__setTestUrl('https://algo.monster/help/help.html#tab-privacy');
       await act(async () => {
         window.dispatchEvent(new Event('hashchange'));
       });

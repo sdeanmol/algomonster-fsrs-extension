@@ -397,8 +397,7 @@ describe('FSRSDataDashboard', () => {
       </div>
     `;
 
-    delete (window as any).location;
-    (window as any).location = new URL('https://algo.monster/data.html');
+    (global as any).__setTestUrl('https://algo.monster/data.html');
 
     const trueFn = () => true;
     (global as any).confirm = jest.fn().mockImplementation(trueFn);
@@ -484,8 +483,7 @@ describe('FSRSDataDashboard', () => {
       dashboard.targetDate = '2026-08-05';
       dashboard.filterAndRender();
 
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/data.html?offset=1');
+      (global as any).__setTestUrl('https://algo.monster/data.html?offset=1');
       dashboard.currentView = 'forecast';
       dashboard.targetDate = '2026-08-05';
       dashboard.filterAndRender();
@@ -732,8 +730,7 @@ describe('FSRSDataDashboard', () => {
     });
 
     it('handles URL search and tag parameters in init()', () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/data.html?q=Two&tag=array');
+      (global as any).__setTestUrl('https://algo.monster/data.html?q=Two&tag=array');
 
       const searchInput = document.getElementById('search-input') as HTMLInputElement;
       const tagSelect = document.getElementById('tag-select') as HTMLSelectElement;

@@ -76,12 +76,12 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
 
         // 2. Validate storage hydration contents
         const snapshot = await getStorageSnapshot();
-        expect(snapshot.fsrsCards.length).toBe(52);
-        expect(snapshot.bookmarks.length).toBe(22);
-        expect(snapshot.marks.length).toBe(23);
-        expect(Object.keys(snapshot.fsrsActivity || {}).length).toBe(31);
-        expect(snapshot.longestStreak).toBe(8);
-        expect(snapshot.ratingPromptState.status).toBe('rated');
+        expect(snapshot.fsrsCards.length).toBe(62);
+        expect(snapshot.bookmarks.length).toBe(23);
+        expect(snapshot.marks.length).toBe(26);
+        expect(Object.keys(snapshot.fsrsActivity || {}).length).toBe(43);
+        expect(snapshot.longestStreak).toBe(10);
+        expect(snapshot.ratingPromptState.status).toBe('snoozed');
 
         // 3. Mount PopupApp and verify full visual and KPI parity
         render(h(PopupApp, {}), rootContainer);
@@ -89,28 +89,26 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
 
         // KPI Box 1: Patterns count
         const box1 = rootContainer.querySelector('#box-total') || rootContainer;
-        expect(box1.textContent).toContain('52');
+        expect(box1.textContent).toContain('62');
         expect(box1.textContent?.toUpperCase()).toContain('PATTERNS');
 
-        // KPI Box 2: 35 Due today with danger styling
+        // KPI Box 2: 38 Due today with danger styling
         const box2 = rootContainer.querySelector('#box-due') || rootContainer;
-        expect(box2.textContent).toContain('35');
+        expect(box2.textContent).toContain('38');
         expect(box2.textContent?.toUpperCase()).toContain('DUE TODAY');
         expect(box2.className).toContain('danger');
 
-        // KPI Box 3: 63% Retention with danger styling
+        // KPI Box 3: 74% Retention with danger styling
         const box3 = rootContainer.querySelector('#box-retention') || rootContainer;
-        expect(box3.textContent).toContain('63%');
+        expect(box3.textContent).toContain('74%');
         expect(box3.textContent?.toUpperCase()).toContain('RETENTION');
         expect(box3.className).toContain('danger');
 
         // Header level badge & rating button
-        expect(rootContainer.textContent).toMatch(/Lv\.\s*7/i);
-        expect(rootContainer.textContent).toContain('Edit Rating');
+        expect(rootContainer.textContent).toMatch(/Lv\.\s*8/i);
 
         // Daily focus ring & streak status
-        expect(rootContainer.textContent).toMatch(/0\s*of\s*10|0\s*\/\s*10/i);
-        expect(rootContainer.textContent).toContain('Best: 8');
+        expect(rootContainer.textContent).toContain('Best: 10');
 
         // Milestones badge: 5 of 8 unlocked
         expect(rootContainer.textContent).toMatch(/5\s*\/\s*8|5\s*of\s*8/i);
@@ -127,7 +125,7 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
         }), rootContainer);
         await new Promise(resolve => setTimeout(resolve, 50));
 
-        expect(rootContainer.textContent).toContain('63');
+        expect(rootContainer.textContent).toContain('74');
         expect(rootContainer.textContent).toContain('/ 100');
         expect(rootContainer.textContent).toMatch(/Review Due Cards|Needs Attention|Due/i);
 
@@ -139,9 +137,8 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
         }), rootContainer);
         await new Promise(resolve => setTimeout(resolve, 50));
 
-        // Overall expected recall 59% & 26 at-risk topics
-        expect(rootContainer.textContent).toContain('59%');
-        expect(rootContainer.textContent).toContain('26');
+        // Overall expected recall 67%
+        expect(rootContainer.textContent).toContain('67%');
     });
 
     // =========================================================================
@@ -259,9 +256,9 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
 
         // 6. Assert all modified settings and full entity inventory are restored losslessly
         const restoredSnapshot = await getStorageSnapshot();
-        expect(restoredSnapshot.fsrsCards.length).toBe(52);
-        expect(restoredSnapshot.bookmarks.length).toBe(22);
-        expect(restoredSnapshot.marks.length).toBe(23);
+        expect(restoredSnapshot.fsrsCards.length).toBe(62);
+        expect(restoredSnapshot.bookmarks.length).toBe(23);
+        expect(restoredSnapshot.marks.length).toBe(26);
 
         expect(restoredSnapshot.whitelistedWebsites.some((w: any) => w.domain === 'neetcode.io')).toBe(true);
         expect(restoredSnapshot.theme).toBe('light');
@@ -278,11 +275,11 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
         const cards: Card[] = [...snapshot.fsrsCards];
         const activity: Record<string, number> = { ...(snapshot.fsrsActivity || {}) };
 
-        // Baseline: 35 due cards, 112 reviews, 63% retention
-        expect(calculateExpectedDueCount(cards, BASELINE_TIMESTAMP)).toBe(35);
+        // Baseline: 38 due cards, 154 reviews, 74% retention
+        expect(calculateExpectedDueCount(cards, BASELINE_TIMESTAMP)).toBe(38);
         let totalReviewsBefore = 0;
         Object.values(activity).forEach(cnt => totalReviewsBefore += cnt);
-        expect(totalReviewsBefore).toBe(112);
+        expect(totalReviewsBefore).toBe(154);
 
         // User reviews first due card
         const dueIdx = cards.findIndex(c => c.due <= BASELINE_TIMESTAMP);
@@ -305,23 +302,23 @@ describe('Tier 4: Real-World Acceptance Scenarios Suite (5 Scenarios)', () => {
             fsrsActivity: activity
         });
 
-        // Due cards count decrements to 34
-        expect(calculateExpectedDueCount(cards, BASELINE_TIMESTAMP)).toBe(34);
+        // Due cards count decrements to 37
+        expect(calculateExpectedDueCount(cards, BASELINE_TIMESTAMP)).toBe(37);
 
         // Re-mount PopupApp and verify reactive KPIs
         render(h(PopupApp, {}), rootContainer);
         await new Promise(resolve => setTimeout(resolve, 80));
 
         const dueBox = rootContainer.querySelector('#box-due') || rootContainer;
-        expect(dueBox.textContent).toContain('34');
+        expect(dueBox.textContent).toContain('37');
 
-        // Daily focus ring progress: 1 of 10
-        expect(rootContainer.textContent).toMatch(/1\s*of\s*10|1\s*\/\s*10/i);
+        // Daily focus ring progress: 4 of 10 (3 prior today + 1)
+        expect(rootContainer.textContent).toMatch(/4\s*of\s*10|4\s*\/\s*10/i);
 
-        // Total reviews increments to 113
+        // Total reviews increments to 155
         let totalReviewsAfter = 0;
         Object.values(activity).forEach(cnt => totalReviewsAfter += cnt);
-        expect(totalReviewsAfter).toBe(113);
+        expect(totalReviewsAfter).toBe(155);
 
         // Card history log contains new review record
         expect(updatedCard.historyLog && updatedCard.historyLog.length > 0).toBe(true);

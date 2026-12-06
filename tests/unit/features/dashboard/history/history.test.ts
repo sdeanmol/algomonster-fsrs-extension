@@ -302,8 +302,7 @@ describe('FSRSHistoryDashboard', () => {
 
   beforeEach(() => {
     delete (chrome.runtime as any).lastError;
-    delete (window as any).location;
-    (window as any).location = { href: '' };
+    (global as any).__setTestUrl('https://algo.monster/history.html');
 
     document.body.innerHTML = `
       <button id="view-year"></button>
@@ -453,18 +452,17 @@ describe('FSRSHistoryDashboard', () => {
 
   describe('openDataTab and same tab navigation', () => {
     it('navigates the current tab to data.html for a specified date range string', () => {
+      const navSpy = jest.spyOn(dashboard, 'navigateTo').mockImplementation(() => {});
       const mockEvent = { stopPropagation: jest.fn() } as any;
       dashboard.openDataTab('2026-05-10', mockEvent);
 
       expect(mockEvent.stopPropagation).toHaveBeenCalled();
-      expect(window.location.href).toContain('data.html?view=history&date=2026-05-10');
+      expect(navSpy).toHaveBeenCalledWith(expect.stringContaining('data.html?view=history&date=2026-05-10'));
     });
 
     it('handles exception inside openDataTab gracefully', () => {
-      delete (window as any).location;
-      Object.defineProperty(window, 'location', {
-        get: () => { throw new Error('Location access error'); },
-        configurable: true
+      jest.spyOn(dashboard, 'navigateTo').mockImplementation(() => {
+        throw new Error('Location access error');
       });
 
       expect(() => dashboard.openDataTab('2026-05')).not.toThrow();
@@ -504,11 +502,12 @@ describe('FSRSHistoryDashboard', () => {
         expect(dashboard.currentView).toBe('day');
       }
 
+      const navSpy = jest.spyOn(dashboard, 'navigateTo').mockImplementation(() => {});
       dashboard.setView('day', '2026', '2026-05');
       barCol = document.querySelector('.chart-bar-col.has-value');
       if (barCol) {
         barCol.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
-        expect(window.location.href).toContain('data.html?view=history');
+        expect(navSpy).toHaveBeenCalledWith(expect.stringContaining('data.html?view=history'));
       }
     });
 
@@ -555,16 +554,17 @@ describe('FSRSHistoryDashboard', () => {
       const btnMonth = document.querySelector('.btn-month') as HTMLElement;
       if (btnMonth) btnMonth.click();
 
+      const navSpy = jest.spyOn(dashboard, 'navigateTo').mockImplementation(() => {});
       dashboard.setView('day', '2026', '2026-05');
       const dayCard = document.querySelector('.card-day') as HTMLElement;
       if (dayCard) dayCard.click();
-      expect(window.location.href).toContain('data.html?view=history');
+      expect(navSpy).toHaveBeenCalledWith(expect.stringContaining('data.html?view=history'));
 
       // Test keyboard navigation
-      (window as any).location.href = '';
+      navSpy.mockClear();
       if (dayCard) {
         dayCard.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        expect(window.location.href).toContain('data.html?view=history');
+        expect(navSpy).toHaveBeenCalledWith(expect.stringContaining('data.html?view=history'));
       }
     });
 

@@ -3,8 +3,7 @@ import { Utils } from '../../../content/utils';
 
 describe('Content Utils', () => {
   const setWindowUrl = (urlStr: string) => {
-    delete (window as any).location;
-    (window as any).location = new URL(urlStr);
+    (global as any).__setTestUrl(urlStr);
   };
 
   beforeEach(() => {
@@ -179,10 +178,8 @@ describe('Content Utils', () => {
     });
 
     it('handles getAutoTags URL parsing error safely', () => {
-      delete (window as any).location;
-      Object.defineProperty(window, 'location', {
-        get: () => { throw new Error('URL access error'); },
-        configurable: true
+      jest.spyOn(String.prototype, 'split').mockImplementationOnce(() => {
+        throw new Error('URL access error');
       });
 
       const tags = Utils.getAutoTags();

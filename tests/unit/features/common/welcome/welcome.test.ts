@@ -87,15 +87,14 @@ describe('OnboardingWelcome & WelcomeApp', () => {
     });
 
     it('redirects to help page when next is clicked on final step', async () => {
-      delete (window as any).location;
-      (window as any).location = { href: '' };
+      const navSpy = jest.spyOn(welcome, 'navigateTo').mockImplementation(() => {});
 
       welcome.goToStep(4);
       await new Promise((resolve) => setTimeout(resolve, 20));
       const nextBtn = document.getElementById('welcome-next-btn') as HTMLElement;
       nextBtn.click();
 
-      expect(window.location.href).toBe('../help/help.html');
+      expect(navSpy).toHaveBeenCalledWith('../help/help.html');
     });
 
     it('UX-007: renders step 4 with extension pinning guide and documentation link', () => {

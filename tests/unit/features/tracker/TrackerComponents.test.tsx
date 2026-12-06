@@ -277,7 +277,7 @@ describe('Tracker Preact Components', () => {
             };
 
             tracker.handleRating((window as any).AlgoRecall.state.cards[0], 3, 1000);
-            expect(reviewCardSpy).toHaveBeenCalledWith(
+            expect(reviewCardSpy as jest.Mock).toHaveBeenCalledWith(
                 expect.objectContaining({ id: 'c1' }),
                 3,
                 customW,

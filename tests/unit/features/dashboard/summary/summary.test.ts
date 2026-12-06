@@ -210,8 +210,7 @@ describe('SummaryDashboard', () => {
       <div id="weak-topics-container"></div>
     `;
 
-    delete (window as any).location;
-    (window as any).location = new URL('https://algo.monster/summary.html');
+    (global as any).__setTestUrl('https://algo.monster/summary.html');
 
     (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
       const result = { fsrsCards: getFreshCards(), fsrsActivity: getFreshActivity() };
@@ -237,8 +236,7 @@ describe('SummaryDashboard', () => {
     });
 
     it('initializes in monthly mode when period=monthly is in URL query parameters', () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/summary.html?period=monthly');
+      (global as any).__setTestUrl('https://algo.monster/summary.html?period=monthly');
 
       const monthlyDashboard = new TestSummaryDashboard();
       monthlyDashboard.init();
@@ -248,8 +246,7 @@ describe('SummaryDashboard', () => {
     });
 
     it('handles timeframe=monthly parameter in URL query', () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/summary.html?timeframe=monthly');
+      (global as any).__setTestUrl('https://algo.monster/summary.html?timeframe=monthly');
 
       const tfDashboard = new TestSummaryDashboard();
       tfDashboard.init();
@@ -325,8 +322,7 @@ describe('SummaryDashboard', () => {
     });
 
     it('renders daily activity chart and labels correctly in monthly mode', () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/summary.html?period=monthly');
+      (global as any).__setTestUrl('https://algo.monster/summary.html?period=monthly');
 
       const monthlyDashboard = new TestSummaryDashboard();
       monthlyDashboard.init();

@@ -89,7 +89,7 @@ describe('PopupApp (Declarative Preact Popup)', () => {
 
   describe('navigation button clicks and exact canonical destinations (R2)', () => {
     it('binds navigation button click listeners to open canonical option tabs', () => {
-      const tabsCreateSpy = jest.spyOn(chrome.tabs, 'create');
+      const tabsCreateSpy = jest.spyOn(chrome.tabs, 'create' as any);
 
       // 1. Help
       document.getElementById('help-btn')?.click();
@@ -430,7 +430,7 @@ describe('PopupApp (Declarative Preact Popup)', () => {
       const boxDue = document.getElementById('box-due') as HTMLElement;
       const boxRetention = document.getElementById('box-retention') as HTMLElement;
 
-      const tabsCreateSpy = jest.spyOn(chrome.tabs, 'create');
+      const tabsCreateSpy = jest.spyOn(chrome.tabs, 'create' as any);
 
       boxTotal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       expect(tabsCreateSpy).toHaveBeenCalled();

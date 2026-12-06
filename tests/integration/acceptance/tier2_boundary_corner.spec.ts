@@ -1009,9 +1009,9 @@ describe('Tier 2: Boundary & Corner Cases (65 Tests Across Features 1-13)', () =
             const dataUtils = new DataUtils(snapshot.fsrsCards, snapshot.fsrsActivity, scheduler);
 
             const sim = dataUtils.getFutureMemorySimulation(0);
-            expect(sim.today).toBe(63);
+            expect(sim.today).toBe(74);
             expect(sim.custom.days).toBe(0);
-            expect(sim.custom.retention).toBe(63);
+            expect(sim.custom.retention).toBe(74);
         });
 
         it('T2-F13-03: Future Simulation calculation at 365 days decreases monotonically', async () => {

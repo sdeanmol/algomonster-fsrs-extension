@@ -7,7 +7,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
-import { Card, HighlightMark, BookmarkItem, WhitelistedWebsite, FSRSParameters } from '../../../../types/domain';
+import { Card, HighlightMark, BookmarkItem, WhitelistedWebsite, FSRSParameters, TagEntry } from '../../../../types/domain';
 import { Fnv1aHasher } from '@common/data/backupManager';
 
 export interface BackupHeaderRecord {
@@ -51,11 +51,12 @@ export interface ParsedBackup {
         checksum: string;
         count: number;
     };
+    tagRegistry?: TagEntry[];
     rawLines: string[];
 }
 
-const REPO_FIXTURE_PATH = path.resolve(__dirname, '../../../fixtures/algo_pro_backup_2026-11-20.json.gz');
-const USER_UPLOADED_PATH = '/Users/anmolrastogi/.gemini/antigravity/brain/57728cce-647a-4f81-be56-a429cd46345b/.user_uploaded/media_1795353012141_54d1d515.gz';
+const REPO_FIXTURE_PATH = path.resolve(__dirname, '../../../fixtures/algo_pro_backup_2026-12-06.json.gz');
+const USER_UPLOADED_PATH = '/Users/anmolrastogi/.gemini/antigravity/brain/9f7ea17e-904a-43ed-bf26-3daa3452586b/.user_uploaded/media_1796555683654_7ff9b89b.gz';
 
 /**
  * Retrieves the raw buffer of the reference user backup archive.
@@ -95,6 +96,7 @@ export function parseBackupArchive(buf: Buffer): ParsedBackup {
     let weights: Record<string, unknown> = {};
     let settings: ParsedBackup['settings'] = {};
     let footer: { checksum: string; count: number } | null = null;
+    let tagRegistry: TagEntry[] = [];
 
     for (let i = 0; i < rawLines.length; i++) {
         const line = rawLines[i];
@@ -123,6 +125,9 @@ export function parseBackupArchive(buf: Buffer): ParsedBackup {
                 break;
             case 'settings':
                 settings = record.data;
+                break;
+            case 'tagregistry':
+                tagRegistry = Array.isArray(record.data) ? record.data : [];
                 break;
             case 'footer':
                 footer = record.data;
@@ -186,6 +191,7 @@ export function parseBackupArchive(buf: Buffer): ParsedBackup {
         weights,
         settings,
         footer,
+        tagRegistry,
         rawLines
     };
 }
@@ -249,7 +255,7 @@ export function createCorruptedArchive(type: 'bad-magic' | 'bad-crc' | 'truncate
 /**
  * Creates a browser-compatible mock File object wrapping a Node Buffer.
  */
-export function createMockBackupFile(buf: Buffer, name: string = 'algo_pro_backup_2026-11-20.json.gz'): File {
+export function createMockBackupFile(buf: Buffer, name: string = 'algo_pro_backup_2026-12-06.json.gz'): File {
     const mock = {
         name,
         size: buf.length,

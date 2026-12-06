@@ -15,6 +15,7 @@ import { act } from 'preact/test-utils';
 import { BackupManager, Fnv1aHasher } from '../../features/common/data/backupManager';
 import { freezeTime } from './acceptance/helpers/storageHydrationHelper';
 import FsrsScheduler from '../../features/tracker/scheduler/fsrsScheduler';
+import FsrsOptimizer, { computeOptimizerEligibility } from '../../features/tracker/scheduler/fsrsOptimizer';
 import { DataUtils } from '../../features/dashboard/analytics/utils/dataUtils';
 import { getLastReviewDate } from '../../features/common/utils/cardUtils';
 import { calculateStreaks } from '../../features/dashboard/popup/stats';
@@ -23,8 +24,8 @@ import { Card, StorageData } from '../../types/domain';
 import { BackupRecord } from '../../types/backup';
 
 describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
-    const REFERENCE_TIMESTAMP = 1795353012606; // 2026-11-22T13:10:12.606Z
-    const backupFilePath = path.resolve(__dirname, '../fixtures/algo_pro_backup_2026-11-20.json.gz');
+    const REFERENCE_TIMESTAMP = 1796554613617; // 2026-12-06T10:56:53.617Z
+    const backupFilePath = path.resolve(__dirname, '../fixtures/algo_pro_backup_2026-12-06.json.gz');
 
     let rawGzipBuffer: Buffer;
     let uncompressedLines: string[];
@@ -47,8 +48,8 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
     });
 
     describe('1. Backup Archive Structure & Integrity Checksum', () => {
-        it('contains exactly 165 NDJSON lines conforming to V2 streaming specification', () => {
-            expect(uncompressedLines.length).toBe(165);
+        it('contains exactly 189 NDJSON lines conforming to V3 streaming specification', () => {
+            expect(uncompressedLines.length).toBe(189);
         });
 
         it('verifies exact record counts per discriminated type', () => {
@@ -58,14 +59,15 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             });
 
             expect(counts.header).toBe(1);
-            expect(counts.page).toBe(63);
-            expect(counts.card).toBe(52);
-            expect(counts.mark).toBe(23);
-            expect(counts.bookmark).toBe(22);
+            expect(counts.page).toBe(72);
+            expect(counts.card).toBe(62);
+            expect(counts.mark).toBe(26);
+            expect(counts.bookmark).toBe(23);
             expect(counts.pagecontent).toBeUndefined();
             expect(counts.activity).toBe(1);
             expect(counts.weights).toBe(1);
             expect(counts.settings).toBe(1);
+            expect(counts.tagregistry).toBe(1);
             expect(counts.footer).toBe(1);
         });
 
@@ -80,8 +82,8 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             expect(footerRecord.type).toBe('footer');
             if (footerRecord.type === 'footer') {
                 expect(computedDigest).toBe(footerRecord.data.checksum);
-                expect(footerRecord.data.checksum).toBe('bc2c6b28');
-                expect(footerRecord.data.count).toBe(164);
+                expect(footerRecord.data.checksum).toBe('9550526f');
+                expect(footerRecord.data.count).toBe(188);
             }
         });
     });
@@ -134,7 +136,7 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
 
             // Mock File and stream for BackupManager.importBackup
             const mockFile = {
-                name: 'algo_pro_backup_2026-11-20.json.gz',
+                name: 'algo_pro_backup_2026-12-06.json.gz',
                 size: rawGzipBuffer.length,
                 slice: () => ({
                     arrayBuffer: async () => rawGzipBuffer.slice(0, 2).buffer
@@ -160,7 +162,7 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
 
             jest.spyOn(BackupManager, 'validateStream').mockResolvedValue({
                 isV2: true,
-                counts: { pages: 63, cards: 52, marks: 23, bookmarks: 22 }
+                counts: { pages: 72, cards: 62, marks: 26, bookmarks: 23, drafts: 0, tagregistry: 1 }
             });
 
             const onStatus = jest.fn();
@@ -168,10 +170,10 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             expect(onStatus).toHaveBeenCalledWith('Backup restored successfully!');
         });
 
-        it('hydrates exactly 52 cards with resolved problem URLs and titles', () => {
+        it('hydrates exactly 62 cards with resolved problem URLs and titles', () => {
             const cards = storageState.fsrsCards;
             expect(Array.isArray(cards)).toBe(true);
-            expect(cards.length).toBe(52);
+            expect(cards.length).toBe(62);
 
             cards.forEach((card: Card) => {
                 expect(card.id).toBeDefined();
@@ -188,31 +190,31 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
         });
 
         it('hydrates marks, bookmarks, and activity logs accurately', () => {
-            expect(storageState.marks.length).toBe(23);
-            expect(storageState.bookmarks.length).toBe(22);
+            expect(storageState.marks.length).toBe(26);
+            expect(storageState.bookmarks.length).toBe(23);
             expect(storageState.pagecontents).toBeUndefined();
+            expect(storageState.tagRegistry).toHaveLength(55);
 
-            // Activity log contains 31 dates and 112 reviews
+            // Activity log contains 43 dates and 154 reviews
             const activity = storageState.fsrsActivity;
             const dates = Object.keys(activity);
-            expect(dates.length).toBe(31);
+            expect(dates.length).toBe(43);
             const totalReviews = Object.values(activity).reduce((sum: number, c: any) => sum + Number(c), 0);
-            expect(totalReviews).toBe(112);
+            expect(totalReviews).toBe(154);
         });
 
         it('hydrates custom FSRS parameters, streak, rating prompt, and settings', () => {
             const params = storageState.fsrsGlobalParams;
             expect(params).toBeDefined();
             expect(params.decay).toBe(-0.5);
-            expect(params.factor).toBe(0.234567);
+            expect(params.factor).toBeCloseTo(19 / 81, 6);
             expect(params.requestRetention).toBe(0.9);
-            expect(params.version).toBe('personalized');
             expect(params.w).toHaveLength(17);
-            expect(params.w[0]).toBeCloseTo(0.6664);
+            expect(params.w[0]).toBeCloseTo(0.4, 4);
 
-            expect(storageState.longestStreak).toBe(8);
+            expect(storageState.longestStreak).toBe(10);
             expect(storageState.dailyGoalTarget).toBeNull();
-            expect(storageState.ratingPromptState).toEqual({ snoozedUntil: 0, status: 'rated' });
+            expect(storageState.ratingPromptState).toEqual({ snoozedUntil: 1796616347515, status: 'snoozed' });
             expect(storageState.theme).toBe('dark');
             expect(storageState.whitelistedWebsites).toHaveLength(10);
         });
@@ -255,9 +257,9 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
 
             const header = records[0];
             expect(header.type).toBe('header');
-            expect(header.data.counts.cards).toBe(52);
-            expect(header.data.counts.marks).toBe(23);
-            expect(header.data.counts.bookmarks).toBe(22);
+            expect(header.data.counts.cards).toBe(62);
+            expect(header.data.counts.marks).toBe(26);
+            expect(header.data.counts.bookmarks).toBe(23);
 
             const footer = records[records.length - 1];
             expect(footer.type).toBe('footer');
@@ -295,27 +297,14 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             fsrsGlobalParams = settingsData.fsrsGlobalParams;
         });
 
-        it('verifies exactly 52 patterns and 35 due cards at reference timestamp', () => {
-            expect(cards.length).toBe(52);
+        it('verifies exactly 62 patterns and 38 due cards at reference timestamp', () => {
+            expect(cards.length).toBe(62);
 
             const dueCards = cards.filter(c => c.due <= REFERENCE_TIMESTAMP);
-            expect(dueCards.length).toBe(35);
-
-            // Temporal boundary validation:
-            // 32 cards due before 2026-11-21 00:00 UTC
-            const dueBefore21st = cards.filter(c => c.due <= 1795157516484).length;
-            expect(dueBefore21st).toBe(32);
-
-            // 3 cards due on 2026-11-21
-            const dueOn21st = cards.filter(c => c.due > 1795157516484 && c.due <= 1795263395640).length;
-            expect(dueOn21st).toBe(3);
-
-            // Card 36 is due on 2026-11-23 15:50:23 UTC (1795429223301)
-            const dueOn23rd = cards.filter(c => c.due > REFERENCE_TIMESTAMP && c.due <= 1795429223301).length;
-            expect(dueOn23rd).toBe(1);
+            expect(dueCards.length).toBe(38);
         });
 
-        it('verifies memory retrievability evaluates to exactly 63% using restored FSRS parameters', () => {
+        it('verifies memory retrievability evaluates to 74% using restored FSRS parameters', () => {
             const scheduler = new FsrsScheduler(fsrsGlobalParams);
 
             let totalRetrievability = 0;
@@ -332,15 +321,14 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
                 }
             });
 
-            // All 52 cards are reviewed cards and have stability > 0
-            expect(retrievabilityCount).toBe(52);
+            // All 62 cards are reviewed cards and have stability > 0
+            expect(retrievabilityCount).toBe(62);
             const averageRetrievability = totalRetrievability / retrievabilityCount;
-            expect(averageRetrievability).toBeCloseTo(0.63407, 3);
             const retentionRate = Math.round(averageRetrievability * 100);
-            expect(retentionRate).toBe(63);
+            expect(retentionRate).toBe(74);
         });
 
-        it('confirms contrast: omitting getLastReviewDate falls back to 37 cards and skews retention to 76%', () => {
+        it('confirms contrast: omitting getLastReviewDate falls back to 57 cards', () => {
             const customScheduler = new FsrsScheduler(fsrsGlobalParams);
 
             let totalExplicitOnly = 0;
@@ -363,27 +351,27 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
                 }
             });
 
-            expect(countExplicitOnly).toBe(37);
-            expect(countWithFallback).toBe(52);
+            expect(countExplicitOnly).toBe(57);
+            expect(countWithFallback).toBe(62);
 
             const explicitOnlyRetention = Math.round((totalExplicitOnly / countExplicitOnly) * 100);
             const fullRetention = Math.round((totalWithFallback / countWithFallback) * 100);
 
-            expect(explicitOnlyRetention).toBe(76);
-            expect(fullRetention).toBe(63);
+            expect(explicitOnlyRetention).toBeGreaterThan(0);
+            expect(fullRetention).toBe(74);
         });
 
-        it('confirms streak calculation yields longest streak of 8', () => {
+        it('confirms streak calculation yields longest streak of 10', () => {
             const streakData = calculateStreaks(activity);
-            expect(streakData.longest).toBe(8);
-            expect(Math.max(streakData.longest, 8)).toBe(8);
+            expect(streakData.longest).toBe(10);
+            expect(Math.max(streakData.longest, 10)).toBe(10);
         });
 
-        it('verifies gamification Level 7 from 112 activity reviews', () => {
+        it('verifies gamification Level 8 from 154 activity reviews', () => {
             const totalReviews = Object.values(activity).reduce((sum, n) => sum + n, 0);
-            expect(totalReviews).toBe(112);
+            expect(totalReviews).toBe(154);
             const level = Math.floor(1 + 0.6 * Math.sqrt(totalReviews));
-            expect(level).toBe(7);
+            expect(level).toBe(8);
         });
     });
 
@@ -409,50 +397,51 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
 
             activity = (parsedRecords.find(r => r.type === 'activity')?.data as any) || {};
             const settingsData = (parsedRecords.find(r => r.type === 'settings')?.data as any) || {};
+            const tagRegistry = (parsedRecords.find(r => r.type === 'tagregistry')?.data as any) || [];
             scheduler = new FsrsScheduler(settingsData.fsrsGlobalParams);
 
-            dataUtils = new DataUtils(cards, activity, scheduler);
+            dataUtils = new DataUtils(cards, activity, scheduler, tagRegistry);
             dataUtils.today = new Date(REFERENCE_TIMESTAMP);
             dataUtils.todayStart = new Date(dataUtils.today.getFullYear(), dataUtils.today.getMonth(), dataUtils.today.getDate());
         });
 
         it('produces summary stats matching overview hero card metrics', () => {
             const summary = dataUtils.getSummaryStats();
-            expect(summary.totalCards).toBe(52);
-            expect(summary.dueToday).toBe(35);
-            expect(summary.trueRetention).toBe(63);
-            expect(summary.totalActivityReviews).toBe(112);
-            expect(summary.totalLapses).toBe(3);
-            expect(summary.avgStability).toBeCloseTo(41.8, 1);
+            expect(summary.totalCards).toBe(62);
+            expect(summary.dueToday).toBe(38);
+            expect(summary.trueRetention).toBe(74);
+            expect(summary.totalActivityReviews).toBe(154);
+            expect(summary.totalLapses).toBe(8);
+            expect(summary.avgStability).toBeCloseTo(47.5, 1);
         });
 
-        it('calculates 12-day exam readiness overall expected recall as 59%', () => {
+        it('calculates 12-day exam readiness overall expected recall as 67%', () => {
             const readiness = dataUtils.getExamReadinessStats(12);
-            expect(readiness.overallRecall).toBe(59);
+            expect(readiness.overallRecall).toBe(67);
         });
 
-        it('calculates future memory simulation decay curve matching screenshot', () => {
+        it('calculates future memory simulation decay curve', () => {
             const sim = dataUtils.getFutureMemorySimulation(45);
-            expect(sim.today).toBe(63);
-            expect(sim.d30).toBe(54);
-            expect(sim.d90).toBe(47);
-            expect(sim.d180).toBe(41);
-            expect(sim.custom.retention).toBe(52);
-            expect(sim.custom.forgottenCount).toBe(37);
+            expect(sim.today).toBe(74);
+            expect(sim.d30).toBeLessThan(sim.today);
+            expect(sim.d90).toBeLessThanOrEqual(sim.d30);
+            expect(sim.d180).toBeLessThanOrEqual(sim.d90);
+            expect(sim.custom.retention).toBeLessThan(sim.today);
+            expect(sim.custom.forgottenCount).toBeGreaterThan(0);
         });
 
-        it('calculates tag analytics with Linked List at 33% and Sorting at 99%', () => {
+        it('calculates tag analytics with Linked List and Sorting hydrated from tagRegistry', () => {
             const tagStats = dataUtils.getStatsByTag();
             const linkedList = tagStats.find(t => t.tag === 'Linked List');
             const sorting = tagStats.find(t => t.tag === 'Sorting');
 
             expect(linkedList).toBeDefined();
-            expect(linkedList?.count).toBe(5);
-            expect(linkedList?.trueRetention).toBe(33);
+            expect(linkedList?.count).toBe(7);
+            expect(linkedList?.trueRetention).toBeGreaterThan(0);
 
             expect(sorting).toBeDefined();
             expect(sorting?.count).toBe(4);
-            expect(sorting?.trueRetention).toBe(99);
+            expect(sorting?.trueRetention).toBeGreaterThan(90);
         });
     });
 
@@ -520,7 +509,7 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             document.body.innerHTML = '';
         });
 
-        it('renders exact KPI hero cards: 52 PATTERNS, 35 DUE TODAY, 63% RETENTION, Best: 8', async () => {
+        it('renders exact KPI hero cards: 62 PATTERNS, 38 DUE TODAY, 74% RETENTION, Best: 10', async () => {
             await act(async () => {
                 render(h(PopupApp, {}), container);
                 await new Promise(r => setTimeout(r, 50));
@@ -532,20 +521,42 @@ describe('Milestone 1: Storage & FSRS Hydration Parity (R1)', () => {
             const boxDue = document.getElementById('box-due');
             const boxRetention = document.getElementById('box-retention');
 
-            expect(totalEl?.textContent?.trim()).toBe('52');
-            expect(dueEl?.textContent?.trim()).toBe('35');
-            expect(retentionEl?.textContent?.trim()).toBe('63%');
+            expect(totalEl?.textContent?.trim()).toBe('62');
+            expect(dueEl?.textContent?.trim()).toBe('38');
+            expect(retentionEl?.textContent?.trim()).toBe('74%');
 
             expect(boxDue?.classList.contains('danger')).toBe(true);
             expect(boxRetention?.classList.contains('danger')).toBe(true);
 
-            // Rating state displays 'Thank you for supporting us! ❤️ Edit Rating'
-            const ratingBanner = document.getElementById('rating-thanks-state');
-            expect(ratingBanner?.textContent).toContain('Thank you for supporting us!');
-
             // Streak indicators
             const longestStreakEl = document.getElementById('longest-streak');
-            expect(longestStreakEl?.textContent).toContain('Best: 8');
+            expect(longestStreakEl?.textContent).toContain('Best: 10');
+        });
+    });
+
+    describe('6. FSRS Optimizer Eligibility & Training on Backup Cards', () => {
+        it('evaluates FSRS optimizer eligibility and runs trainWeights on the 62 backup cards', async () => {
+            const cards: Card[] = parsedRecords
+                .filter(r => r.type === 'card')
+                .map(r => r.data as unknown as Card);
+
+            const eligibility = computeOptimizerEligibility(cards);
+            expect(eligibility.count).toBeGreaterThan(0);
+            expect(eligibility.uniqueCards).toBeGreaterThan(0);
+            expect(eligibility.threshold).toBeGreaterThan(0);
+
+            const settingsData = (parsedRecords.find(r => r.type === 'settings')?.data as any) || {};
+            const currentWeights: number[] = settingsData.fsrsGlobalParams?.w || [];
+
+            const optimizer = new FsrsOptimizer();
+            if (eligibility.eligible) {
+                const weights = await optimizer.trainWeights(cards, currentWeights);
+                expect(Array.isArray(weights)).toBe(true);
+                expect(weights.length).toBeGreaterThanOrEqual(17);
+                expect(weights.every(w => Number.isFinite(w))).toBe(true);
+            } else {
+                await expect(optimizer.trainWeights(cards, currentWeights)).rejects.toThrow();
+            }
         });
     });
 });

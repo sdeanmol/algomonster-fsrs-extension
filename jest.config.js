@@ -1,6 +1,6 @@
 module.exports = {
   preset: 'ts-jest',
-  testEnvironment: 'jsdom',
+  testEnvironment: '<rootDir>/tests/mocks/jsdomEnv.js',
   maxWorkers: '50%',
   clearMocks: true,
   coverageDirectory: 'coverage',

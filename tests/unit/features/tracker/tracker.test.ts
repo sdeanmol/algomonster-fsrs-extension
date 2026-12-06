@@ -43,8 +43,7 @@ describe('Tracker Floating Widget', () => {
 
   beforeEach(() => {
     document.body.innerHTML = '';
-    delete (window as any).location;
-    (window as any).location = new URL('https://algo.monster/problems/two_sum');
+    (global as any).__setTestUrl('https://algo.monster/problems/two_sum');
 
     (window as any).AlgoRecall = {
       state: {

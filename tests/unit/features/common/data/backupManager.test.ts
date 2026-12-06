@@ -381,7 +381,7 @@ describe('backupManager', () => {
 
       await BackupManager.importBackup(mockFile as any, onStatus);
 
-      expect(spyLegacy).toHaveBeenCalledWith(mockFile, onStatus);
+      expect(spyLegacy).toHaveBeenCalledWith(mockFile as unknown as File, onStatus);
     });
 
     it('handles validateStream exception in importBackup', async () => {

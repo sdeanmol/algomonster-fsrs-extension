@@ -81,8 +81,7 @@ describe('EditorManager', () => {
       <div id="status-toast"></div>
     `;
 
-    delete (window as any).location;
-    (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&cardId=c1');
+    (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&cardId=c1');
 
     (window as any).close = jest.fn();
 
@@ -128,8 +127,7 @@ describe('EditorManager', () => {
     });
 
     it('displays error status when no url query parameter is provided', () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html');
+      (global as any).__setTestUrl('https://algo.monster/editor.html');
 
       const noUrlEditor = new EditorManager();
       noUrlEditor.init();
@@ -155,8 +153,7 @@ describe('EditorManager', () => {
         }
       });
 
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum');
+      (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum');
 
       const draftEditor = new EditorManager();
       draftEditor.init();
@@ -177,8 +174,7 @@ describe('EditorManager', () => {
         }
       });
 
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum');
+      (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum');
 
       const draftEditor = new EditorManager();
       draftEditor.init();
@@ -270,8 +266,7 @@ describe('EditorManager', () => {
     });
 
     it('saves content matching cleanUrl when cardId is empty and handles existing draft object updating', () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum');
+      (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum');
 
       const cleanUrlEditor = new EditorManager();
       cleanUrlEditor.init();
@@ -602,8 +597,7 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
     });
 
     it('loads draft instead of falling back to existing card when mode=draft is present (Race #3)', async () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
+      (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
 
       render(h(EditorApp, { manager: undefined }), preactContainer);
       await flush();
@@ -637,8 +631,7 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
         return Promise.resolve();
       });
 
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
+      (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
 
       render(h(EditorApp, { manager: undefined }), preactContainer);
       await flush();
@@ -660,8 +653,7 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
     });
 
     it('displays Save Draft button and Draft saved locally toast when editing a draft', async () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
+      (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
 
       render(h(EditorApp, { manager: undefined }), preactContainer);
       await flush();
@@ -704,8 +696,7 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
         return Promise.resolve();
       });
 
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum/&mode=draft&newCard=1');
+      (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum/&mode=draft&newCard=1');
 
       // Test EditorManager fallback path
       const fallbackManager = new EditorManager();
@@ -765,8 +756,7 @@ Imagine you are playing a tricky maze game. If starting at the beginning gives y
         return Promise.resolve();
       });
 
-      delete (window as any).location;
-      (window as any).location = new URL('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
+      (global as any).__setTestUrl('https://algo.monster/editor.html?url=https://leetcode.com/problems/two-sum&mode=draft');
 
       const mgr = new EditorManager();
       render(h(EditorApp, { manager: mgr }), preactContainer);

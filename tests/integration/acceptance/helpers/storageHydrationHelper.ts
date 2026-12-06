@@ -8,7 +8,7 @@ import { ParsedBackup, getBackupBuffer, parseBackupArchive } from './backupFixtu
 import FsrsScheduler from '@tracker/scheduler/fsrsScheduler';
 import { StorageData } from '../../../../types/domain';
 
-export const BASELINE_TIMESTAMP = 1795353012606; // Sunday 2026-11-22T13:10:12.606Z
+export const BASELINE_TIMESTAMP = 1796554613617; // Sunday 2026-12-06T10:56:53.617Z
 
 let cachedFsrsParams: any = parseBackupArchive(getBackupBuffer()).settings.fsrsGlobalParams || null;
 
@@ -142,6 +142,9 @@ export async function seedStorageFromBackup(parsed?: ParsedBackup): Promise<Pars
 
     if (typeof backupData.settings.weeklySummaryEnabled === 'boolean') {
         storagePayload.weeklySummaryEnabled = backupData.settings.weeklySummaryEnabled;
+    }
+    if (backupData.tagRegistry && backupData.tagRegistry.length > 0) {
+        storagePayload.tagRegistry = backupData.tagRegistry;
     }
 
     await chrome.storage.local.set(storagePayload);

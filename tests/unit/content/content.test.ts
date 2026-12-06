@@ -16,8 +16,7 @@ describe('AlgoRecallOrchestrator', () => {
       <div class="algo-custom-notification">Notif</div>
     `;
 
-    delete (window as any).location;
-    (window as any).location = new URL('https://leetcode.com/problems/two-sum');
+    (global as any).__setTestUrl('https://leetcode.com/problems/two-sum');
 
     (chrome.storage.local.get as jest.Mock).mockImplementation((keys: any, cb?: any) => {
       if (cb) {
@@ -50,8 +49,7 @@ describe('AlgoRecallOrchestrator', () => {
     });
 
     it('exits early on non-whitelisted domain', async () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://google.com/search');
+      (global as any).__setTestUrl('https://google.com/search');
 
       const createUISpy = jest.spyOn(orchestrator.tracker, 'createUI');
       await orchestrator.init();
@@ -330,8 +328,7 @@ describe('AlgoRecallOrchestrator', () => {
       const tooltip = document.getElementById('algo-highlight-tooltip');
       if (tooltip) tooltip.remove();
 
-      delete (window as any).location;
-      (window as any).location = new URL('https://leetcode.com/problems/three-sum');
+      (global as any).__setTestUrl('https://leetcode.com/problems/three-sum');
 
       document.body.appendChild(document.createElement('div'));
       jest.advanceTimersByTime(100);
@@ -362,8 +359,7 @@ describe('AlgoRecallOrchestrator', () => {
       const container = document.getElementById('algo-fsrs-container');
       if (container) container.remove();
 
-      delete (window as any).location;
-      (window as any).location = new URL('https://leetcode.com/problems/two-sum');
+      (global as any).__setTestUrl('https://leetcode.com/problems/two-sum');
 
       orchestrator.handleStorageChanged(
         {
@@ -383,8 +379,7 @@ describe('AlgoRecallOrchestrator', () => {
     });
 
     it('handles non-whitelisted domain storage change update', () => {
-      delete (window as any).location;
-      (window as any).location = new URL('https://leetcode.com/problems/two-sum');
+      (global as any).__setTestUrl('https://leetcode.com/problems/two-sum');
 
       (orchestrator.tracker as any).removeUI = jest.fn();
 

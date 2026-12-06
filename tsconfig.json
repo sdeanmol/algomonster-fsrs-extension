@@ -18,18 +18,18 @@
     "noImplicitAny": true,
     "strictNullChecks": true,
     "noImplicitThis": true,
-    "baseUrl": ".",
+    "rootDir": ".",
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
     "paths": {
       "@common/*": [
-        "features/common/*"
+        "./features/common/*"
       ],
       "@tracker/*": [
-        "features/tracker/*"
+        "./features/tracker/*"
       ],
       "@dashboard/*": [
-        "features/dashboard/*"
+        "./features/dashboard/*"
       ]
     }
   },

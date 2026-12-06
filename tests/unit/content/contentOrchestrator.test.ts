@@ -9,8 +9,7 @@ describe('AlgoRecallOrchestrator (Content Script)', () => {
     jest.useFakeTimers();
 
     // Stub window location hostname
-    delete (window as any).location;
-    (window as any).location = new URL('https://algo.monster/problems/two_sum');
+    (global as any).__setTestUrl('https://algo.monster/problems/two_sum');
 
     orchestrator = new AlgoRecallOrchestrator();
   });
@@ -38,8 +37,7 @@ describe('AlgoRecallOrchestrator (Content Script)', () => {
   });
 
   it('exits init early if host domain is not whitelisted', async () => {
-    delete (window as any).location;
-    (window as any).location = new URL('https://unsupported-domain.com/test');
+    (global as any).__setTestUrl('https://unsupported-domain.com/test');
 
     const trackerCreateSpy = jest.spyOn(orchestrator.tracker, 'createUI');
 

@@ -1612,7 +1612,7 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
     const handleExportLogs = useCallback(async () => {
         try {
             if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-                const result = await chrome.storage.local.get(['debugLogs']);
+                const result = await chrome.storage.local.get(['debugLogs']) as { debugLogs?: unknown[] };
                 const logs = result?.debugLogs || [];
                 if (!logs || logs.length === 0) {
                     showStatus('No debug logs found.', true);
