@@ -48,15 +48,45 @@ export function Toggle({
         onChange(target.checked);
     };
 
+    const descriptionId = id && description ? `${id}-description` : undefined;
+
     return (
-        <div className={`toggle-control-group ${className}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', width: '100%' }}>
+        <div
+            className={`toggle-control-group ${className}`.trim()}
+            style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                width: '100%',
+                opacity: disabled ? 0.55 : 1
+            }}
+        >
             {label && (
-                <div className="toggle-text-label" style={{ display: 'flex', flexDirection: 'column' }}>
-                    <label htmlFor={id} style={{ cursor: disabled ? 'not-allowed' : 'pointer', fontWeight: 500 }}>
+                <div className="toggle-text-label" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <label
+                        htmlFor={id}
+                        style={{
+                            cursor: disabled ? 'not-allowed' : 'pointer',
+                            fontWeight: 500,
+                            fontSize: '13.5px',
+                            lineHeight: '1.35',
+                            color: 'var(--md-text-high, inherit)'
+                        }}
+                    >
                         {label}
                     </label>
                     {description && (
-                        <span className="toggle-description" style={{ fontSize: '0.85em', opacity: 0.75 }}>
+                        <span
+                            id={descriptionId}
+                            className="toggle-description"
+                            style={{
+                                fontSize: '12px',
+                                lineHeight: '1.4',
+                                color: 'var(--md-text-low, inherit)',
+                                opacity: 0.85
+                            }}
+                        >
                             {description}
                         </span>
                     )}
@@ -69,6 +99,8 @@ export function Toggle({
                     role="switch"
                     checked={checked}
                     aria-checked={checked ? 'true' : 'false'}
+                    aria-disabled={disabled ? 'true' : undefined}
+                    aria-describedby={descriptionId}
                     onChange={handleChange}
                     disabled={disabled}
                     style={{ opacity: 0, width: 0, height: 0 }}

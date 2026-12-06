@@ -45,6 +45,10 @@ export function MultiSelect({
     const wrapperRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const listboxId = useMemo(
+        () => (id ? `${id}-listbox` : `multi-select-listbox-${Math.random().toString(36).slice(2, 8)}`),
+        [id]
+    );
 
     const selectedSet = useMemo(() => new Set(selectedValues), [selectedValues]);
 
@@ -118,10 +122,11 @@ export function MultiSelect({
             <button
                 ref={triggerRef}
                 type="button"
-                className={`multi-select-trigger ${selectedValues.length > 0 ? 'has-selection' : ''}`}
+                className={`multi-select-trigger${selectedValues.length > 0 ? ' has-selection' : ''}${isOpen ? ' is-open' : ''}`}
                 role="combobox"
                 aria-haspopup="listbox"
                 aria-expanded={isOpen ? 'true' : 'false'}
+                aria-controls={listboxId}
                 aria-label={ariaLabel || placeholder}
                 onClick={(e: MouseEvent) => {
                     e.stopPropagation();
@@ -129,7 +134,11 @@ export function MultiSelect({
                 }}
             >
                 <span className="multi-select-label">{triggerLabel}</span>
-                <span className="multi-select-chevron" aria-hidden="true">&#9662;</span>
+                <span className="multi-select-chevron" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 4.5L6 7.5L9 4.5" />
+                    </svg>
+                </span>
             </button>
 
             <div
@@ -164,7 +173,7 @@ export function MultiSelect({
                         Clear
                     </button>
                 </div>
-                <div className="multi-select-options" role="listbox" aria-multiselectable="true">
+                <div id={listboxId} className="multi-select-options" role="listbox" aria-multiselectable="true">
                     {filteredOptions.length === 0 ? (
                         <div className="multi-select-empty">No options available</div>
                     ) : (

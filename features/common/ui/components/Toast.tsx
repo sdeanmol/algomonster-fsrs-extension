@@ -84,7 +84,13 @@ export function Toast({
     }, []);
 
     return (
-        <div id={id} className={`${className}${visible ? ' show' : ''}`}>
+        <div
+            id={id}
+            className={`${className}${visible ? ' show' : ''}`}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+        >
             {message}
         </div>
     );

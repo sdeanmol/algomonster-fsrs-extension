@@ -99,11 +99,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                         role="alert"
                         style={{
                             padding: '10px 12px',
-                            borderRadius: '8px',
-                            background: 'rgba(127, 29, 29, 0.92)',
-                            border: '1px solid rgba(248, 113, 113, 0.45)',
-                            color: '#fecaca',
-                            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                            borderRadius: 'var(--radius-sm, 8px)',
+                            background: 'var(--md-danger-container, rgba(127, 29, 29, 0.92))',
+                            border: '1px solid var(--md-danger-border, rgba(248, 113, 113, 0.45))',
+                            color: 'var(--md-on-danger-container, #fecaca)',
+                            fontFamily: 'var(--font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif)',
                             fontSize: '12px',
                             lineHeight: '1.4'
                         }}
@@ -117,10 +117,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                             onClick={this.handleReset}
                             style={{
                                 padding: '4px 10px',
-                                borderRadius: '6px',
-                                border: '1px solid rgba(248, 113, 113, 0.5)',
-                                background: 'rgba(220, 38, 38, 0.5)',
-                                color: '#fff',
+                                borderRadius: 'var(--radius-xs, 6px)',
+                                border: '1px solid var(--md-danger-border, rgba(248, 113, 113, 0.5))',
+                                background: 'var(--md-danger, rgba(220, 38, 38, 0.85))',
+                                color: 'var(--md-on-primary, #fff)',
                                 fontSize: '11px',
                                 fontWeight: 600,
                                 cursor: 'pointer'
@@ -138,32 +138,33 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     role="alert"
                     style={{
                         padding: '20px',
-                        borderRadius: '12px',
-                        background: 'rgba(127, 29, 29, 0.25)',
-                        border: '1px solid rgba(239, 68, 68, 0.35)',
-                        color: '#fca5a5',
+                        borderRadius: 'var(--radius-md, 12px)',
+                        background: 'var(--md-danger-container, rgba(127, 29, 29, 0.25))',
+                        border: '1px solid var(--md-danger-border, rgba(239, 68, 68, 0.35))',
+                        color: 'var(--md-on-danger-container, #fca5a5)',
                         margin: '16px auto',
                         maxWidth: '520px',
-                        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+                        fontFamily: 'var(--font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif)',
+                        boxShadow: 'var(--shadow-1, none)'
                     }}
                 >
-                    <h4 class="font-bold text-lg mb-2" style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 700 }}>
+                    <h4 class="font-bold text-lg mb-2" style={{ margin: '0 0 8px 0', fontSize: '15px', fontWeight: 700 }}>
                         {title}
                     </h4>
-                    <p class="text-sm opacity-80 mb-4" style={{ margin: '0 0 14px 0', fontSize: '13px', opacity: 0.85, wordBreak: 'break-word' }}>
+                    <p class="text-sm opacity-80 mb-4" style={{ margin: '0 0 14px 0', fontSize: '13px', opacity: 0.88, wordBreak: 'break-word', lineHeight: '1.45' }}>
                         {this.state.errorMessage}
                     </p>
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                         <button
                             type="button"
                             class="px-4 py-2 bg-red-600/40 hover:bg-red-600/60 text-white text-xs font-semibold rounded-lg transition-colors"
                             onClick={this.handleReset}
                             style={{
                                 padding: '6px 12px',
-                                borderRadius: '8px',
-                                border: '1px solid rgba(239, 68, 68, 0.45)',
-                                background: 'rgba(220, 38, 38, 0.4)',
-                                color: '#fff',
+                                borderRadius: 'var(--radius-sm, 8px)',
+                                border: '1px solid var(--md-danger-border, rgba(239, 68, 68, 0.45))',
+                                background: 'var(--md-surface-2, rgba(220, 38, 38, 0.35))',
+                                color: 'var(--md-on-danger-container, #fff)',
                                 fontSize: '12px',
                                 fontWeight: 600,
                                 cursor: 'pointer'
@@ -177,10 +178,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                             onClick={this.handleReload}
                             style={{
                                 padding: '6px 12px',
-                                borderRadius: '8px',
-                                border: '1px solid rgba(239, 68, 68, 0.45)',
-                                background: 'rgba(220, 38, 38, 0.55)',
-                                color: '#fff',
+                                borderRadius: 'var(--radius-sm, 8px)',
+                                border: '1px solid var(--md-danger-border, rgba(239, 68, 68, 0.45))',
+                                background: 'var(--md-danger, rgba(220, 38, 38, 0.55))',
+                                color: 'var(--md-on-primary, #fff)',
                                 fontSize: '12px',
                                 fontWeight: 600,
                                 cursor: 'pointer'
