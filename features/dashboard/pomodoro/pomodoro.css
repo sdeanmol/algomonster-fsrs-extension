@@ -72,14 +72,15 @@ body.phase-break,
 /* Active focus phase pill state */
 .phase-pill.active {
     background: var(--md-primary);
-    color: #fff;
-    box-shadow: 0 2px 8px rgba(168, 199, 250, 0.3);
+    color: var(--md-on-primary);
+    box-shadow: var(--shadow-1);
 }
 
 /* Active break phase pill state */
 .phase-pill.active.break-active {
     background: var(--md-success);
-    box-shadow: 0 2px 8px rgba(129, 201, 149, 0.3);
+    color: var(--md-on-primary);
+    box-shadow: var(--shadow-1);
 }
 
 /* Timer Ring */
@@ -166,9 +167,18 @@ body.phase-break,
     transition: transform 0.15s, box-shadow 0.15s;
 }
 
-.btn-round:hover {
-    transform: scale(1.05);
-    box-shadow: 0 4px 16px rgba(168, 199, 250, 0.3);
+@media (hover: hover) {
+    .btn-round:hover {
+        transform: scale(1.04);
+        box-shadow: var(--shadow-2);
+    }
+}
+
+.btn-round:focus-visible,
+.btn-round-sm:focus-visible,
+.settings-toggle:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
 .btn-round:active {
@@ -240,7 +250,7 @@ body.phase-break,
     margin-bottom: 32px;
     background: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
+    border-radius: var(--radius-md, 12px);
     padding: 16px 28px;
     box-shadow: var(--shadow-1);
 }
@@ -253,7 +263,8 @@ body.phase-break,
 
 .today-stat-value {
     font-size: 22px;
-    font-weight: 800;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--md-text-high);
 }
 

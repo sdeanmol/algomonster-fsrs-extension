@@ -142,13 +142,22 @@ h1 {
     height: 15px;
     border-radius: 3px;
     background-color: var(--md-surface-variant);
-    transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 0.15s;
+    transition: transform 0.12s ease, outline-color 0.12s ease;
     cursor: pointer;
 }
-.heatmap-cell:hover {
-    transform: scale(1.25);
-    border: 1px solid #fff;
-    box-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+
+@media (hover: hover) {
+    .heatmap-cell:hover {
+        transform: scale(1.18);
+        outline: 2px solid var(--md-primary);
+        outline-offset: 1px;
+        z-index: 10;
+    }
+}
+
+.heatmap-cell:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 1px;
     z-index: 10;
 }
 
@@ -186,19 +195,21 @@ h1 {
 .stats-card {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
-    padding: 20px;
+    border-radius: var(--radius-md, 12px);
+    padding: 18px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
     position: relative;
     box-shadow: var(--shadow-1);
 }
-.stats-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--md-border-hover);
-    box-shadow: var(--shadow-2);
+
+@media (hover: hover) {
+    .stats-card:hover {
+        border-color: var(--md-border-hover);
+        box-shadow: var(--shadow-2);
+    }
 }
 
 .stats-card-streak { border-left: 4px solid #f0932b; }
@@ -219,7 +230,8 @@ h1 {
 
 .stats-card-value {
     font-size: 26px;
-    font-weight: 800;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--md-text-high);
     display: flex;
     align-items: center;
@@ -245,6 +257,13 @@ h1 {
     }
     .stats-card-value {
         font-size: 22px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }
 
