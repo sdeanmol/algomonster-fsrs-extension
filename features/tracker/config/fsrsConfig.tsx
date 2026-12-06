@@ -100,11 +100,11 @@ export function WeightInputCard({
                         </div>
                         <div className="weight-tooltip-body">
                             <div className="weight-tooltip-section">
-                                <span className="weight-tooltip-label">🎯 Purpose</span>
+                                <span className="weight-tooltip-label">Purpose</span>
                                 <p className="weight-tooltip-text">{detail.purpose}</p>
                             </div>
                             <div className="weight-tooltip-section">
-                                <span className="weight-tooltip-label">💡 Significance</span>
+                                <span className="weight-tooltip-label">Significance</span>
                                 <p className="weight-tooltip-text">{detail.significance}</p>
                             </div>
                         </div>
@@ -182,7 +182,7 @@ export function TagProfilesList({
 
     if (entries.length === 0) {
         return (
-            <li style={{ justifyContent: 'center', color: 'var(--md-text-low)', fontStyle: 'italic' }}>
+            <li className="profiles-empty-item">
                 No custom profiles saved yet.
             </li>
         );
@@ -341,36 +341,42 @@ export function AdvancedParametersSection({
             style={{ display: mode === 'advanced' ? '' : 'none' }}
         >
             {/* Advanced Decay & Factor Constants */}
-            <div id="advanced-decay-factor" className="grid-2" style={{ marginTop: '16px' }}>
-                <div className="form-group">
-                    <label htmlFor="decay-input">Decay Constant</label>
-                    <input
-                        type="number"
-                        id="decay-input"
-                        className="input-field"
-                        step="0.05"
-                        value={decay}
-                        onInput={(e) => onDecayChange(parseFloat((e.target as HTMLInputElement).value))}
-                    />
-                    <span className="input-hint">Default is -0.5. Controls memory decay speed.</span>
-                </div>
-                <div className="form-group">
-                    <label htmlFor="factor-input">Factor Constant</label>
-                    <input
-                        type="number"
-                        id="factor-input"
-                        className="input-field"
-                        step="0.01"
-                        value={factor}
-                        onInput={(e) => onFactorChange(parseFloat((e.target as HTMLInputElement).value))}
-                    />
-                    <span className="input-hint">Default is 19/81 (≈0.2346). Scales stability.</span>
+            <div className="card advanced-constants-card">
+                <h2>Mathematical Constants</h2>
+                <p className="section-intro">
+                    Global power-law forgetting curve constants controlling decay speed and stability scaling.
+                </p>
+                <div id="advanced-decay-factor" className="grid-2">
+                    <div className="form-group">
+                        <label htmlFor="decay-input">Decay Constant</label>
+                        <input
+                            type="number"
+                            id="decay-input"
+                            className="input-field"
+                            step="0.05"
+                            value={decay}
+                            onInput={(e) => onDecayChange(parseFloat((e.target as HTMLInputElement).value))}
+                        />
+                        <span className="input-hint">Default is -0.5. Controls memory decay speed.</span>
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="factor-input">Factor Constant</label>
+                        <input
+                            type="number"
+                            id="factor-input"
+                            className="input-field"
+                            step="0.01"
+                            value={factor}
+                            onInput={(e) => onFactorChange(parseFloat((e.target as HTMLInputElement).value))}
+                        />
+                        <span className="input-hint">Default is 19/81 (≈0.2346). Scales stability.</span>
+                    </div>
                 </div>
             </div>
 
             {/* FSRS Global Weights Configuration Card */}
-            <div className="card weights-card" style={{ marginTop: '16px' }}>
-                <h2>📊 FSRS Coefficients (w0 - w16)</h2>
+            <div className="card weights-card">
+                <h2>FSRS Coefficients (w0 - w16)</h2>
                 <p className="section-intro">
                     Coefficients that scale memory stability updates. Adjust carefully, or restore defaults if memory scheduling behaves unexpectedly.
                 </p>
@@ -395,8 +401,8 @@ export function AdvancedParametersSection({
             </div>
 
             {/* Tag-Specific Weights Card */}
-            <div className="card tag-weights-card" style={{ marginTop: '16px' }}>
-                <h2>🏷️ Tag-Specific Profiles</h2>
+            <div className="card tag-weights-card">
+                <h2>Tag-Specific Profiles</h2>
                 <p className="section-intro">
                     Create unique FSRS parameters profiles for specific topics (e.g. review Dynamic Programming cards faster than Arrays).
                 </p>
@@ -422,7 +428,7 @@ export function AdvancedParametersSection({
                         Add Profile
                     </button>
                 </div>
-                <span className="input-hint" style={{ display: 'block', marginTop: '4px' }}>Must contain exactly 17 comma-separated decimal coefficients.</span>
+                <span className="input-hint">Must contain exactly 17 comma-separated decimal coefficients.</span>
 
                 <div className="profiles-section">
                     <h3>Active Custom Profiles</h3>
@@ -838,7 +844,7 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                     <p id="page-subtitle" className="subtitle">Fine-tune memory retention, decay constants, and FSRS weights parameters.</p>
                 </div>
                 <div className="header-actions">
-                    <button id="reset-all-btn" className="btn btn-danger" style={{ marginRight: '12px' }} onClick={handleResetAll}>
+                    <button id="reset-all-btn" className="btn btn-danger" onClick={handleResetAll}>
                         Reset All
                     </button>
                     <button id="back-to-popup-btn" className="btn btn-secondary" onClick={handleClose}>
@@ -850,13 +856,13 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
             <div className="grid-layout">
                 {/* Mode Switch */}
                 <div className="config-mode-bar">
-                    <span className="mode-label">Configuration Mode:</span>
+                    <span className="mode-label">Configuration Mode</span>
                     <ModeToggle currentMode={mode} onSelectMode={handleSelectMode} />
                 </div>
 
                 {/* Global Config Card */}
                 <div className="card main-config-card">
-                    <h2>⚙️ Global Parameters</h2>
+                    <h2>Global Parameters</h2>
                     <p className="section-intro">
                         FSRS uses target retention rate to scale review intervals. Lower target retention will lead to longer intervals between reviews.
                     </p>
@@ -881,12 +887,12 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                             onChange={handleSaveGlobal}
                         />
                         <span className="input-hint">Recommended range: 0.75 - 0.95. Higher retention targets yield shorter intervals.</span>
-                        <div className="preset-chips" style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
+                        <div className="preset-chips">
                             <PresetChips currentRetention={retention} onSelectRetention={handleSelectRetention} />
                         </div>
                     </div>
 
-                    <div style={{ marginTop: '16px' }}>
+                    <div className="card-footer-actions">
                         <button id="reset-global-btn" className="btn btn-secondary" onClick={handleResetGlobal}>
                             Reset Global Parameters
                         </button>
@@ -895,7 +901,12 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
 
                 {/* Personal Memory Optimization Card */}
                 <div className="card optimization-card">
-                    <h2>🧠 Optimize for Your Personal Memory</h2>
+                    <div className="card-header-row">
+                        <h2>Optimize for Your Personal Memory</h2>
+                        <span className={`opt-eligibility-pill ${isEligible ? 'eligible' : ''}`}>
+                            {isEligible ? 'Ready to Train' : `${reviewCount} / ${threshold} Reviews`}
+                        </span>
+                    </div>
                     <p className="section-intro">
                         FSRS uses your historical review data to estimate your personal forgetting curve. Continue reviewing normally until you have completed at least <span id="opt-threshold-display">{threshold}</span> reviews. Once enough data has been collected, you can optimize the scheduler so future intervals better match your own memory patterns.
                     </p>
@@ -918,8 +929,8 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                             </p>
                         </div>
 
-                        <div id="opt-actions-section" className="opt-actions" style={{ display: isEligible ? 'flex' : 'none', marginTop: '16px', flexWrap: 'wrap' }}>
-                            <button id="btn-auto-train" className="btn btn-primary" style={{ minWidth: '160px' }} disabled={isTraining} onClick={handleAutoTrain}>
+                        <div id="opt-actions-section" className="opt-actions" style={{ display: isEligible ? 'flex' : 'none' }}>
+                            <button id="btn-auto-train" className="btn btn-primary opt-train-btn" disabled={isTraining} onClick={handleAutoTrain}>
                                 {isTraining ? 'Training...' : 'Auto Train Weights'}
                             </button>
                             <button id="btn-export-weights" className="btn btn-secondary" onClick={handleExportWeights}>
@@ -928,40 +939,44 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                             <button id="reset-opt-btn" className="btn btn-secondary" onClick={handleResetOptimization}>
                                 Reset Optimization
                             </button>
-                            <div style={{ flexBasis: '100%', marginTop: '8px', fontSize: '12px', color: 'var(--md-text-low)' }}>
-                                💡 Tip: The very first time you train your weights, it may take a few extra seconds to warm up the optimizer. Future runs will be instant!
+                            <div className="opt-tip">
+                                Tip: The very first time you train your weights, it may take a few extra seconds to warm up the optimizer. Future runs will be instant.
                             </div>
                         </div>
 
-                        <div className="form-group" style={{ marginTop: '16px' }}>
-                            <label htmlFor="opt-threshold-input">Minimum Required Reviews</label>
-                            <input
-                                type="number"
-                                id="opt-threshold-input"
-                                className="input-field"
-                                value={threshold}
-                                min="5"
-                                style={{ width: '100px' }}
-                                onInput={(e) => {
-                                    const parsed = parseInt((e.target as HTMLInputElement).value, 10);
-                                    const val = isNaN(parsed) ? 1000 : parsed;
-                                    setThreshold(val);
-                                    manager.currentThreshold = val;
-                                }}
-                            />
-                            <span className="input-hint">Threshold required to unlock optimization.</span>
-                            <div id="opt-threshold-warning" className="actionable-insight-banner warning" style={{ display: threshold < 1000 ? 'flex' : 'none', marginTop: '12px', padding: '12px', flexDirection: 'row', alignItems: 'flex-start', gap: '8px' }}>
-                                <svg className="svg-icon" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '20px', height: '20px', flexShrink: 0, marginTop: '2px' }}>
-                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                                    <line x1="12" y1="9" x2="12" y2="13" />
-                                    <line x1="12" y1="17" x2="12.01" y2="17" />
-                                </svg>
-                                <div style={{ fontSize: '13px' }}>
-                                    <strong style={{ display: 'block', marginBottom: '4px', fontSize: '14px' }}>Warning: Low Review Sample Size</strong>
-                                    FSRS relies on statistical confidence. Optimizing with fewer than 1000 reviews can cause the algorithm to overfit to short-term memory anomalies.
+                        <details className="opt-advanced-disclosure">
+                            <summary className="opt-disclosure-summary">
+                                Advanced optimizer threshold ({threshold} reviews)
+                            </summary>
+                            <div className="form-group opt-threshold-body">
+                                <label htmlFor="opt-threshold-input">Minimum Required Reviews</label>
+                                <input
+                                    type="number"
+                                    id="opt-threshold-input"
+                                    className="input-field opt-threshold-input"
+                                    value={threshold}
+                                    min="5"
+                                    onInput={(e) => {
+                                        const parsed = parseInt((e.target as HTMLInputElement).value, 10);
+                                        const val = isNaN(parsed) ? 1000 : parsed;
+                                        setThreshold(val);
+                                        manager.currentThreshold = val;
+                                    }}
+                                />
+                                <span className="input-hint">Threshold required to unlock optimization.</span>
+                                <div id="opt-threshold-warning" className="actionable-insight-banner warning" style={{ display: threshold < 1000 ? 'flex' : 'none' }}>
+                                    <svg className="svg-icon" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                                        <line x1="12" y1="9" x2="12" y2="13" />
+                                        <line x1="12" y1="17" x2="12.01" y2="17" />
+                                    </svg>
+                                    <div className="opt-warning-content">
+                                        <strong className="opt-warning-title">Warning: Low Review Sample Size</strong>
+                                        FSRS relies on statistical confidence. Optimizing with fewer than 1000 reviews can cause the algorithm to overfit to short-term memory anomalies.
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </details>
                     </div>
                 </div>
 
