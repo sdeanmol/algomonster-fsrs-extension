@@ -442,8 +442,14 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
 
     useEffect(() => {
         setShowTriggerHint(false);
-        setShowLapseReasons(false);
+        setShowLapseReasons(Boolean(selectedLapseReason));
     }, [card.id]);
+
+    useEffect(() => {
+        if (selectedLapseReason) {
+            setShowLapseReasons(true);
+        }
+    }, [selectedLapseReason]);
 
     const progressPct = total > 0 ? Math.round((index / total) * 100) : 0;
     const renderFn = getRenderMarkdown();
