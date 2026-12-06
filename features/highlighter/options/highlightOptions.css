@@ -8,9 +8,12 @@
 body {
     background-color: var(--md-bg);
     color: var(--md-text-high);
+    font-family: var(--font-family);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
     display: flex;
     justify-content: center;
-    padding: 40px 0;
+    padding: 36px 16px;
 }
 
 #root {
@@ -28,13 +31,15 @@ body {
 
 /* Header */
 .header {
-    margin-bottom: 32px;
+    margin-bottom: 28px;
     text-align: center;
 }
 .header h2 {
     color: var(--md-text-high);
-    font-size: 24px;
+    font-size: 26px;
     font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -76,18 +81,19 @@ body {
 .panel {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
+    border-radius: var(--radius-lg, 16px);
     padding: 24px;
     box-shadow: var(--shadow-1);
-    transition: border-color 0.2s, box-shadow 0.2s;
+    transition: border-color 0.15s ease;
 }
-.panel:hover {
-    border-color: var(--md-border-hover);
-    box-shadow: var(--shadow-2);
+@media (hover: hover) {
+    .panel:hover {
+        border-color: var(--md-border-hover);
+    }
 }
 
 .panel-subtitle {
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--md-text-high);
     margin-bottom: 16px;
@@ -95,7 +101,7 @@ body {
     align-items: center;
     gap: 8px;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.05em;
 }
 .section-icon {
     width: 18px;
@@ -249,20 +255,22 @@ button:disabled:hover {
 .palette-card {
     background-color: var(--md-surface-variant);
     border: 1px solid var(--md-border);
-    border-radius: 12px;
-    padding: 14px;
+    border-radius: var(--radius-md, 12px);
+    padding: 14px 16px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.palette-card:hover {
-    border-color: var(--md-border-hover);
+@media (hover: hover) {
+    .palette-card:hover {
+        border-color: var(--md-border-hover);
+    }
 }
 /* Active state: applied to the currently active palette selected in settings */
 .palette-card.active {
     border-color: var(--md-primary);
-    box-shadow: 0 0 10px rgba(168, 199, 250, 0.15);
+    box-shadow: 0 0 0 1px var(--md-primary);
 }
 
 .palette-card-header {
@@ -277,18 +285,19 @@ button:disabled:hover {
 }
 .palette-name {
     font-size: 13.5px;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--md-text-high);
 }
 .active-tag {
-    background-color: rgba(168, 199, 250, 0.12);
-    color: var(--md-primary);
+    background-color: var(--md-primary-container);
+    color: var(--md-on-primary-container);
     padding: 2px 8px;
-    border-radius: 4px;
-    font-size: 9.5px;
-    font-weight: 800;
+    border-radius: var(--radius-pill, 9999px);
+    font-size: 10px;
+    font-weight: 700;
     text-transform: uppercase;
-    border: 1px solid rgba(168, 199, 250, 0.1);
+    letter-spacing: 0.04em;
+    border: 1px solid var(--md-border);
 }
 
 .palette-colors {
@@ -299,8 +308,8 @@ button:disabled:hover {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.4);
+    border: 1px solid var(--md-border);
+    box-shadow: var(--shadow-1);
 }
 
 /* Palette Action Buttons: attached to each card in renderPalettesList() */
@@ -311,40 +320,50 @@ button:disabled:hover {
 }
 .btn-action {
     background: none;
-    border: none;
+    border: 1px solid transparent;
     cursor: pointer;
-    font-size: 11px;
-    font-weight: 700;
-    padding: 6px 12px;
-    border-radius: 12px;
-    transition: background-color 0.2s;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill, 9999px);
+    transition: background-color 0.15s ease, filter 0.15s ease;
+}
+.btn-action:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
 /* Activate action: sets this palette as the active highlighter palette in storage */
 .btn-action-activate {
-    color: var(--md-primary);
-    background-color: rgba(168, 199, 250, 0.08);
+    color: var(--md-on-primary-container);
+    background-color: var(--md-primary-container);
 }
-.btn-action-activate:hover {
-    background-color: rgba(168, 199, 250, 0.15);
+@media (hover: hover) {
+    .btn-action-activate:hover {
+        filter: brightness(1.06);
+    }
 }
 
 /* Edit action: loads palette name and slots into the editor panel */
 .btn-action-edit {
     color: var(--md-warning);
-    background-color: rgba(253, 226, 147, 0.08);
+    background-color: var(--md-warning-container);
 }
-.btn-action-edit:hover {
-    background-color: rgba(253, 226, 147, 0.15);
+@media (hover: hover) {
+    .btn-action-edit:hover {
+        filter: brightness(1.06);
+    }
 }
 
 /* Delete action: removes custom palette (disabled/hidden for default presets) */
 .btn-action-delete {
     color: var(--md-danger);
-    background-color: rgba(242, 139, 130, 0.08);
+    background-color: var(--md-danger-container);
 }
-.btn-action-delete:hover {
-    background-color: rgba(242, 139, 130, 0.15);
+@media (hover: hover) {
+    .btn-action-delete:hover {
+        filter: brightness(1.06);
+    }
 }
 /* R10.4 Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
