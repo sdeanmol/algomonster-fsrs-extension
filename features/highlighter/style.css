@@ -646,141 +646,222 @@ input.algo-tag-inline-input::placeholder,
 .fsrs-btn-good { background: linear-gradient(135deg, #81c995, #188038); }
 .fsrs-btn-easy { background: linear-gradient(135deg, #aecbfa, #1a73e8); }
 
-/* Highlighter Selection Tooltip */
+/* Highlighter Selection Tooltip — Compact Floating Pill */
 #algo-highlight-tooltip {
     position: absolute;
     z-index: 2147483640;
     background: var(--w-surface) !important;
-    backdrop-filter: blur(16px) !important;
-    -webkit-backdrop-filter: blur(16px) !important;
-    border: 1px solid rgba(255,255,255,0.08) !important;
-    border-radius: 16px !important;
-    padding: 12px !important;
+    backdrop-filter: blur(18px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+    border: 1px solid var(--w-border) !important;
+    border-radius: 9999px !important;
+    padding: 4px 6px !important;
     display: none;
-    gap: 12px;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06), 0 10px 20px -2px rgba(0, 0, 0, 0.2) !important;
-    align-items: center;
-    flex-wrap: wrap;
-    transform: translateY(8px);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16), 0 8px 24px -4px rgba(0, 0, 0, 0.24) !important;
     margin: 0;
-    animation: algo-fade-in-scale 0.2s cubic-bezier(0.2, 0, 0, 1);
-    max-width: 320px;
+    max-width: min(320px, calc(100vw - 16px));
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    box-sizing: border-box;
 }
 
-/* R7.1: Note annotation section inside tooltip */
+#algo-highlight-tooltip.has-drawer {
+    border-radius: 14px !important;
+    padding: 6px 8px 8px !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #algo-highlight-tooltip {
+        animation: algo-pill-in 0.16s cubic-bezier(0.2, 0, 0, 1);
+    }
+}
+
+@keyframes algo-pill-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.algo-tooltip-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+}
+
+.algo-type-selector {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 9999px;
+    background: var(--w-bg-dark);
+    border: 1px solid var(--w-border);
+    flex-shrink: 0;
+}
+
+.algo-type-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--w-text-low);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.algo-type-btn[aria-pressed="true"] {
+    background: var(--w-primary-container);
+    color: var(--w-on-primary-container);
+}
+
+.algo-type-btn .svg-icon,
+.algo-tooltip-icon-btn .svg-icon,
+.algo-delete-btn .svg-icon,
+.algo-link-btn .svg-icon {
+    width: 13px;
+    height: 13px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.algo-swatches-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+/* Progressive-disclosure Note & Cue drawer */
+.algo-note-drawer {
+    width: 100%;
+    min-width: 236px;
+}
+
 .algo-note-section {
     width: 100%;
     padding-top: 6px;
     border-top: 1px solid var(--w-border);
-    margin-top: 4px;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 6px;
+}
+
+.algo-note-row {
+    display: flex;
     align-items: center;
+    gap: 6px;
 }
 
 .algo-category-select {
     flex: 1 1 auto;
+    min-width: 0;
     background: var(--w-bg-dark);
     border: 1px solid var(--w-border);
-    border-radius: 6px;
+    border-radius: 8px;
     color: var(--w-text);
     font-size: 11px;
-    padding: 4px;
+    padding: 4px 6px;
     outline: none;
-    transition: border-color 0.2s;
+    transition: border-color 0.15s ease;
+}
+
+.algo-link-btn,
+.algo-cue-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 8px;
+    border: 1px solid var(--w-border);
+    background: var(--w-bg-dark);
+    color: var(--w-text-med);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.algo-link-btn.is-done,
+.algo-cue-btn.is-done {
+    background: #188038;
+    border-color: #188038;
+    color: #ffffff;
 }
 
 .algo-note-input {
     width: 100%;
     background: var(--w-bg-dark);
     border: 1px solid var(--w-border);
-    border-radius: 6px;
+    border-radius: 8px;
     color: var(--w-text);
-    font-size: 11px;
+    font-size: 11.5px;
     font-family: inherit;
-    padding: 4px 8px;
+    padding: 5px 8px;
     outline: none;
     box-sizing: border-box;
-    transition: border-color 0.2s;
+    transition: border-color 0.15s ease;
 }
 
-.algo-note-input:focus {
+.algo-note-input:focus,
+.algo-category-select:focus {
     border-color: var(--w-primary);
 }
 
 .algo-note-input::placeholder {
     color: var(--w-text-low);
-    font-style: italic;
-}
-
-@keyframes algo-fade-in-scale {
-    from {
-        opacity: 0;
-        transform: translateY(2px) scale(0.97);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(8px) scale(1);
-    }
-}
-
-#algo-highlight-tooltip::after {
-    content: '';
-    position: absolute;
-    bottom: auto;
-    top: -6px;
-    left: var(--tooltip-caret-left, 20px);
-    right: auto;
-    border-width: 0 6px 6px;
-    border-style: solid;
-    border-color: transparent transparent var(--w-surface) transparent !important;
-}
-
-#algo-highlight-tooltip.caret-bottom::after {
-    top: auto;
-    bottom: -6px;
-    border-width: 6px 6px 0;
-    border-color: var(--w-surface) transparent transparent transparent !important;
 }
 
 .algo-color-swatch {
-    width: 24px;
-    height: 24px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
     border-radius: 50%;
     cursor: pointer;
     border: none;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
-    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s;
-}
-
-.algo-color-swatch:hover {
-    transform: scale(1.15);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 2px 6px rgba(0,0,0,0.2);
+    flex-shrink: 0;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.15s ease;
 }
 
 .algo-color-swatch.active {
-    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.8), 0 1px 4px rgba(0, 0, 0, 0.4) !important;
-    transform: scale(1.1);
+    box-shadow: 0 0 0 2px var(--w-surface), 0 0 0 3.5px var(--w-text) !important;
+    transform: scale(1.08);
 }
 
 .algo-color-swatch.algo-default-swatch {
-    border: 1.5px solid var(--w-primary, #3498db);
-    box-shadow: 0 0 0 1px rgba(52, 152, 219, 0.4);
+    box-shadow: inset 0 0 0 1.5px var(--w-primary, #a8c7fa);
 }
 
 #algo-color-picker {
-    width: 24px;
-    height: 24px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
     border-radius: 50%;
-    border: none;
+    border: 1px solid var(--w-border);
     cursor: pointer;
-    background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
+    flex-shrink: 0;
+    background: conic-gradient(from 45deg, #f28b82, #fdd663, #81c995, #78d9ec, #aecbfa, #d7aefb, #f28b82);
     position: relative;
     -webkit-appearance: none;
     overflow: hidden;
-    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+    transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.15s ease;
 }
 
 #algo-color-picker::-webkit-color-swatch-wrapper {
@@ -792,44 +873,88 @@ input.algo-tag-inline-input::placeholder,
     background: transparent !important;
 }
 
-#algo-color-picker:hover {
-    transform: scale(1.15);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 2px 6px rgba(0,0,0,0.2);
-}
-
 /* Tooltip Divider */
 .algo-tooltip-divider {
     width: 1px;
-    height: 16px;
+    height: 14px;
     background-color: var(--w-border);
-    margin: 0 4px;
+    margin: 0 1px;
+    flex-shrink: 0;
 }
 
-/* Delete swatch inside tooltip */
+.algo-tooltip-icon-btn,
 .algo-delete-btn {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 24px;
     height: 24px;
+    padding: 0;
     border-radius: 50%;
     cursor: pointer;
-    background: var(--w-danger-bg);
-    color: var(--w-danger);
+    background: transparent;
+    color: var(--w-text-med);
     border: none;
-    transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+    flex-shrink: 0;
+    position: relative;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     user-select: none;
 }
 
-.algo-delete-btn:hover {
-    background: var(--w-danger);
-    color: #ffffff;
-    transform: scale(1.15) rotate(-5deg);
-    box-shadow: 0 2px 6px rgba(217, 48, 37, 0.3);
+.algo-tooltip-icon-btn[aria-expanded="true"] {
+    background: var(--w-primary-container);
+    color: var(--w-on-primary-container);
 }
 
-.algo-delete-btn svg {
-    stroke: currentColor;
+.algo-tooltip-icon-btn.has-content::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--w-primary);
+}
+
+.algo-delete-btn {
+    color: var(--w-text-low);
+}
+
+@media (hover: hover) {
+    .algo-type-btn:hover:not([aria-pressed="true"]),
+    .algo-tooltip-icon-btn:hover:not([aria-expanded="true"]) {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--w-text);
+    }
+
+    #algo-highlight-tooltip.light-theme .algo-type-btn:hover:not([aria-pressed="true"]),
+    #algo-highlight-tooltip.light-theme .algo-tooltip-icon-btn:hover:not([aria-expanded="true"]) {
+        background: rgba(0, 0, 0, 0.06);
+    }
+
+    .algo-color-swatch:hover,
+    #algo-color-picker:hover {
+        transform: scale(1.14);
+    }
+
+    .algo-delete-btn:hover {
+        background: var(--w-danger-bg);
+        color: var(--w-danger);
+    }
+
+    .algo-link-btn:hover:not(.is-done),
+    .algo-cue-btn:hover:not(.is-done) {
+        border-color: var(--w-border-hover);
+        color: var(--w-text);
+    }
+}
+
+#algo-highlight-tooltip button:focus-visible,
+#algo-highlight-tooltip input:focus-visible,
+#algo-highlight-tooltip select:focus-visible {
+    outline: 2px solid var(--w-primary);
+    outline-offset: 2px;
 }
 
 /**

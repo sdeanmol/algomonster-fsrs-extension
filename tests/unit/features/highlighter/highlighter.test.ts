@@ -109,11 +109,11 @@ describe('Highlighter Component', () => {
   });
 
   // ─── createHighlighterUI / removeHighlighterUI ────────────────────────
-  it('creates tooltip with dialog role and removes it cleanly', () => {
+  it('creates tooltip with toolbar role and removes it cleanly', () => {
     highlighter.createHighlighterUI();
     const tooltip = document.getElementById('algo-highlight-tooltip');
     expect(tooltip).not.toBeNull();
-    expect(tooltip?.getAttribute('role')).toBe('dialog');
+    expect(tooltip?.getAttribute('role')).toBe('toolbar');
 
     highlighter.removeHighlighterUI();
     expect(document.getElementById('algo-highlight-tooltip')).toBeNull();
@@ -253,26 +253,27 @@ describe('Highlighter Component', () => {
     expect(highlighter.state.marks[0].note).toBe('Important note');
   });
 
-  it('handles pointerup and mousemove DOM event listeners with active ranges', () => {
+  it('opens tooltip on pointerup click over active mark range and ignores passive mousemove', () => {
     highlighter.createHighlighterUI();
     const tooltip = document.getElementById('algo-highlight-tooltip')!;
 
-    // 1. Mousemove over activeMarkRanges
-    const range = document.createRange();
-    const textNode = document.createTextNode('Hovered highlight text');
-    document.body.appendChild(textNode);
-    range.selectNodeContents(textNode);
+    const range = {
+      getClientRects: () => [{ left: 10, right: 80, top: 10, bottom: 30, width: 70, height: 20 }],
+      getBoundingClientRect: () => ({ left: 10, right: 80, top: 10, bottom: 30, width: 70, height: 20 })
+    } as unknown as Range;
 
     highlighter.state.activeMarkRanges = [
       { markId: 'm1', range: range, color: '#f1c40f' }
     ];
 
-    const mouseMoveEvt = new MouseEvent('mousemove', { bubbles: true, clientX: 20, clientY: 20 });
-    expect(() => document.dispatchEvent(mouseMoveEvt)).not.toThrow();
+    // Passive mousemove over highlight must NOT pop up the tooltip
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 20, clientY: 20 }));
+    expect(tooltip.style.display).toBe('none');
 
-    // 2. Pointerup event
-    const pointerUpEvt = new MouseEvent('pointerup', { bubbles: true });
-    expect(() => document.dispatchEvent(pointerUpEvt)).not.toThrow();
+    // Clicking on the highlight opens the compact pill for that mark
+    window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 20, clientY: 20 }));
+    expect(highlighter.state.hoveredMarkId).toBe('m1');
+    expect(tooltip.style.display).toBe('flex');
   });
 
   it('keeps tooltip visible in handleTextSelection when hoveredMarkId is set', () => {
@@ -369,9 +370,14 @@ describe('Highlighter Component', () => {
     highlighter.renderTooltipColors('hover_test', '#f1c40f');
 
     const tooltip = document.getElementById('algo-highlight-tooltip')!;
+    expect(tooltip.querySelector('.algo-delete-btn')).not.toBeNull();
+    const noteToggle = tooltip.querySelector('.algo-note-toggle-btn') as HTMLElement;
+    expect(noteToggle).not.toBeNull();
+    expect(tooltip.querySelector('.algo-category-select')).toBeNull();
+
+    noteToggle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(tooltip.querySelector('.algo-category-select')).not.toBeNull();
     expect(tooltip.querySelector('.algo-note-input')).not.toBeNull();
-    expect(tooltip.querySelector('.algo-delete-btn')).not.toBeNull();
   });
 
   it('hideTooltipTimer clears hoveredMarkId after timeout', () => {
@@ -448,19 +454,19 @@ describe('Highlighter Component', () => {
     (typeBtns[1] as HTMLElement).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await new Promise(resolve => setTimeout(resolve, 0));
     typeBtns = tooltip.querySelectorAll('.algo-type-btn');
-    expect(typeBtns[1].getAttribute('aria-checked')).toBe('true');
+    expect(typeBtns[1].getAttribute('aria-pressed')).toBe('true');
 
     // keydown Enter on first type button
     (typeBtns[0] as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await new Promise(resolve => setTimeout(resolve, 0));
     typeBtns = tooltip.querySelectorAll('.algo-type-btn');
-    expect(typeBtns[0].getAttribute('aria-checked')).toBe('true');
+    expect(typeBtns[0].getAttribute('aria-pressed')).toBe('true');
 
     // keydown Space on second type button
     (typeBtns[1] as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
     await new Promise(resolve => setTimeout(resolve, 0));
     typeBtns = tooltip.querySelectorAll('.algo-type-btn');
-    expect(typeBtns[1].getAttribute('aria-checked')).toBe('true');
+    expect(typeBtns[1].getAttribute('aria-pressed')).toBe('true');
   });
 
   it('triggers saveHighlight on swatch mousedown for new annotation', () => {
@@ -655,6 +661,12 @@ describe('Highlighter Component', () => {
 
     const tooltip = document.getElementById('algo-highlight-tooltip')!;
 
+    // Notes drawer is collapsed by default (progressive disclosure)
+    expect(tooltip.querySelector('.algo-note-section')).toBeNull();
+    const noteToggle = tooltip.querySelector('.algo-note-toggle-btn') as HTMLElement;
+    expect(noteToggle).not.toBeNull();
+    noteToggle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
     const categorySelect = tooltip.querySelector('.algo-category-select') as HTMLSelectElement;
     expect(categorySelect).not.toBeNull();
     categorySelect.value = 'Gotcha';
@@ -745,6 +757,9 @@ describe('Highlighter Component', () => {
     highlighter.renderTooltipColors('mark_link_anim', '#3498db');
 
     const tooltip = document.getElementById('algo-highlight-tooltip')!;
+    const noteToggle = tooltip.querySelector('.algo-note-toggle-btn') as HTMLElement;
+    noteToggle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
     const linkBtn = tooltip.querySelector('.algo-link-btn') as HTMLElement;
     linkBtn.click();
 
@@ -1244,13 +1259,13 @@ describe('Highlighter Component', () => {
       toJSON: () => ({})
     } as DOMRect);
 
-    // Near right edge: window.innerWidth (1024) - 320 - 15 = 689
+    // Near right edge: window.innerWidth (1024) - 320 - 8 = 696
     highlighter.positionTooltip(900, 100, 80);
-    expect(parseFloat(tooltip.style.left)).toBe(window.innerWidth - 320 - 15);
+    expect(parseFloat(tooltip.style.left)).toBe(window.innerWidth - 320 - 8);
 
-    // Near bottom edge: fallbackTop (300) - 120 - 10 = 170
+    // Near bottom edge: fallbackTop (300) - 120 - 8 = 172
     highlighter.positionTooltip(100, window.innerHeight - 50, 300);
-    expect(parseFloat(tooltip.style.top)).toBe(170);
+    expect(parseFloat(tooltip.style.top)).toBe(172);
     expect(highlighter.tooltipState.isCaretBottom).toBe(true);
   });
 
@@ -1283,57 +1298,65 @@ describe('Highlighter Component', () => {
     expect(setPayload.fsrsCards[0].approach).toContain('{{c1::monotonic stack}}');
   });
 
-  it('removeHighlighterUI() removes window pointerup, mousemove, and keyup listeners', () => {
+  it('removeHighlighterUI() removes window pointerup, keyup, keydown, and scroll listeners', () => {
     const winRemoveSpy = jest.spyOn(window, 'removeEventListener');
 
     highlighter.createHighlighterUI();
     highlighter.removeHighlighterUI();
 
     expect(winRemoveSpy).toHaveBeenCalledWith('pointerup', expect.any(Function), true);
-    expect(winRemoveSpy).toHaveBeenCalledWith('mousemove', expect.any(Function));
     expect(winRemoveSpy).toHaveBeenCalledWith('keyup', expect.any(Function));
+    expect(winRemoveSpy).toHaveBeenCalledWith('keydown', expect.any(Function));
+    expect(winRemoveSpy).toHaveBeenCalledWith('scroll', expect.any(Function));
   });
 
-  it('throttles mousemove getClientRects() via requestAnimationFrame and early-exits when activeMarkRanges is empty', () => {
-    const getClientRectsSpy = jest.fn(() => []);
-    const rafCallbacks: FrameRequestCallback[] = [];
-    const origRaf = window.requestAnimationFrame;
-    const origCancelRaf = window.cancelAnimationFrame;
+  it('dismisses visible tooltip on Escape key and on window scroll', () => {
+    highlighter.createHighlighterUI();
+    highlighter.renderTooltipColors(null, null);
+    const tooltip = document.getElementById('algo-highlight-tooltip')!;
+    expect(tooltip.style.display).toBe('flex');
 
-    window.requestAnimationFrame = jest.fn((cb: FrameRequestCallback) => {
-      rafCallbacks.push(cb);
-      return rafCallbacks.length;
-    }) as any;
-    window.cancelAnimationFrame = jest.fn() as any;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(tooltip.style.display).toBe('none');
 
-    try {
-      highlighter.createHighlighterUI();
+    highlighter.renderTooltipColors(null, null);
+    expect(tooltip.style.display).toBe('flex');
+    window.dispatchEvent(new Event('scroll'));
+    expect(tooltip.style.display).toBe('none');
+  });
 
-      // Early exit when activeMarkRanges is empty: no rAF scheduled
-      highlighter.state.activeMarkRanges = [];
-      for (let i = 0; i < 10; i++) {
-        window.dispatchEvent(new MouseEvent('mousemove', { clientX: 50, clientY: 50 }));
-      }
-      expect(rafCallbacks.length).toBe(0);
+  it('ignores text selection inside editable inputs and textareas', () => {
+    highlighter.createHighlighterUI();
+    const tooltip = document.getElementById('algo-highlight-tooltip')!;
+    const input = document.createElement('input');
+    input.value = 'editable text';
+    document.body.appendChild(input);
 
-      // With activeMarkRanges present: burst of 20 mousemoves schedules only 1 rAF
-      highlighter.state.activeMarkRanges = [
-        { markId: 'm1', color: '#f1c40f', range: { getClientRects: getClientRectsSpy } as any }
-      ];
-      for (let i = 0; i < 20; i++) {
-        window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + i, clientY: 100 }));
-      }
-      expect(rafCallbacks.length).toBe(1);
-      expect(getClientRectsSpy).not.toHaveBeenCalled();
+    const textNode = document.createTextNode('selected');
+    document.body.appendChild(textNode);
+    const range = document.createRange();
+    range.selectNodeContents(textNode);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
 
-      // Flushing the single rAF invokes getClientRects() once
-      rafCallbacks[0](16);
-      expect(getClientRectsSpy).toHaveBeenCalledTimes(1);
-    } finally {
-      window.requestAnimationFrame = origRaf;
-      window.cancelAnimationFrame = origCancelRaf;
-      highlighter.removeHighlighterUI();
-    }
+    input.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    expect(tooltip.style.display).toBe('none');
+    window.getSelection()?.removeAllRanges();
+  });
+
+  it('clamps tooltip inside viewport edges when near right or bottom boundary', () => {
+    highlighter.createHighlighterUI();
+    const tooltip = document.getElementById('algo-highlight-tooltip')!;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 400 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 300 });
+
+    tooltip.getBoundingClientRect = () => ({
+      width: 220, height: 36, left: 0, top: 0, right: 220, bottom: 36, x: 0, y: 0, toJSON: () => ({})
+    }) as DOMRect;
+
+    highlighter.positionTooltip(390, 290, 250);
+    expect(parseFloat(tooltip.style.left)).toBe(400 - 220 - 8);
+    expect(parseFloat(tooltip.style.top)).toBe(250 - 36 - 8);
   });
 
 });

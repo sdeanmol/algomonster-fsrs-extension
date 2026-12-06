@@ -30,16 +30,16 @@ describe('Highlighter Preact Tooltip Components', () => {
     });
 
     describe('HighlighterTypeSelector', () => {
-        it('renders radio buttons for highlight and underline', () => {
+        it('renders compact icon toggle buttons for highlight and underline', () => {
             const onSelectType = jest.fn();
             render(<HighlighterTypeSelector activeType="highlight" onSelectType={onSelectType} />, container);
 
             const buttons = container.querySelectorAll('.algo-type-btn');
             expect(buttons.length).toBe(2);
-            expect(buttons[0].textContent).toBe('Highlight');
-            expect(buttons[1].textContent).toBe('Underline');
-            expect(buttons[0].getAttribute('aria-checked')).toBe('true');
-            expect(buttons[1].getAttribute('aria-checked')).toBe('false');
+            expect(buttons[0].getAttribute('aria-label')).toBe('Highlight');
+            expect(buttons[1].getAttribute('aria-label')).toBe('Underline');
+            expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+            expect(buttons[1].getAttribute('aria-pressed')).toBe('false');
         });
 
         it('calls onSelectType when button is clicked or keyed', () => {
@@ -256,11 +256,11 @@ describe('Highlighter Preact Tooltip Components', () => {
             );
 
             const noteInput = container.querySelector('.algo-note-input') as HTMLInputElement;
-            expect(noteInput.placeholder).toContain('Rephrase in your own words');
+            expect(noteInput.getAttribute('aria-label')).toContain('Rephrase in your own words');
 
             const cueBtn = container.querySelector('.algo-cue-btn') as HTMLButtonElement;
             expect(cueBtn).not.toBeNull();
-            expect(cueBtn.textContent).toContain('Create Retrieval Cue');
+            expect(cueBtn.getAttribute('aria-label')).toBe('Create Retrieval Cue');
             cueBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             expect(onCreateRetrievalCue).toHaveBeenCalledTimes(1);
             expect(cueBtn.textContent).toContain('Cue Added');
@@ -333,6 +333,11 @@ describe('Highlighter Preact Tooltip Components', () => {
             expect(container.querySelector('.algo-type-selector')).toBeNull();
             expect(container.querySelector('#algo-color-picker')).not.toBeNull();
             expect(container.querySelector('.algo-delete-btn')).not.toBeNull();
+            expect(container.querySelector('.algo-note-section')).toBeNull();
+
+            const noteToggle = container.querySelector('.algo-note-toggle-btn') as HTMLElement;
+            expect(noteToggle).not.toBeNull();
+            noteToggle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
             expect(container.querySelector('.algo-note-section')).not.toBeNull();
         });
     });

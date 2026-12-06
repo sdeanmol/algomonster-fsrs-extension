@@ -123,61 +123,59 @@ export interface HighlighterTypeSelectorProps {
 export function HighlighterTypeSelector({ activeType = 'highlight', onSelectType }: HighlighterTypeSelectorProps): VNode {
     const [currentType, setCurrentType] = useState<string>(activeType);
 
+    useEffect(() => {
+        setCurrentType(activeType);
+    }, [activeType]);
+
     const handleSelect = (t: string) => {
         setCurrentType(t);
         onSelectType(t);
     };
 
-    const types = ['highlight', 'underline'];
+    const types: Array<{ id: 'highlight' | 'underline'; label: string }> = [
+        { id: 'highlight', label: 'Highlight' },
+        { id: 'underline', label: 'Underline' }
+    ];
 
     return (
         <div
             className="algo-type-selector"
-            role="radiogroup"
+            role="group"
             aria-label="Highlight Type"
-            style={{
-                display: 'flex',
-                width: '100%',
-                marginBottom: '12px',
-                borderRadius: '8px',
-                overflow: 'hidden',
-                border: '1px solid var(--w-border, #444)'
-            }}
         >
-            {types.map((t) => {
-                const isActive = t === currentType;
+            {types.map(({ id, label }) => {
+                const isActive = id === currentType;
                 return (
                     <button
-                        key={t}
+                        key={id}
                         type="button"
-                        className="algo-type-btn"
-                        role="radio"
-                        aria-checked={isActive ? 'true' : 'false'}
-                        tabIndex={isActive ? 0 : -1}
-                        style={{
-                            flex: '1',
-                            padding: '8px 0',
-                            fontSize: '12px',
-                            fontWeight: '500',
-                            cursor: 'pointer',
-                            border: 'none',
-                            outline: 'none',
-                            background: isActive ? 'var(--w-primary-container, #3498db)' : 'var(--w-bg-dark, #333)',
-                            color: isActive ? 'var(--w-on-primary-container, #fff)' : 'var(--w-text-med, #ccc)'
-                        }}
+                        className={`algo-type-btn${isActive ? ' active' : ''}`}
+                        aria-pressed={isActive ? 'true' : 'false'}
+                        aria-label={label}
+                        title={label}
                         onMouseDown={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            handleSelect(t);
+                            handleSelect(id);
                         }}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault();
-                                handleSelect(t);
+                                handleSelect(id);
                             }
                         }}
                     >
-                        {t.charAt(0).toUpperCase() + t.slice(1)}
+                        {id === 'highlight' ? (
+                            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="m9 11-6 6v3h9l3-3" />
+                                <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+                            </svg>
+                        ) : (
+                            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M6 4v6a6 6 0 0 0 12 0V4" />
+                                <line x1="4" y1="20" x2="20" y2="20" />
+                            </svg>
+                        )}
                     </button>
                 );
             })}
@@ -217,17 +215,17 @@ export function HighlighterSwatches({
     };
 
     return (
-        <Fragment>
+        <div className="algo-swatches-group" role="group" aria-label="Highlight colors">
             {paletteColors.map((color) => {
                 const isActive = color === currentColor;
                 return (
-                    <div
+                    <button
                         key={color}
+                        type="button"
                         className={`algo-color-swatch ${isActive ? 'active' : ''}`}
-                        role="button"
                         aria-label={`Highlight with color ${color}`}
+                        aria-pressed={isActive ? 'true' : 'false'}
                         title={`Color: ${color}`}
-                        tabIndex={0}
                         style={{ background: color }}
                         onMouseDown={(e) => {
                             e.preventDefault();
@@ -239,13 +237,13 @@ export function HighlighterSwatches({
             })}
 
             {/* Default Highlight Color Swatch */}
-            <div
+            <button
+                type="button"
                 className={`algo-color-swatch algo-default-swatch ${defaultHighlightColor === currentColor ? 'active' : ''}`}
                 id="algo-default-color-swatch"
-                role="button"
                 aria-label={`Highlight with default color ${defaultHighlightColor}`}
+                aria-pressed={defaultHighlightColor === currentColor ? 'true' : 'false'}
                 title={`Default Color: ${defaultHighlightColor}`}
-                tabIndex={0}
                 data-default-color={defaultHighlightColor}
                 style={{ background: defaultHighlightColor }}
                 onMouseDown={(e) => {
@@ -254,7 +252,7 @@ export function HighlighterSwatches({
                 }}
                 onKeyDown={(e) => handleSwatchKeyDown(e as unknown as KeyboardEvent, defaultHighlightColor)}
             />
-        </Fragment>
+        </div>
     );
 }
 
@@ -292,7 +290,7 @@ export function HighlighterColorPicker({
             type="color"
             id="algo-color-picker"
             aria-label="Custom highlight color"
-            title="Custom Color Picker"
+            title="Custom Color"
             value={colorValue}
             onPointerDown={handlePointerDown}
             onMouseDown={handlePointerDown}
@@ -321,11 +319,11 @@ export interface HighlighterDeleteButtonProps {
  */
 export function HighlighterDeleteButton({ onDelete }: HighlighterDeleteButtonProps): VNode {
     return (
-        <div
+        <button
+            type="button"
             className="algo-delete-btn"
-            role="button"
             aria-label="Delete Highlight"
-            tabIndex={0}
+            title="Delete Highlight"
             onMouseDown={(e) => {
                 e.preventDefault();
                 onDelete();
@@ -337,10 +335,10 @@ export function HighlighterDeleteButton({ onDelete }: HighlighterDeleteButtonPro
                 }
             }}
         >
-            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px' }}>
+            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" />
             </svg>
-        </div>
+        </button>
     );
 }
 
@@ -393,65 +391,57 @@ export function HighlighterNotesSection({
 
     return (
         <div className="algo-note-section">
-            <select
-                className="algo-category-select"
-                value={mark?.category || ''}
-                onChange={(e) => onSaveCategory((e.target as HTMLSelectElement).value)}
-            >
-                {categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                        {cat || 'No Category'}
-                    </option>
-                ))}
-            </select>
+            <div className="algo-note-row">
+                <select
+                    className="algo-category-select"
+                    aria-label="Highlight category"
+                    value={mark?.category || ''}
+                    onChange={(e) => onSaveCategory((e.target as HTMLSelectElement).value)}
+                >
+                    {categories.map((cat) => (
+                        <option key={cat} value={cat}>
+                            {cat || 'Tag'}
+                        </option>
+                    ))}
+                </select>
+
+                <button
+                    type="button"
+                    className={`algo-link-btn${isLinked ? ' is-done' : ''}`}
+                    title="Link Highlight to Card"
+                    aria-label="Link Highlight to Card"
+                    onClick={handleLinkClick}
+                >
+                    {isLinked ? '✓' : (
+                        <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                        </svg>
+                    )}
+                </button>
+
+                {onCreateRetrievalCue && (
+                    <button
+                        type="button"
+                        className={`algo-cue-btn${isCueCreated ? ' is-done' : ''}`}
+                        title="Create Retrieval Cue ({{c1::...}})"
+                        aria-label="Create Retrieval Cue"
+                        onClick={handleCreateCueClick}
+                    >
+                        {isCueCreated ? '✓ Cue Added' : '+ Cue'}
+                    </button>
+                )}
+            </div>
 
             <input
                 type="text"
                 className="algo-note-input"
-                placeholder="Rephrase in your own words / connect to a pattern..."
+                placeholder="Add a brief note or pattern..."
                 aria-label="Rephrase in your own words / connect to a pattern"
                 value={mark?.note || ''}
                 maxLength={200}
                 onInput={(e) => onSaveNote((e.target as HTMLInputElement).value)}
             />
-
-            <button
-                type="button"
-                className="algo-link-btn"
-                title="Link Highlight to Card"
-                aria-label="Link Highlight to Card"
-                onClick={handleLinkClick}
-                style={isLinked ? { color: '#2ecc71' } : undefined}
-            >
-                {isLinked ? '✓' : (
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px' }}>
-                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                    </svg>
-                )}
-            </button>
-
-            {onCreateRetrievalCue && (
-                <button
-                    type="button"
-                    className="algo-cue-btn"
-                    title="Create Retrieval Cue ({{c1::...}})"
-                    aria-label="Create Retrieval Cue"
-                    onClick={handleCreateCueClick}
-                    style={{
-                        fontSize: '11px',
-                        padding: '4px 8px',
-                        borderRadius: '6px',
-                        border: '1px solid var(--w-border, #444)',
-                        background: isCueCreated ? '#2ecc71' : 'var(--w-bg-dark, #2a2a2a)',
-                        color: isCueCreated ? '#fff' : 'var(--w-text-med, #ddd)',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap'
-                    }}
-                >
-                    {isCueCreated ? '✓ Cue Added' : 'Create Retrieval Cue'}
-                </button>
-            )}
         </div>
     );
 }
@@ -485,42 +475,48 @@ export interface HighlighterTooltipViewProps {
 }
 
 /**
- * Preact container view rendering all sub-components inside the floating tooltip.
+ * Preact container view rendering a compact floating toolbar pill with progressive disclosure.
  */
 export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNode {
     const isVisible = props.visible !== false;
+    const [notesOpen, setNotesOpen] = useState(false);
+
+    useEffect(() => {
+        if (!isVisible || !props.existingMarkId) {
+            setNotesOpen(false);
+        }
+    }, [isVisible, props.existingMarkId]);
+
+    const hasDrawer = Boolean(props.existingMarkId && notesOpen);
+    const hasNoteContent = Boolean(props.mark?.note || props.mark?.category);
     const tooltipStyle = `display: ${isVisible ? 'flex' : 'none'};${props.left !== undefined ? ` left: ${props.left}px;` : ''}${props.top !== undefined ? ` top: ${props.top}px;` : ''}${props.caretLeft !== undefined ? ` --tooltip-caret-left: ${props.caretLeft}px;` : ''} /* ${props.renderCount || 0} */;`;
     const classNames = [
         'algo-highlight-tooltip',
         props.isCaretBottom ? 'caret-bottom' : '',
-        props.theme === 'light' ? 'light-theme' : ''
+        props.theme === 'light' ? 'light-theme' : '',
+        hasDrawer ? 'has-drawer' : ''
     ].filter(Boolean).join(' ');
 
     return (
         <div
             id="algo-highlight-tooltip"
-            role="dialog"
-            aria-label="Highlighter Options"
+            role="toolbar"
+            aria-label="Highlight actions"
             className={classNames}
             style={tooltipStyle}
             data-picker-open={props.pickerOpen ? 'true' : undefined}
         >
-            {!props.existingMarkId && (
-                <HighlighterTypeSelector
-                    activeType={props.activeType}
-                    onSelectType={props.onSelectType}
-                />
-            )}
+            <div className="algo-tooltip-bar">
+                {!props.existingMarkId && (
+                    <Fragment>
+                        <HighlighterTypeSelector
+                            activeType={props.activeType}
+                            onSelectType={props.onSelectType}
+                        />
+                        <span className="algo-tooltip-divider" role="separator" aria-orientation="vertical" />
+                    </Fragment>
+                )}
 
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    width: '100%',
-                    flexWrap: 'wrap'
-                }}
-            >
                 <HighlighterSwatches
                     paletteColors={props.paletteColors}
                     defaultHighlightColor={props.defaultHighlightColor}
@@ -539,20 +535,49 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
 
                 {props.existingMarkId && (
                     <Fragment>
-                        <div className="algo-tooltip-divider" />
+                        <span className="algo-tooltip-divider" role="separator" aria-orientation="vertical" />
+                        <button
+                            type="button"
+                            className={`algo-tooltip-icon-btn algo-note-toggle-btn${notesOpen ? ' active' : ''}${hasNoteContent ? ' has-content' : ''}`}
+                            aria-label="Toggle note and retrieval cue"
+                            aria-expanded={notesOpen ? 'true' : 'false'}
+                            title="Note & Retrieval Cue"
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                safeFlushSync(() => {
+                                    setNotesOpen((prev) => !prev);
+                                });
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    safeFlushSync(() => {
+                                        setNotesOpen((prev) => !prev);
+                                    });
+                                }
+                            }}
+                        >
+                            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                            </svg>
+                        </button>
                         <HighlighterDeleteButton onDelete={props.onDelete} />
                     </Fragment>
                 )}
             </div>
 
-            {props.existingMarkId && (
-                <HighlighterNotesSection
-                    mark={props.mark}
-                    onSaveCategory={props.onSaveCategory}
-                    onSaveNote={props.onSaveNote}
-                    onLinkCard={props.onLinkCard}
-                    onCreateRetrievalCue={props.onCreateRetrievalCue}
-                />
+            {hasDrawer && (
+                <div className="algo-note-drawer">
+                    <HighlighterNotesSection
+                        mark={props.mark}
+                        onSaveCategory={props.onSaveCategory}
+                        onSaveNote={props.onSaveNote}
+                        onLinkCard={props.onLinkCard}
+                        onCreateRetrievalCue={props.onCreateRetrievalCue}
+                    />
+                </div>
             )}
         </div>
     );
@@ -577,10 +602,9 @@ export class Highlighter {
     /** Active annotation type ('highlight' or 'underline') for new marks. */
     activeType: string = 'highlight';
     private boundPointerUpHandler: ((e: MouseEvent) => void) | null = null;
-    private boundMouseMoveHandler: ((e: MouseEvent) => void) | null = null;
     private boundKeyUpHandler: ((e: KeyboardEvent) => void) | null = null;
-    private mouseMoveRafId: number | null = null;
-    private pendingMouseMoveEvent: { clientX: number; clientY: number; target: EventTarget | null } | null = null;
+    private boundKeyDownHandler: ((e: KeyboardEvent) => void) | null = null;
+    private boundScrollHandler: (() => void) | null = null;
     /** Declarative state governing tooltip visibility, position, theme, and content. */
     tooltipState: {
         visible: boolean;
@@ -690,23 +714,21 @@ export class Highlighter {
                 clearTimeout(this.state.hideTooltipTimer);
                 this.state.hideTooltipTimer = null;
             }
-            if (this.mouseMoveRafId !== null && typeof cancelAnimationFrame === 'function') {
-                cancelAnimationFrame(this.mouseMoveRafId);
-                this.mouseMoveRafId = null;
-            }
-            this.pendingMouseMoveEvent = null;
-
             if (this.boundPointerUpHandler) {
                 window.removeEventListener('pointerup', this.boundPointerUpHandler, true);
                 this.boundPointerUpHandler = null;
             }
-            if (this.boundMouseMoveHandler) {
-                window.removeEventListener('mousemove', this.boundMouseMoveHandler);
-                this.boundMouseMoveHandler = null;
-            }
             if (this.boundKeyUpHandler) {
                 window.removeEventListener('keyup', this.boundKeyUpHandler);
                 this.boundKeyUpHandler = null;
+            }
+            if (this.boundKeyDownHandler) {
+                window.removeEventListener('keydown', this.boundKeyDownHandler);
+                this.boundKeyDownHandler = null;
+            }
+            if (this.boundScrollHandler) {
+                window.removeEventListener('scroll', this.boundScrollHandler);
+                this.boundScrollHandler = null;
             }
             this.isHighlighterListenersBound = false;
 
@@ -721,15 +743,38 @@ export class Highlighter {
         }
     }
 
+    private isEditableTarget(target: EventTarget | null): boolean {
+        const el = target as HTMLElement | null;
+        if (!el || typeof el.closest !== 'function') return false;
+        if (el.closest('#algo-highlight-tooltip')) return false;
+        const tag = el.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        return Boolean(el.isContentEditable || el.closest('[contenteditable="true"]'));
+    }
+
+    private findMarkAtPoint(clientX: number, clientY: number): { markId: string; range: Range; color: string } | null {
+        if (!this.state.activeMarkRanges || this.state.activeMarkRanges.length === 0) return null;
+        for (const item of this.state.activeMarkRanges) {
+            const rects = item.range.getClientRects();
+            for (let i = 0; i < rects.length; i++) {
+                const r = rects[i];
+                if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+                    return item;
+                }
+            }
+        }
+        return null;
+    }
+
     /**
-     * Binds text selection triggers (pointerup), hover detection across active highlights (mousemove),
-     * and keyboard selection adjustments (keyup).
+     * Binds text selection triggers (pointerup), click-to-edit on existing highlights,
+     * keyboard selection/Escape dismissal, and scroll dismissal.
      * 
      * @returns {void}
      */
     bindEvents(): void {
         try {
-            // 1. Text Selection Logic (For NEW highlights)
+            // 1. Text Selection & Click-on-Mark Logic
             this.boundPointerUpHandler = (e: MouseEvent) => {
                 try {
                     if (currentActiveHighlighter !== this) return;
@@ -748,12 +793,29 @@ export class Highlighter {
                     const target = e.target as HTMLElement | null;
                     if (target && typeof target.closest === 'function' && (target.closest('#algo-highlight-tooltip') || target.closest('#algo-fsrs-container'))) return;
 
+                    if (this.isEditableTarget(target)) {
+                        this.state.hoveredMarkId = null;
+                        this.hideTooltip();
+                        return;
+                    }
+
                     const selection = window.getSelection();
 
                     if (!selection || selection.isCollapsed || selection.toString().trim() === '') {
-                        if (this.state.hoveredMarkId === null) {
-                            this.hideTooltip();
+                        const clickedMark = this.findMarkAtPoint(e.clientX, e.clientY);
+                        if (clickedMark) {
+                            this.state.hoveredMarkId = clickedMark.markId;
+                            this.renderTooltipColors(clickedMark.markId, clickedMark.color);
+                            const r = clickedMark.range.getBoundingClientRect();
+                            const anchorRight = r.width > 0 ? r.right : e.clientX;
+                            const anchorBottom = r.height > 0 ? r.bottom : e.clientY;
+                            const anchorTop = r.height > 0 ? r.top : e.clientY;
+                            this.positionTooltip(anchorRight + window.scrollX, anchorBottom + window.scrollY + 6, anchorTop + window.scrollY);
+                            return;
                         }
+
+                        this.state.hoveredMarkId = null;
+                        this.hideTooltip();
                         return;
                     }
 
@@ -779,7 +841,7 @@ export class Highlighter {
                     if (!lastRect) return;
 
                     this.renderTooltipColors(null, null);
-                    this.positionTooltip(lastRect.right + window.scrollX, lastRect.bottom + window.scrollY, lastRect.top + window.scrollY);
+                    this.positionTooltip(lastRect.right + window.scrollX, lastRect.bottom + window.scrollY + 6, lastRect.top + window.scrollY);
                 } catch (err) {
                     const errorMessage = err instanceof Error ? err.message : String(err);
                     Logger.error('Highlighter', `Error in pointerup event handler: ${errorMessage}`, { err });
@@ -787,107 +849,11 @@ export class Highlighter {
             };
             window.addEventListener('pointerup', this.boundPointerUpHandler, true);
 
-            // 2. Hover Detection Logic (For EXISTING highlights)
-            const processMouseMove = (evt: { clientX: number; clientY: number; target: EventTarget | null }) => {
-                try {
-                    if (currentActiveHighlighter !== this) return;
-                    const showPopup = this.state.extensionSettings?.showMarkerPopup !== false;
-                    if (!showPopup) return;
-
-                    const isPickerOpen = Boolean(this.state.isColorPickerOpen || this.tooltipState.pickerOpen);
-                    if (isPickerOpen) {
-                        if (this.state.hideTooltipTimer) {
-                            clearTimeout(this.state.hideTooltipTimer);
-                            this.state.hideTooltipTimer = null;
-                        }
-                        return;
-                    }
-
-                    const target = evt.target as HTMLElement | null;
-                    if (target && typeof target.closest === 'function' && (target.closest('#algo-highlight-tooltip') || target.closest('#algo-fsrs-container'))) {
-                        if (this.state.hideTooltipTimer) {
-                            clearTimeout(this.state.hideTooltipTimer);
-                            this.state.hideTooltipTimer = null;
-                        }
-                        return;
-                    }
-
-                    const selection = window.getSelection();
-                    if (selection && !selection.isCollapsed && selection.toString().trim() !== '') return;
-
-                    let foundMark: { markId: string; range: Range; color: string } | null = null;
-                    if (this.state.activeMarkRanges && this.state.activeMarkRanges.length > 0) {
-                        for (const item of this.state.activeMarkRanges) {
-                            const rects = item.range.getClientRects();
-                            for (let i = 0; i < rects.length; i++) {
-                                const r = rects[i];
-                                if (evt.clientX >= r.left - 5 && evt.clientX <= r.right + 5 && evt.clientY >= r.top - 5 && evt.clientY <= r.bottom + 5) {
-                                    foundMark = item;
-                                    break;
-                                }
-                            }
-                            if (foundMark) break;
-                        }
-                    }
-
-                    if (foundMark) {
-                        if (this.state.hideTooltipTimer) {
-                            clearTimeout(this.state.hideTooltipTimer);
-                            this.state.hideTooltipTimer = null;
-                        }
-
-                        if (this.state.hoveredMarkId !== foundMark.markId) {
-                            this.state.hoveredMarkId = foundMark.markId;
-                            this.renderTooltipColors(this.state.hoveredMarkId, foundMark.color);
-                            const r = foundMark.range.getBoundingClientRect();
-                            this.positionTooltip(evt.clientX + window.scrollX + 15, evt.clientY + window.scrollY, r.top + window.scrollY);
-                        }
-                    } else {
-                        if (this.state.hoveredMarkId !== null && !this.state.hideTooltipTimer) {
-                            this.state.hideTooltipTimer = setTimeout(() => {
-                                try {
-                                    this.state.hoveredMarkId = null;
-                                    this.hideTooltip();
-                                    this.state.hideTooltipTimer = null;
-                                } catch (timerErr) {
-                                    const errorMessage = timerErr instanceof Error ? timerErr.message : String(timerErr);
-                                    Logger.error('Highlighter', `Error in hide tooltip timer: ${errorMessage}`, { timerErr });
-                                }
-                            }, 400);
-                        }
-                    }
-                } catch (err) {
-                    const errorMessage = err instanceof Error ? err.message : String(err);
-                    Logger.error('Highlighter', `Error in mousemove event handler: ${errorMessage}`, { err });
-                }
-            };
-
-            this.boundMouseMoveHandler = (e: MouseEvent) => {
-                if (currentActiveHighlighter !== this) return;
-                if ((!this.state.activeMarkRanges || this.state.activeMarkRanges.length === 0) && this.state.hoveredMarkId === null) {
-                    return;
-                }
-                this.pendingMouseMoveEvent = { clientX: e.clientX, clientY: e.clientY, target: e.target };
-                if (this.mouseMoveRafId !== null) return;
-                if (typeof requestAnimationFrame === 'function') {
-                    this.mouseMoveRafId = requestAnimationFrame(() => {
-                        this.mouseMoveRafId = null;
-                        const evt = this.pendingMouseMoveEvent;
-                        this.pendingMouseMoveEvent = null;
-                        if (evt) processMouseMove(evt);
-                    });
-                } else {
-                    const evt = this.pendingMouseMoveEvent;
-                    this.pendingMouseMoveEvent = null;
-                    if (evt) processMouseMove(evt);
-                }
-            };
-            window.addEventListener('mousemove', this.boundMouseMoveHandler);
-
-            // Fallback for keyboard selection shifts
+            // 2. Keyboard selection shifts
             this.boundKeyUpHandler = (e: KeyboardEvent) => {
                 try {
                     if (currentActiveHighlighter !== this) return;
+                    if (this.isEditableTarget(e.target)) return;
                     if (e.key === 'Shift' || e.key.startsWith('Arrow')) {
                         this.handleTextSelection();
                     }
@@ -897,6 +863,43 @@ export class Highlighter {
                 }
             };
             window.addEventListener('keyup', this.boundKeyUpHandler);
+
+            // 3. Escape key dismissal
+            this.boundKeyDownHandler = (e: KeyboardEvent) => {
+                try {
+                    if (currentActiveHighlighter !== this) return;
+                    if (e.key === 'Escape' && this.tooltipState.visible) {
+                        this.state.hoveredMarkId = null;
+                        this.state.isColorPickerOpen = false;
+                        this.tooltipState.pickerOpen = false;
+                        this.hideTooltip();
+                    }
+                } catch (err) {
+                    const errorMessage = err instanceof Error ? err.message : String(err);
+                    Logger.error('Highlighter', `Error in keydown event handler: ${errorMessage}`, { err });
+                }
+            };
+            window.addEventListener('keydown', this.boundKeyDownHandler);
+
+            // 4. Scroll dismissal (unless picker or tooltip input is focused)
+            this.boundScrollHandler = () => {
+                try {
+                    if (currentActiveHighlighter !== this) return;
+                    if (!this.tooltipState.visible) return;
+                    const isPickerOpen = Boolean(this.state.isColorPickerOpen || this.tooltipState.pickerOpen);
+                    if (isPickerOpen) return;
+                    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+                    if (activeEl && typeof activeEl.closest === 'function' && activeEl.closest('#algo-highlight-tooltip')) {
+                        return;
+                    }
+                    this.state.hoveredMarkId = null;
+                    this.hideTooltip();
+                } catch (err) {
+                    const errorMessage = err instanceof Error ? err.message : String(err);
+                    Logger.error('Highlighter', `Error in scroll event handler: ${errorMessage}`, { err });
+                }
+            };
+            window.addEventListener('scroll', this.boundScrollHandler, { passive: true });
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Highlighter', `Error binding events: ${errorMessage}`, { err });
@@ -960,8 +963,8 @@ export class Highlighter {
         let x: number;
         let y: number;
         let fallback: number;
-        let width = 200;
-        let height = 40;
+        let width = 220;
+        let height = 36;
 
         if (typeof tooltipOrX === 'number') {
             x = tooltipOrX;
@@ -984,20 +987,21 @@ export class Highlighter {
             fallback = fallbackTop || 0;
         }
 
-        let left = x;
+        const margin = 8;
+        const minLeft = window.scrollX + margin;
+        const maxLeft = Math.max(minLeft, window.scrollX + window.innerWidth - width - margin);
+        let left = Math.min(Math.max(x, minLeft), maxLeft);
+
         let top = y;
         let isFlippedAbove = false;
 
-        if (left + width > window.scrollX + window.innerWidth) {
-            left = window.scrollX + window.innerWidth - width - 15;
-        }
-        if (left < window.scrollX + 5) left = window.scrollX + 5;
-
-        if (top + height > window.scrollY + window.innerHeight) {
-            top = fallback - height - 10;
+        if (top + height > window.scrollY + window.innerHeight - margin) {
+            top = fallback - height - margin;
             isFlippedAbove = true;
         }
-        if (top < window.scrollY + 5) top = window.scrollY + 5;
+        const minTop = window.scrollY + margin;
+        const maxTop = Math.max(minTop, window.scrollY + window.innerHeight - height - margin);
+        top = Math.min(Math.max(top, minTop), maxTop);
 
         const relativeX = x - left;
         const caretLeft = Math.min(Math.max(relativeX, 16), width - 16);
