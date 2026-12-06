@@ -222,7 +222,7 @@ export const TrackerFloatingLauncher: FunctionalComponent<TrackerFloatingLaunche
             onKeyDown={onKeyDown}
             onContextMenu={onContextMenu}
         >
-            <svg class="algo-launcher-svg" viewBox="0 0 24 24" style={{ width: '26px', height: '26px', stroke: 'currentColor', fill: 'none', strokeWidth: 2 }}>
+            <svg class="algo-launcher-svg" viewBox="0 0 24 24" style={{ width: '22px', height: '22px', stroke: 'currentColor', fill: 'none', strokeWidth: 2 }}>
                 <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-2.5 2.5C6 22 4 19.5 4 17c0-1.5 1-2.5 1-3.5 0-1-1-2-1-3.5 0-2.5 2-5 5.5-6z"></path>
                 <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 2.5 2.5C18 22 20 19.5 20 17c0-1.5-1-2.5-1-3.5 0-1 1-2 1-3.5 0-2.5-2-5-5.5-6z"></path>
                 <path d="M12 8h2M12 12h3M12 16h2M10 8h2M9 12h3M10 16h2"></path>
@@ -289,7 +289,7 @@ export interface TrackerNavBarProps {
 
 export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({ cards, activeCardId, tagRegistry = [], onSelectCard, onAddCard, onDeleteCard }) => {
     return (
-        <div id="fsrs-nav-bar" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: 'rgba(0,0,0,0.25)', borderBottom: '1px solid rgba(255,255,255,0.08)', overflowX: 'auto' }}>
+        <div id="fsrs-nav-bar" class="fsrs-nav-bar">
             {cards.map((c, idx) => {
                 const isActive = (c.id === activeCardId);
                 const tagNames = tagRegistry.length > 0 ? TagRegistry.hydrate(c.tags || [], tagRegistry) : (c.tags || []);
@@ -298,47 +298,13 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({ cards, 
                 return (
                     <div
                         key={c.id}
-                        class="fsrs-card-tab-pill"
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            background: isActive ? '#4CAF50' : 'rgba(255,255,255,0.1)',
-                            color: isActive ? '#fff' : '#ccc',
-                            borderRadius: '6px',
-                            padding: '4px 6px 4px 8px',
-                            maxWidth: '165px',
-                            boxSizing: 'border-box',
-                            overflow: 'hidden',
-                            flexShrink: 0
-                        }}
+                        class={`fsrs-card-tab-pill${isActive ? ' is-active' : ''}`}
                     >
                         <button
                             type="button"
                             class="fsrs-card-tab-btn"
                             data-card-id={c.id}
                             title={cardTitleText}
-                            style={{
-                                flex: '1 1 auto',
-                                minWidth: 0,
-                                background: 'transparent',
-                                color: 'inherit',
-                                fontWeight: isActive ? 'bold' : 'normal',
-                                border: 'none',
-                                padding: 0,
-                                fontSize: '11px',
-                                cursor: 'pointer',
-                                display: '-webkit-box',
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: 'vertical',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                maxHeight: '3em',
-                                wordBreak: 'break-word',
-                                whiteSpace: 'normal',
-                                textAlign: 'left',
-                                lineHeight: 1.3
-                            }}
                             onClick={() => onSelectCard && onSelectCard(c.id)}
                         >
                             {cardTitleText}
@@ -364,22 +330,10 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({ cards, 
                 );
             })}
             <button
-                class="fsrs-card-tab-btn"
+                type="button"
+                class={`fsrs-card-tab-btn fsrs-add-card-btn${activeCardId === '__new__' ? ' is-active' : ''}`}
                 data-card-id="__new__"
                 title="+ Add Card"
-                style={{
-                    background: activeCardId === '__new__' ? '#2196F3' : 'rgba(33,150,243,0.2)',
-                    color: activeCardId === '__new__' ? '#fff' : '#64b5f6',
-                    fontWeight: activeCardId === '__new__' ? 'bold' : 'normal',
-                    border: activeCardId === '__new__' ? 'none' : '1px dashed #2196F3',
-                    borderRadius: '4px',
-                    padding: '3px 8px',
-                    fontSize: '11px',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    flexShrink: 0
-                }}
                 onClick={onAddCard}
             >
                 + Add Card
@@ -484,9 +438,11 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     onSwitchToInterleaved
 }) => {
     const [showTriggerHint, setShowTriggerHint] = useState(false);
+    const [showLapseReasons, setShowLapseReasons] = useState(Boolean(selectedLapseReason));
 
     useEffect(() => {
         setShowTriggerHint(false);
+        setShowLapseReasons(false);
     }, [card.id]);
 
     const progressPct = total > 0 ? Math.round((index / total) * 100) : 0;
@@ -528,8 +484,9 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                 </div>
                 <button
                     id="fsrs-back-btn"
+                    type="button"
+                    class="fsrs-back-btn"
                     title="Go Back"
-                    style={{ background: 'none', border: 'none', color: 'var(--md-text-low)', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}
                     aria-label="Go Back"
                     onClick={onBack}
                 >
@@ -543,9 +500,9 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             <div class="fsrs-progress-bar">
                 <div class="fsrs-progress-fill" style={{ width: `${progressPct}%` }} />
             </div>
-            <div class="fsrs-review-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div class="fsrs-review-meta">
                 <span class="fsrs-progress-text">{index} of {total}</span>
-                <span class="fsrs-session-badge" style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)', color: 'var(--md-text-low, #aaa)' }}>
+                <span class="fsrs-session-badge">
                     {sessionLabel}
                 </span>
             </div>
@@ -553,21 +510,9 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                 <div
                     class="fsrs-massed-practice-banner"
                     role="status"
-                    style={{
-                        fontSize: '11px',
-                        padding: '8px 10px',
-                        margin: '6px 0',
-                        borderRadius: '6px',
-                        background: 'rgba(243, 156, 18, 0.14)',
-                        border: '1px solid rgba(243, 156, 18, 0.4)',
-                        color: '#f5b041',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '6px'
-                    }}
                 >
                     <span>Massed Practice Alert: You have reviewed &gt;{MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD} cards on the same topic in a row. Switching topics or taking a spacing break improves long-term discrimination.</span>
-                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                    <div class="fsrs-banner-actions">
                         {activeFilter && onSwitchToInterleaved ? (
                             <button
                                 type="button"
@@ -591,12 +536,12 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             ) : null}
             {hydratedTags.length > 0 ? (
                 hideTagsUntilReveal && !isAnswerShown ? (
-                    <div class="fsrs-blind-tags-hidden" style={{ fontSize: '11px', color: '#888', marginBottom: '8px', fontStyle: 'italic' }}>
+                    <div class="fsrs-blind-tags-hidden">
                         Blind Mode: Topic tags hidden until reveal
                     </div>
                 ) : (
-                    <div class="fsrs-review-tags" style={{ fontSize: '11px', color: '#888', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ stroke: '#888', width: '13px', height: '13px' }}>
+                    <div class="fsrs-review-tags">
+                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
                             <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                             <line x1="7" y1="7" x2="7.01" y2="7" />
                         </svg>
@@ -604,9 +549,9 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                     </div>
                 )
             ) : null}
-            <p style={{ marginBottom: '12px' }}>
-                <a href={card.problemUrl} target="_blank" style={{ color: '#4CAF50', textDecoration: 'none', fontWeight: 'bold', borderBottom: '1px solid #4CAF50', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ stroke: '#4CAF50', width: '13px', height: '13px' }}>
+            <p class="fsrs-problem-link-row">
+                <a href={card.problemUrl} target="_blank" rel="noopener noreferrer" class="fsrs-problem-link">
+                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
                         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                         <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                     </svg>
@@ -614,26 +559,27 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                 </a>
             </p>
             {!isAnswerShown ? (
-                <div class="fsrs-pre-reveal-section" style={{ marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div class="fsrs-pre-reveal-section">
                     {card.triggerCue ? (
                         <div class="fsrs-hint-container">
                             <button
                                 id="fsrs-hint-toggle-btn"
                                 type="button"
                                 class="fsrs-secondary-btn"
+                                aria-expanded={showTriggerHint}
                                 onClick={() => setShowTriggerHint(prev => !prev)}
                             >
                                 {showTriggerHint ? 'Hide Trigger Hint' : 'Show Trigger Hint'}
                             </button>
                             {showTriggerHint ? (
-                                <div class="fsrs-hint-box" style={{ marginTop: '6px', padding: '6px 8px', fontSize: '12px', borderRadius: '4px', background: 'rgba(52, 152, 219, 0.12)', border: '1px solid rgba(52, 152, 219, 0.3)' }}>
+                                <div class="fsrs-hint-box">
                                     <strong>Trigger Cue:</strong> {card.triggerCue}
                                 </div>
                             ) : null}
                         </div>
                     ) : null}
-                    <div class="fsrs-confidence-selector" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '11px', color: 'var(--md-text-low, #aaa)' }}>Confidence:</span>
+                    <div class="fsrs-confidence-selector">
+                        <span class="fsrs-inline-label">Confidence:</span>
                         {confidenceLevels.map(c => {
                             const active = preConfidence === c.level;
                             return (
@@ -641,14 +587,8 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                                     key={c.level}
                                     type="button"
                                     data-confidence={String(c.level)}
-                                    class={`fsrs-secondary-btn ${active ? 'fsrs-confidence-active' : ''}`}
+                                    class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-confidence-active' : ''}`}
                                     aria-pressed={active}
-                                    style={{
-                                        fontSize: '11px',
-                                        padding: '3px 7px',
-                                        border: active ? '1px solid #3498db' : undefined,
-                                        background: active ? 'rgba(52, 152, 219, 0.25)' : undefined
-                                    }}
                                     onClick={() => onPreConfidenceChange && onPreConfidenceChange(active ? null : c.level)}
                                 >
                                     {c.label}
@@ -658,16 +598,15 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                     </div>
                     {requireGeneration ? (
                         <div class="fsrs-recall-gate">
-                            <label htmlFor="fsrs-recall-attempt" style={{ display: 'block', fontSize: '11px', marginBottom: '4px', color: 'var(--md-text-low, #aaa)' }}>
+                            <label htmlFor="fsrs-recall-attempt" class="fsrs-field-label">
                                 Your Recall Attempt:
                             </label>
                             <textarea
                                 id="fsrs-recall-attempt"
-                                class="fsrs-textarea"
+                                class="fsrs-textarea fsrs-recall-textarea"
                                 placeholder="Outline your approach, key invariant, and Big-O before revealing..."
                                 value={recallAttempt}
                                 onInput={(e) => onRecallAttemptChange && onRecallAttemptChange((e.currentTarget as HTMLTextAreaElement).value)}
-                                style={{ minHeight: '64px' }}
                             />
                         </div>
                     ) : null}
@@ -675,37 +614,37 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             ) : null}
             <div id="fsrs-approach-answer" style={{ display: isAnswerShown ? 'block' : 'none' }}>
                 {card.plainSummary ? (
-                    <div class="fsrs-plain-summary-box" style={{ padding: '8px 10px', marginBottom: '8px', borderRadius: '6px', background: 'rgba(46, 204, 113, 0.12)', border: '1px solid rgba(46, 204, 113, 0.35)', fontSize: '12px' }}>
+                    <div class="fsrs-plain-summary-box">
                         <strong>Core Idea:</strong> {card.plainSummary}
                     </div>
                 ) : null}
                 {(card.timeComplexity || card.spaceComplexity) ? (
-                    <div class="fsrs-complexity-badges" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                    <div class="fsrs-complexity-badges">
                         {card.timeComplexity ? (
-                            <span class="fsrs-complexity-badge" style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)' }}>
+                            <span class="fsrs-complexity-badge">
                                 Time: {card.timeComplexity}
                             </span>
                         ) : null}
                         {card.spaceComplexity ? (
-                            <span class="fsrs-complexity-badge" style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)' }}>
+                            <span class="fsrs-complexity-badge">
                                 Space: {card.spaceComplexity}
                             </span>
                         ) : null}
                     </div>
                 ) : null}
                 {(card.triggerCue || card.mentalModel) ? (
-                    <div class="fsrs-mental-model-box" style={{ fontSize: '12px', padding: '6px 8px', marginBottom: '8px', borderRadius: '4px', background: 'rgba(255,255,255,0.05)' }}>
+                    <div class="fsrs-mental-model-box">
                         {card.triggerCue ? <div><strong>Trigger:</strong> {card.triggerCue}</div> : null}
                         {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
                     </div>
                 ) : null}
                 {requireGeneration && recallAttempt.trim() ? (
-                    <div class="fsrs-recall-comparison" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                        <div class="fsrs-recall-attempt-box" style={{ padding: '8px', borderRadius: '6px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', fontSize: '12px' }}>
+                    <div class="fsrs-recall-comparison">
+                        <div class="fsrs-recall-attempt-box">
                             <strong>Your Recall Attempt:</strong>
-                            <div style={{ whiteSpace: 'pre-wrap', marginTop: '4px' }}>{recallAttempt}</div>
+                            <div class="fsrs-recall-attempt-text">{recallAttempt}</div>
                         </div>
-                        <div class="fsrs-markdown" style={{ padding: '8px', borderRadius: '6px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                        <div class="fsrs-markdown fsrs-recall-approach-box">
                             <strong>Your Approach:</strong>
                             <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
                         </div>
@@ -717,9 +656,9 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                     </div>
                 )}
                 {confusableCards.length > 0 ? (
-                    <div class="fsrs-confusable-comparison" style={{ marginTop: '8px', marginBottom: '8px', padding: '8px', borderRadius: '6px', background: 'rgba(155, 89, 182, 0.12)', border: '1px solid rgba(155, 89, 182, 0.35)', fontSize: '12px' }}>
+                    <div class="fsrs-confusable-comparison">
                         <strong>Compare with Counterpart (Why this instead?):</strong>
-                        <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
+                        <ul class="fsrs-confusable-list">
                             {confusableCards.map(cc => (
                                 <li key={cc.id}>
                                     <strong>{cc.problemTitle}</strong>
@@ -729,45 +668,51 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         </ul>
                     </div>
                 ) : null}
-                <div class="fsrs-lapse-reasons" style={{ marginTop: '8px', marginBottom: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--md-text-low, #aaa)' }}>Lapse reason (if Again/Hard):</span>
-                    {LAPSE_REASONS.map(reason => {
-                        const active = selectedLapseReason === reason.id;
-                        return (
-                            <button
-                                key={reason.id}
-                                type="button"
-                                data-lapse-reason={reason.id}
-                                class={`fsrs-secondary-btn ${active ? 'fsrs-lapse-chip-active' : ''}`}
-                                aria-pressed={active}
-                                style={{
-                                    fontSize: '10px',
-                                    padding: '2px 6px',
-                                    border: active ? '1px solid #e74c3c' : undefined,
-                                    background: active ? 'rgba(231, 76, 60, 0.25)' : undefined
-                                }}
-                                onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
-                            >
-                                {reason.label}
-                            </button>
-                        );
-                    })}
+                <div class="fsrs-lapse-disclosure">
+                    <button
+                        type="button"
+                        class="fsrs-lapse-toggle-btn"
+                        aria-expanded={showLapseReasons}
+                        onClick={() => setShowLapseReasons(prev => !prev)}
+                    >
+                        <span>Lapse reason (if Again/Hard){selectedLapseReason ? ` · ${LAPSE_REASONS.find(r => r.id === selectedLapseReason)?.label || selectedLapseReason}` : ''}</span>
+                        <span aria-hidden="true">{showLapseReasons ? '▾' : '▸'}</span>
+                    </button>
+                    {showLapseReasons ? (
+                        <div class="fsrs-lapse-reasons">
+                            {LAPSE_REASONS.map(reason => {
+                                const active = selectedLapseReason === reason.id;
+                                return (
+                                    <button
+                                        key={reason.id}
+                                        type="button"
+                                        data-lapse-reason={reason.id}
+                                        class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-lapse-chip-active' : ''}`}
+                                        aria-pressed={active}
+                                        onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
+                                    >
+                                        {reason.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    ) : null}
                 </div>
                 <div class="fsrs-rating-buttons">
                     <div class="fsrs-rating-btn-wrapper">
-                        <button data-rating="1" title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" style={{ background: '#e74c3c' }} onClick={() => onRate && onRate(1)}>Again</button>
+                        <button type="button" class="fsrs-btn-again" data-rating="1" title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" onClick={() => onRate && onRate(1)}>Again</button>
                         <kbd class="fsrs-kbd-hint">1</kbd>
                     </div>
                     <div class="fsrs-rating-btn-wrapper">
-                        <button data-rating="2" title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" style={{ background: '#e67e22' }} onClick={() => onRate && onRate(2)}>Hard</button>
+                        <button type="button" class="fsrs-btn-hard" data-rating="2" title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" onClick={() => onRate && onRate(2)}>Hard</button>
                         <kbd class="fsrs-kbd-hint">2</kbd>
                     </div>
                     <div class="fsrs-rating-btn-wrapper">
-                        <button data-rating="3" title="Remembered cleanly (Shortcut: 3)" style={{ background: '#2ecc71' }} onClick={() => onRate && onRate(3)}>Good</button>
+                        <button type="button" class="fsrs-btn-good" data-rating="3" title="Remembered cleanly (Shortcut: 3)" onClick={() => onRate && onRate(3)}>Good</button>
                         <kbd class="fsrs-kbd-hint">3</kbd>
                     </div>
                     <div class="fsrs-rating-btn-wrapper">
-                        <button data-rating="4" title="Instant recall (Shortcut: 4)" style={{ background: '#3498db' }} onClick={() => onRate && onRate(4)}>Easy</button>
+                        <button type="button" class="fsrs-btn-easy" data-rating="4" title="Instant recall (Shortcut: 4)" onClick={() => onRate && onRate(4)}>Easy</button>
                         <kbd class="fsrs-kbd-hint">4</kbd>
                     </div>
                 </div>
@@ -814,9 +759,9 @@ export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
 
     return (
         <div class="fsrs-tag-picker">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <h4 style={{ margin: 0, fontSize: '13px' }}>Select Topics to Review</h4>
-                <button id="fsrs-picker-back-btn" title="Go Back" style={{ background: 'none', border: 'none', color: 'var(--md-text-low)', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }} aria-label="Go Back" onClick={onBack}>
+            <div class="fsrs-tag-picker-header">
+                <h4>Select Topics to Review</h4>
+                <button id="fsrs-picker-back-btn" type="button" class="fsrs-back-btn" title="Go Back" aria-label="Go Back" onClick={onBack}>
                     <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
                         <line x1="19" y1="12" x2="5" y2="12" />
                         <polyline points="12 19 5 12 12 5" />
@@ -850,15 +795,6 @@ export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
                 <div
                     class="fsrs-blocked-warning"
                     role="note"
-                    style={{
-                        marginTop: '10px',
-                        padding: '8px',
-                        fontSize: '11px',
-                        borderRadius: '6px',
-                        background: 'rgba(243, 156, 18, 0.12)',
-                        border: '1px solid rgba(243, 156, 18, 0.35)',
-                        color: '#f5b041'
-                    }}
                 >
                     Tip: Single-topic drills feel smoother but build weaker pattern discrimination. Consider &quot;All Topics&quot; for interleaved practice.
                 </div>
@@ -1643,13 +1579,9 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 />
                 <div
                     id="fsrs-empty-url-hint"
+                    class="fsrs-empty-url-hint"
                     style={{
-                        display: urlCards.length === 0 ? 'block' : 'none',
-                        padding: '6px 12px',
-                        fontSize: '11px',
-                        color: 'var(--md-text-low, #888)',
-                        background: 'rgba(255,255,255,0.04)',
-                        borderBottom: '1px solid rgba(255,255,255,0.06)'
+                        display: urlCards.length === 0 ? 'block' : 'none'
                     }}
                 >
                     No cards tracked for this problem yet. Add your initial approach notes below to start!
@@ -1718,12 +1650,6 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 <span
                                     id="fsrs-draft-indicator"
                                     class="fsrs-draft-indicator"
-                                    style={{
-                                        fontSize: '10px',
-                                        color: 'var(--md-text-low, #999)',
-                                        fontStyle: 'italic',
-                                        marginLeft: '6px'
-                                    }}
                                 >
                                     Saved as draft (included in backups, not yet an FSRS card)
                                 </span>

@@ -43,7 +43,7 @@ export const NotificationToast: FunctionalComponent<NotificationToastProps> = ({
     const reviewSvg = h('svg', {
         class: 'svg-icon',
         viewBox: '0 0 24 24',
-        style: { stroke: 'var(--md-primary)', width: '18px', height: '18px' }
+        style: { stroke: 'var(--w-primary)', width: '16px', height: '16px' }
     }, [
         h('path', { d: 'M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-2.5 2.5C6 22 4 19.5 4 17c0-1.5 1-2.5 1-3.5 0-1-1-2-1-3.5 0-2.5 2-5 5.5-6z' }),
         h('path', { d: 'M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 2.5 2.5C18 22 20 19.5 20 17c0-1.5-1-2.5-1-3.5 0-1 1-2 1-3.5 0-2.5-2-5-5.5-6z' }),
@@ -53,7 +53,7 @@ export const NotificationToast: FunctionalComponent<NotificationToastProps> = ({
     const alertSvg = h('svg', {
         class: 'svg-icon',
         viewBox: '0 0 24 24',
-        style: { stroke: 'var(--md-primary)', width: '18px', height: '18px' }
+        style: { stroke: 'var(--w-primary)', width: '16px', height: '16px' }
     }, [
         h('path', { d: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9' }),
         h('path', { d: 'M13.73 21a2 2 0 0 1-3.46 0' })
@@ -67,6 +67,7 @@ export const NotificationToast: FunctionalComponent<NotificationToastProps> = ({
             ]),
             h('button', {
                 id: 'algo-notif-btn-close',
+                type: 'button',
                 class: 'algo-notif-close',
                 'aria-label': 'Close',
                 title: 'Close',
