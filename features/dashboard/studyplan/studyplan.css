@@ -48,8 +48,8 @@ h1 {
 .setup-panel {
     background: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 16px;
-    padding: 32px;
+    border-radius: var(--radius-md, 12px);
+    padding: 24px;
     box-shadow: var(--shadow-1);
 }
 
@@ -114,10 +114,11 @@ h1 {
 }
 
 .preview-stat-value {
-    font-size: 28px;
-    font-weight: 800;
+    font-size: 26px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--md-primary);
-    letter-spacing: -0.5px;
+    letter-spacing: -0.02em;
 }
 
 .preview-stat-label {
@@ -141,8 +142,8 @@ h1 {
 .active-panel {
     background: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 16px;
-    padding: 32px;
+    border-radius: var(--radius-md, 12px);
+    padding: 24px;
     box-shadow: var(--shadow-1);
 }
 
@@ -195,9 +196,10 @@ h1 {
 
 .countdown-days {
     font-size: 36px;
-    font-weight: 800;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--md-text-high);
-    letter-spacing: -1px;
+    letter-spacing: -0.03em;
 }
 
 .countdown-label {
@@ -236,7 +238,8 @@ h1 {
 
 .countdown-stat-value {
     font-size: 20px;
-    font-weight: 800;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--md-text-high);
 }
 
@@ -383,8 +386,8 @@ tr.past-row td {
 .roadmap-panel {
     background: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 16px;
-    padding: 32px;
+    border-radius: var(--radius-md, 12px);
+    padding: 24px;
     margin-top: 24px;
     box-shadow: var(--shadow-1);
 }
@@ -510,6 +513,16 @@ tr.past-row td {
 .prereq-warning {
     font-size: 12px;
     color: var(--md-warning);
+}
+
+:root.light-theme .prereq-warning {
+    color: #b06000;
+}
+
+.topic-tag-toggle-btn:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
 }
 
 /* R10.4 Reduced Motion Mode */

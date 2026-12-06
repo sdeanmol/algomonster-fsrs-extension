@@ -218,12 +218,6 @@ export function EditorHeader({
                     <span
                         id="editor-draft-indicator"
                         className="draft-indicator"
-                        style={{
-                            fontSize: '11px',
-                            color: 'var(--md-text-low, #999)',
-                            fontStyle: 'italic',
-                            marginLeft: '8px'
-                        }}
                     >
                         Unsaved Draft (included in backups • not yet an FSRS card)
                     </span>
@@ -430,14 +424,6 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                         id="leech-remediation-banner"
                         className="leech-remediation-banner"
                         role="status"
-                        style={{
-                            padding: '10px 12px',
-                            marginBottom: '10px',
-                            borderRadius: '6px',
-                            background: 'rgba(231, 76, 60, 0.12)',
-                            border: '1px solid rgba(231, 76, 60, 0.35)',
-                            fontSize: '12px'
-                        }}
                     >
                         <strong>Leech Remediation ({props.leechInfo.lapses} lapses):</strong>{' '}
                         Refine the Recognition Trigger, Mental Model, and Plain-English Core Idea below to break the lapse cycle.
@@ -456,199 +442,183 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                     scInputRef={props.scInputRef}
                 />
 
-                <div className="cognitive-fields" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
-                    <div className="cognitive-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                        <div>
-                            <label htmlFor="trigger-cue-input" style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>
-                                Recognition Trigger:
-                            </label>
-                            <input
-                                type="text"
-                                id="trigger-cue-input"
-                                className="input-field"
-                                placeholder="When you see X constraint/signal..."
-                                value={props.triggerCue ?? ''}
-                                onInput={(e) => props.onTriggerCueChange && props.onTriggerCueChange((e.target as HTMLInputElement).value)}
-                            />
+                <details className="cognitive-disclosure" open>
+                    <summary className="cognitive-disclosure-summary">
+                        <span>Cognitive &amp; Recall Cues</span>
+                        <span className="cognitive-disclosure-chevron" aria-hidden="true">▸</span>
+                    </summary>
+                    <div className="cognitive-fields">
+                        <div className="cognitive-field-row">
+                            <div>
+                                <label htmlFor="trigger-cue-input" className="cognitive-field-label">
+                                    Recognition Trigger:
+                                </label>
+                                <input
+                                    type="text"
+                                    id="trigger-cue-input"
+                                    className="input-field"
+                                    placeholder="When you see X constraint/signal..."
+                                    value={props.triggerCue ?? ''}
+                                    onInput={(e) => props.onTriggerCueChange && props.onTriggerCueChange((e.target as HTMLInputElement).value)}
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="mental-model-input" className="cognitive-field-label">
+                                    Mental Model / Invariant:
+                                </label>
+                                <input
+                                    type="text"
+                                    id="mental-model-input"
+                                    className="input-field"
+                                    placeholder="Apply Y pattern / core invariant..."
+                                    value={props.mentalModel ?? ''}
+                                    onInput={(e) => props.onMentalModelChange && props.onMentalModelChange((e.target as HTMLInputElement).value)}
+                                />
+                            </div>
                         </div>
-                        <div>
-                            <label htmlFor="mental-model-input" style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>
-                                Mental Model / Invariant:
-                            </label>
-                            <input
-                                type="text"
-                                id="mental-model-input"
-                                className="input-field"
-                                placeholder="Apply Y pattern / core invariant..."
-                                value={props.mentalModel ?? ''}
-                                onInput={(e) => props.onMentalModelChange && props.onMentalModelChange((e.target as HTMLInputElement).value)}
-                            />
-                        </div>
-                    </div>
 
-                    <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                            <label htmlFor="plain-summary-input" style={{ fontSize: '12px' }}>
-                                1-Sentence Core Idea (Feynman Check Plain English):
+                        <div>
+                            <div className="plain-summary-header">
+                                <label htmlFor="plain-summary-input" className="cognitive-field-label" style={{ marginBottom: 0 }}>
+                                    1-Sentence Core Idea (Feynman Check Plain English):
+                                </label>
+                                <span
+                                    id="plain-summary-counter"
+                                    className={`plain-summary-counter ${plainSummary.length > 280 ? 'over-limit' : ''}`}
+                                >
+                                    {plainSummary.length}/280
+                                </span>
+                            </div>
+                            <input
+                                type="text"
+                                id="plain-summary-input"
+                                className="input-field"
+                                placeholder="Explain the core insight in 1 plain-English sentence without code syntax..."
+                                value={plainSummary}
+                                onInput={(e) => props.onPlainSummaryChange && props.onPlainSummaryChange((e.target as HTMLInputElement).value)}
+                            />
+                        </div>
+
+                        <div className="confusable-cards-section">
+                            <label htmlFor="confusable-search-input" className="cognitive-field-label" style={{ marginBottom: 0 }}>
+                                Confusable Counterparts:
                             </label>
-                            <span
-                                id="plain-summary-counter"
-                                style={{
-                                    fontSize: '11px',
-                                    color: plainSummary.length > 280 ? '#e74c3c' : 'var(--md-text-low, #888)'
+                            {confusableIds.length > 0 ? (
+                                <div className="confusable-chips">
+                                    {confusableIds.map(cid => {
+                                        const match = availableCards.find(c => c.id === cid);
+                                        const label = match ? match.problemTitle : `Deleted Card (${cid})`;
+                                        return (
+                                            <span
+                                                key={cid}
+                                                className="confusable-chip"
+                                                data-confusable-id={cid}
+                                            >
+                                                <span>{label}</span>
+                                                <button
+                                                    type="button"
+                                                    className="confusable-chip-remove"
+                                                    aria-label={`Remove ${label}`}
+                                                    onClick={() => props.onRemoveConfusableCard && props.onRemoveConfusableCard(cid)}
+                                                >
+                                                    ×
+                                                </button>
+                                            </span>
+                                        );
+                                    })}
+                                </div>
+                            ) : null}
+                            <input
+                                type="text"
+                                id="confusable-search-input"
+                                className="input-field"
+                                placeholder="Search cards to link as confusable counterpart..."
+                                value={confusableQuery}
+                                onInput={(e) => {
+                                    const val = (e.target as HTMLInputElement).value;
+                                    safeFlushSync(() => setConfusableQuery(val));
                                 }}
-                            >
-                                {plainSummary.length}/280
-                            </span>
-                        </div>
-                        <input
-                            type="text"
-                            id="plain-summary-input"
-                            className="input-field"
-                            placeholder="Explain the core insight in 1 plain-English sentence without code syntax..."
-                            value={plainSummary}
-                            onInput={(e) => props.onPlainSummaryChange && props.onPlainSummaryChange((e.target as HTMLInputElement).value)}
-                        />
-                    </div>
-
-                    <div className="confusable-cards-section" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label htmlFor="confusable-search-input" style={{ fontSize: '12px' }}>
-                            Confusable Counterparts:
-                        </label>
-                        {confusableIds.length > 0 ? (
-                            <div className="confusable-chips" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                                {confusableIds.map(cid => {
-                                    const match = availableCards.find(c => c.id === cid);
-                                    const label = match ? match.problemTitle : `Deleted Card (${cid})`;
-                                    return (
-                                        <span
-                                            key={cid}
-                                            className="confusable-chip"
-                                            data-confusable-id={cid}
-                                            style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: '4px',
-                                                padding: '2px 8px',
-                                                borderRadius: '12px',
-                                                fontSize: '11px',
-                                                background: 'rgba(155, 89, 182, 0.2)',
-                                                border: '1px solid rgba(155, 89, 182, 0.4)'
+                            />
+                            {matchingCards.length > 0 ? (
+                                <div className="confusable-search-results">
+                                    {matchingCards.map(c => (
+                                        <button
+                                            key={c.id}
+                                            type="button"
+                                            className="btn btn-secondary btn-sm"
+                                            data-link-card-id={c.id}
+                                            onClick={() => {
+                                                props.onAddConfusableCard && props.onAddConfusableCard(c.id);
+                                                setConfusableQuery('');
                                             }}
                                         >
-                                            <span>{label}</span>
-                                            <button
-                                                type="button"
-                                                aria-label={`Remove ${label}`}
-                                                onClick={() => props.onRemoveConfusableCard && props.onRemoveConfusableCard(cid)}
-                                                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '0 2px' }}
-                                            >
-                                                ×
-                                            </button>
-                                        </span>
-                                    );
-                                })}
-                            </div>
-                        ) : null}
-                        <input
-                            type="text"
-                            id="confusable-search-input"
-                            className="input-field"
-                            placeholder="Search cards to link as confusable counterpart..."
-                            value={confusableQuery}
-                            onInput={(e) => {
-                                const val = (e.target as HTMLInputElement).value;
-                                safeFlushSync(() => setConfusableQuery(val));
-                            }}
-                        />
-                        {matchingCards.length > 0 ? (
-                            <div className="confusable-search-results" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                                {matchingCards.map(c => (
-                                    <button
-                                        key={c.id}
-                                        type="button"
-                                        className="btn btn-secondary btn-sm"
-                                        data-link-card-id={c.id}
-                                        onClick={() => {
-                                            props.onAddConfusableCard && props.onAddConfusableCard(c.id);
-                                            setConfusableQuery('');
-                                        }}
-                                    >
-                                        + Link {c.problemTitle}
-                                    </button>
-                                ))}
-                            </div>
-                        ) : null}
+                                            + Link {c.problemTitle}
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : null}
+                        </div>
                     </div>
-                </div>
+                </details>
 
-                <div className="editor-toolbar" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px' }}>
-                    <button
-                        type="button"
-                        id="insert-template-btn"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => props.onInsertTemplate && props.onInsertTemplate()}
-                    >
-                        Insert Structured Template
-                    </button>
-                    <button
-                        type="button"
-                        id="thinking-prompts-toggle-btn"
-                        className="btn btn-secondary btn-sm"
-                        aria-expanded={isPromptsOpen}
-                        onClick={() => safeFlushSync(() => setIsPromptsOpen(prev => !prev))}
-                    >
-                        Thinking Prompts {isPromptsOpen ? '▾' : '▸'}
-                    </button>
-                </div>
-
-                {isPromptsOpen ? (
-                    <div
-                        id="thinking-prompts-drawer"
-                        className="thinking-prompts-drawer"
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                            gap: '8px',
-                            padding: '10px',
-                            marginBottom: '10px',
-                            borderRadius: '6px',
-                            background: 'rgba(255,255,255,0.04)',
-                            border: '1px solid rgba(255,255,255,0.1)'
-                        }}
-                    >
-                        {THINKING_PROMPTS.map(item => (
-                            <button
-                                key={item.id}
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                data-thinking-prompt={item.id}
-                                style={{ textAlign: 'left', whiteSpace: 'normal', padding: '6px 8px' }}
-                                onClick={() => props.onInsertThinkingPrompt && props.onInsertThinkingPrompt(item.title, item.prompt)}
-                            >
-                                <strong>{item.title}:</strong> {item.prompt}
-                            </button>
-                        ))}
+                <div className="editor-surface-card">
+                    <div className="editor-toolbar">
+                        <button
+                            type="button"
+                            id="insert-template-btn"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => props.onInsertTemplate && props.onInsertTemplate()}
+                        >
+                            Insert Structured Template
+                        </button>
+                        <button
+                            type="button"
+                            id="thinking-prompts-toggle-btn"
+                            className="btn btn-secondary btn-sm"
+                            aria-expanded={isPromptsOpen}
+                            onClick={() => safeFlushSync(() => setIsPromptsOpen(prev => !prev))}
+                        >
+                            Thinking Prompts {isPromptsOpen ? '▾' : '▸'}
+                        </button>
                     </div>
-                ) : null}
 
-                <textarea
-                    ref={props.textareaRef}
-                    id="editor-textarea"
-                    className="fullscreen-textarea"
-                    placeholder="How did you solve this pattern? Jot down your key insights, complexity analysis, approach steps...
+                    {isPromptsOpen ? (
+                        <div
+                            id="thinking-prompts-drawer"
+                            className="thinking-prompts-drawer"
+                        >
+                            {THINKING_PROMPTS.map(item => (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    className="btn btn-secondary btn-sm thinking-prompt-btn"
+                                    data-thinking-prompt={item.id}
+                                    onClick={() => props.onInsertThinkingPrompt && props.onInsertThinkingPrompt(item.title, item.prompt)}
+                                >
+                                    <strong>{item.title}:</strong> {item.prompt}
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
+
+                    <textarea
+                        ref={props.textareaRef}
+                        id="editor-textarea"
+                        className="fullscreen-textarea"
+                        placeholder="How did you solve this pattern? Jot down your key insights, complexity analysis, approach steps...
 Supports Markdown: **bold**, *italic*, `code`, ```code blocks```, ## headings, - lists"
-                    style={{ display: props.isPreviewMode ? 'none' : '' }}
-                    value={props.approach}
-                    onInput={(e) => props.onApproachChange((e.target as HTMLTextAreaElement).value)}
-                />
+                        style={{ display: props.isPreviewMode ? 'none' : '' }}
+                        value={props.approach}
+                        onInput={(e) => props.onApproachChange((e.target as HTMLTextAreaElement).value)}
+                    />
 
-                <div
-                    id="editor-preview"
-                    className="editor-preview fsrs-markdown"
-                    style={{ display: props.isPreviewMode ? 'block' : 'none' }}
-                >
-                    <MarkdownViewer content={props.approach} />
+                    <div
+                        id="editor-preview"
+                        className="editor-preview fsrs-markdown"
+                        style={{ display: props.isPreviewMode ? 'block' : 'none' }}
+                    >
+                        <MarkdownViewer content={props.approach} />
+                    </div>
                 </div>
             </div>
 

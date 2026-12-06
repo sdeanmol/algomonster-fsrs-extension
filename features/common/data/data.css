@@ -10,19 +10,20 @@
 body {
     background-color: var(--md-bg);
     color: var(--md-text-high);
-    padding: 20px 10px;
+    padding: 24px 16px;
     font-family: var(--font-family);
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
 }
 
 @media (min-width: 768px) {
     body {
-        padding: 40px 20px;
+        padding: 40px 24px;
     }
 }
 
 .container {
-    max-width: 1100px;
+    max-width: 1120px;
     margin: 0 auto;
 }
 
@@ -30,24 +31,26 @@ body {
 .header {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
     border-bottom: 1px solid var(--md-border);
     padding-bottom: 20px;
-    margin-bottom: 30px;
+    margin-bottom: 24px;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 16px;
 }
 
 .header-main h1 {
     color: var(--md-text-high);
     margin: 0 0 6px 0;
-    font-size: 24px;
+    font-size: 26px;
     font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
 }
 
 .subtitle {
-    color: var(--md-text-low);
-    font-size: 13.5px;
+    color: var(--md-text-med);
+    font-size: 14px;
     margin: 0;
 }
 
@@ -85,9 +88,9 @@ body {
 .filters-panel {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
+    border-radius: var(--radius-lg, 16px);
     padding: 20px;
-    margin-bottom: 16px;
+    margin-bottom: 20px;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -98,18 +101,19 @@ body {
     background-color: var(--md-surface-variant);
     cursor: pointer;
     padding: 8px 12px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm, 8px);
     font-size: 13px;
     min-width: 120px;
     flex: 1;
     border: 1px solid var(--md-border);
     color: var(--md-text-high);
     outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.select-field:focus {
+.select-field:focus-visible {
     border-color: var(--md-primary);
-    box-shadow: 0 0 0 2px rgba(168, 199, 250, 0.2);
+    box-shadow: 0 0 0 3px var(--md-primary-container);
 }
 
 .select-field option {
@@ -185,10 +189,10 @@ body {
 .data-table-container {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
+    border-radius: var(--radius-lg, 16px);
     overflow: hidden;
     box-shadow: var(--shadow-1);
-    margin-bottom: 40px;
+    margin-bottom: 32px;
 }
 
 .table-responsive {
@@ -230,8 +234,10 @@ tr:last-child td {
     border-bottom: none;
 }
 
-tr:hover td {
-    background: rgba(255, 255, 255, 0.015);
+@media (hover: hover) {
+    tr:hover td {
+        background: var(--md-surface-variant);
+    }
 }
 
 /**
@@ -240,7 +246,7 @@ tr:hover td {
  * a card's checkbox is toggled on/off.
  */
 tr.row-selected td {
-    background: rgba(168, 199, 250, 0.06);
+    background: var(--md-primary-container);
 }
 
 td a {
@@ -387,35 +393,42 @@ td a:hover {
 .delete-card-btn,
 .edit-card-btn {
     background: transparent;
-    border: none;
+    border: 1px solid transparent;
     cursor: pointer;
     padding: 0;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     color: var(--md-text-low);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 0.2s, transform 0.1s, color 0.2s;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.btn-icon:hover {
-    color: var(--md-text-high);
-    background-color: var(--md-surface-variant);
+.btn-icon:focus-visible,
+.delete-card-btn:focus-visible,
+.edit-card-btn:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
-.btn-icon-danger:hover,
-.delete-card-btn:hover {
-    color: var(--md-danger);
-    background-color: var(--md-danger-container);
-    transform: scale(1.1) rotate(-10deg);
-}
+@media (hover: hover) {
+    .btn-icon:hover {
+        color: var(--md-text-high);
+        background-color: var(--md-surface-variant);
+    }
 
-.edit-card-btn:hover {
-    color: var(--md-primary);
-    background-color: var(--md-primary-container);
-    transform: scale(1.1);
+    .btn-icon-danger:hover,
+    .delete-card-btn:hover {
+        color: var(--md-danger);
+        background-color: var(--md-danger-container);
+    }
+
+    .edit-card-btn:hover {
+        color: var(--md-primary);
+        background-color: var(--md-primary-container);
+    }
 }
 
 .row-leech {
@@ -715,9 +728,9 @@ td a:hover {
 }
 
 .analytics-card {
-    background: linear-gradient(135deg, var(--md-surface), #1b1e24);
+    background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
+    border-radius: var(--radius-lg, 16px);
     padding: 20px;
     box-shadow: var(--shadow-1);
     display: flex;
@@ -726,18 +739,13 @@ td a:hover {
     min-height: 160px;
 }
 
-:root.light-theme .analytics-card {
-    background: linear-gradient(135deg, var(--md-surface), #fffbe6) !important;
-    border-color: rgba(249, 171, 0, 0.2) !important;
-}
-
 .analytics-card-title {
     margin-top: 0;
     margin-bottom: 16px;
-    font-size: 13.5px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.06em;
     color: var(--md-text-low);
 }
 

@@ -1,26 +1,26 @@
 /**
  * @file features/tracker/drafts/drafts.css
  * @context Standalone Saved Approach Drafts Page (features/tracker/drafts/drafts.html)
- * @description Stylesheet for the Saved Approach Drafts browser, reusing Data Manager
- * layout, filter panel, and card aesthetics with theme tokens from base.css.
+ * @description Stylesheet for the Saved Approach Drafts browser using Google M3 + Apple HIG
+ * principles: restrained surfaces, concentric radii, crisp metadata hierarchy, and theme parity.
  */
 
 body {
     background-color: var(--md-bg);
     color: var(--md-text-high);
-    padding: 20px 10px;
+    padding: 24px 16px;
     font-family: var(--font-family);
     line-height: 1.5;
 }
 
 @media (min-width: 768px) {
     body {
-        padding: 40px 20px;
+        padding: 36px 24px;
     }
 }
 
 .container {
-    max-width: 1100px;
+    max-width: 1040px;
     margin: 0 auto;
 }
 
@@ -28,23 +28,29 @@ body {
 .header {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
     border-bottom: 1px solid var(--md-border);
     padding-bottom: 20px;
     margin-bottom: 24px;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 16px;
+}
+
+.header-main {
+    flex: 1 1 320px;
 }
 
 .header-main h1 {
     color: var(--md-text-high);
     margin: 0 0 6px 0;
-    font-size: 24px;
+    font-size: 26px;
     font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
 }
 
 .subtitle {
-    color: var(--md-text-low);
+    color: var(--md-text-med);
     font-size: 13.5px;
     margin: 0;
 }
@@ -53,7 +59,7 @@ body {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
 }
 
 .header-actions .btn {
@@ -64,7 +70,7 @@ body {
 .filters-panel {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
+    border-radius: var(--radius-lg, 16px);
     padding: 20px;
     margin-bottom: 20px;
     display: flex;
@@ -83,8 +89,8 @@ body {
     left: 14px;
     top: 50%;
     transform: translateY(-50%);
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     stroke: var(--md-text-low);
     pointer-events: none;
 }
@@ -104,6 +110,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    min-width: 170px;
 }
 
 .filter-group label {
@@ -111,11 +118,12 @@ body {
     font-weight: 700;
     color: var(--md-text-low);
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.05em;
 }
 
 .reset-group {
     margin-left: auto;
+    min-width: auto;
 }
 
 /* Drafts List */
@@ -129,17 +137,20 @@ body {
 .draft-card {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
-    padding: 18px 20px;
+    border-radius: var(--radius-lg, 16px);
+    padding: 20px;
     box-shadow: var(--shadow-1);
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    transition: border-color 0.15s ease;
+    gap: 14px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.draft-card:hover {
-    border-color: var(--md-primary);
+@media (hover: hover) {
+    .draft-card:hover {
+        border-color: var(--md-border-hover);
+        box-shadow: var(--shadow-2);
+    }
 }
 
 .draft-card-header {
@@ -167,6 +178,7 @@ body {
     margin: 0;
     font-size: 16px;
     font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--md-text-high);
 }
 
@@ -175,10 +187,16 @@ body {
     color: var(--md-primary);
     text-decoration: none;
     word-break: break-all;
+    border-radius: var(--radius-xs, 6px);
 }
 
 .draft-url-link:hover {
     text-decoration: underline;
+}
+
+.draft-url-link:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
 .draft-actions {
@@ -186,13 +204,14 @@ body {
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
+    flex-wrap: wrap;
 }
 
 .draft-badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
-    border-radius: 999px;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill, 999px);
     font-size: 11px;
     font-weight: 600;
     background-color: var(--md-surface-variant);
@@ -201,9 +220,9 @@ body {
 }
 
 .draft-badge-new-slot {
-    background-color: rgba(168, 199, 250, 0.15);
-    color: var(--md-primary);
-    border-color: rgba(168, 199, 250, 0.35);
+    background-color: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+    border-color: color-mix(in srgb, var(--md-primary) 30%, transparent);
 }
 
 .draft-badge-platform {
@@ -213,12 +232,12 @@ body {
 .draft-meta-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 16px;
+    gap: 8px 18px;
     font-size: 12.5px;
     color: var(--md-text-med);
     background-color: var(--md-surface-variant);
     border: 1px solid var(--md-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md, 12px);
     padding: 10px 14px;
 }
 
@@ -230,7 +249,7 @@ body {
 .draft-approach-preview {
     background-color: var(--md-surface-variant);
     border: 1px solid var(--md-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md, 12px);
     padding: 12px 14px;
     font-size: 13px;
     color: var(--md-text-high);
@@ -238,7 +257,7 @@ body {
     word-break: break-word;
     max-height: 180px;
     overflow-y: auto;
-    line-height: 1.5;
+    line-height: 1.55;
 }
 
 .draft-card-footer {
@@ -247,7 +266,7 @@ body {
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    padding-top: 4px;
+    padding-top: 2px;
 }
 
 .draft-tags {
@@ -257,10 +276,10 @@ body {
 }
 
 .tag-badge {
-    background: rgba(168, 199, 250, 0.12);
-    color: var(--md-primary);
-    padding: 2px 8px;
-    border-radius: 6px;
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+    padding: 2px 9px;
+    border-radius: var(--radius-xs, 6px);
     font-size: 11.5px;
     font-weight: 600;
 }
@@ -277,14 +296,14 @@ body {
     padding: 48px 24px;
     background: var(--md-surface);
     border: 1px dashed var(--md-border);
-    border-radius: 14px;
+    border-radius: var(--radius-lg, 16px);
     margin: 20px 0;
 }
 
 .empty-state-icon {
-    width: 48px;
-    height: 48px;
-    stroke: var(--md-text-subtle);
+    width: 44px;
+    height: 44px;
+    stroke: var(--md-text-low);
     margin-bottom: 12px;
 }
 
@@ -292,11 +311,40 @@ body {
     margin: 0 0 8px 0;
     color: var(--md-text-high);
     font-size: 16px;
+    font-weight: 700;
 }
 
 .empty-state-desc {
     margin: 0 auto;
     color: var(--md-text-med);
-    font-size: 13px;
-    max-width: 420px;
+    font-size: 13.5px;
+    max-width: 460px;
+    line-height: 1.55;
+}
+
+.btn-empty-clear {
+    margin-top: 16px;
+}
+
+@media (max-width: 640px) {
+    .filter-group {
+        width: 100%;
+    }
+
+    .reset-group {
+        margin-left: 0;
+    }
+
+    .draft-actions {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

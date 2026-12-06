@@ -1386,6 +1386,46 @@ describe('Tracker Floating Widget', () => {
         Object.defineProperty(chrome.runtime, 'id', { value: originalId, configurable: true });
       }
     });
+
+    it('progressively discloses lapse reason chips in review view when toggled', () => {
+      tracker.createUI();
+      tracker.state.cards = [
+        {
+          id: 'c-lapse',
+          problemTitle: 'Two Sum',
+          problemUrl: 'https://algo.monster/problems/two_sum',
+          approach: 'Hash map',
+          tags: ['Array'],
+          due: Date.now() - 1000,
+          stability: 1,
+          difficulty: 5,
+          elapsedDays: 1,
+          scheduledDays: 1,
+          reps: 1,
+          lapses: 0,
+          state: 2
+        } as unknown as Card
+      ];
+
+      tracker.startReview();
+      const startBtn = document.getElementById('fsrs-start-filtered-btn') as HTMLElement | null;
+      if (startBtn) startBtn.click();
+
+      const showAnswerBtn = document.getElementById('fsrs-show-answer-btn') as HTMLElement;
+      showAnswerBtn.click();
+
+      const toggleBtn = document.querySelector('.fsrs-lapse-toggle-btn') as HTMLButtonElement;
+      expect(toggleBtn).not.toBeNull();
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelector('[data-lapse-reason="wrong_pattern"]')).toBeNull();
+
+      toggleBtn.click();
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+      const chip = document.querySelector('[data-lapse-reason="wrong_pattern"]') as HTMLButtonElement;
+      expect(chip).not.toBeNull();
+      chip.click();
+      expect(chip.getAttribute('aria-pressed')).toBe('true');
+    });
   });
 });
 

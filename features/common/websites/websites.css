@@ -7,26 +7,36 @@
  * @associated-components features/common/websites/websites.tsx (WebsitesApp, DomainAddForm, WhitelistedSitesList)
  * @custom-properties Inherits theme tokens from features/common/base.css (--md-bg, --md-surface, --md-primary, etc.)
  */
+body {
+    background-color: var(--md-bg);
+    color: var(--md-text-high);
+    font-family: var(--font-family);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
 .container {
-    max-width: 900px !important;
+    max-width: 960px !important;
     margin: 40px auto;
     padding: 0 24px;
 }
 
 .header {
-    margin-bottom: 32px;
+    margin-bottom: 28px;
     border-bottom: 1px solid var(--md-border);
     padding-bottom: 20px;
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
+    gap: 16px;
 }
 
 #page-title {
-    font-size: 28px;
-    font-weight: 800;
+    font-size: 26px;
+    font-weight: 700;
     margin: 0 0 6px 0;
-    letter-spacing: -0.5px;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
     color: var(--md-text-high);
 }
 
@@ -36,41 +46,88 @@
     margin: 0;
 }
 
+.grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 24px;
+    align-items: start;
+}
+
+@media (max-width: 768px) {
+    .grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.card {
+    background-color: var(--md-surface);
+    border: 1px solid var(--md-border);
+    border-radius: var(--radius-lg, 16px);
+    padding: 24px;
+    box-shadow: var(--shadow-1);
+}
+
+.card h2 {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--md-text-high);
+    margin: 0 0 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.section-intro {
+    font-size: 13.5px;
+    color: var(--md-text-med);
+    line-height: 1.5;
+    margin: 0;
+}
+
 .form-group {
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
 
+.form-group label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--md-text-med);
+}
+
 .input-row {
     display: flex;
     gap: 10px;
-    margin-top: 6px;
+    margin-top: 2px;
     width: 100%;
 }
 
 #domain-input {
     flex: 1;
-    border-radius: 12px;
-    padding: 12px 16px;
+    border-radius: var(--radius-sm, 8px);
+    padding: 10px 14px;
     font-size: 14px;
-    transition: all 0.2s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-#domain-input:focus {
-    box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.15);
+#domain-input:focus-visible {
+    border-color: var(--md-primary);
+    box-shadow: 0 0 0 3px var(--md-primary-container);
 }
 
 #add-domain-btn {
-    border-radius: 12px;
-    padding: 12px 20px;
-    font-weight: 700;
+    border-radius: var(--radius-pill, 9999px);
+    padding: 10px 18px;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 .input-hint {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--md-text-low);
-    margin-top: 4px;
+    margin-top: 2px;
 }
 
 .whitelist-container h3 {
@@ -89,54 +146,45 @@
 .sites-list {
     list-style: none;
     padding: 0;
-    margin: 0;
+    margin: 14px 0 0 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
 }
 
 .sites-list li {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 18px;
-    background-color: var(--md-surface);
+    padding: 12px 14px;
+    background-color: var(--md-surface-variant);
     border: 1px solid var(--md-border);
-    border-radius: 14px;
+    border-radius: var(--radius-md, 12px);
     font-size: 14px;
     color: var(--md-text-high);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-    box-shadow: var(--shadow-1);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.sites-list li:hover {
-    transform: translateY(-1px);
-    border-color: var(--md-border-hover);
-    box-shadow: var(--shadow-2);
-}
-
-:root.light-theme .sites-list li {
-    background-color: #ffffff;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
-}
-
-:root.light-theme .sites-list li:hover {
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.04);
+@media (hover: hover) {
+    .sites-list li:hover {
+        border-color: var(--md-border-hover);
+    }
 }
 
 .site-name-wrapper {
     display: flex;
     align-items: center;
     gap: 12px;
+    min-width: 0;
 }
 
 .site-icon-fallback {
     width: 28px;
     height: 28px;
-    border-radius: 8px;
-    background-color: var(--md-surface-variant);
+    border-radius: var(--radius-sm, 8px);
+    background-color: var(--md-surface);
     color: var(--md-primary);
-    font-weight: 800;
+    font-weight: 700;
     font-size: 12px;
     display: flex;
     align-items: center;
@@ -148,11 +196,11 @@
 
 .site-badge {
     font-size: 10px;
-    font-weight: 800;
+    font-weight: 700;
     text-transform: uppercase;
     padding: 3px 8px;
-    border-radius: 6px;
-    letter-spacing: 0.5px;
+    border-radius: var(--radius-pill, 9999px);
+    letter-spacing: 0.05em;
     border: 1px solid transparent;
 }
 
@@ -164,7 +212,7 @@
 .site-badge.protected {
     background-color: var(--md-primary-container);
     color: var(--md-on-primary-container);
-    border-color: rgba(26, 115, 232, 0.1);
+    border-color: var(--md-border);
 }
 
 /**
@@ -174,21 +222,27 @@
  */
 .delete-site-btn {
     background: none;
-    border: none;
+    border: 1px solid transparent;
     color: var(--md-danger);
     cursor: pointer;
     padding: 6px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm, 8px);
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s;
-    border: 1px solid transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.delete-site-btn:hover {
-    background-color: var(--md-danger-container);
-    border-color: rgba(217, 48, 37, 0.15);
+@media (hover: hover) {
+    .delete-site-btn:hover {
+        background-color: var(--md-danger-container);
+        border-color: var(--md-danger);
+    }
+}
+
+.delete-site-btn:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
 .delete-site-btn svg {

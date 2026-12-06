@@ -192,8 +192,7 @@ export function DraftsEmptyState({ isFilterActive, onClearFilters }: DraftsEmpty
                 <button
                     id="empty-clear-filters-btn"
                     type="button"
-                    className="btn btn-secondary"
-                    style={{ marginTop: '14px' }}
+                    className="btn btn-secondary btn-empty-clear"
                     onClick={onClearFilters}
                 >
                     Clear Filters

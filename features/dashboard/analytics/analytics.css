@@ -7,6 +7,14 @@
  * @custom-properties Consumes Material Design 3 tokens from base.css (--md-bg, --md-surface, --md-surface-variant, --md-border, --md-primary, --md-primary-alpha, --md-text-high, --md-text-med, --md-text-low, --shadow-1, --shadow-2).
  */
 
+:root {
+    --md-primary-alpha: rgba(168, 199, 250, 0.14);
+}
+
+:root.light-theme {
+    --md-primary-alpha: rgba(26, 115, 232, 0.1);
+}
+
 .dashboard-layout {
     display: flex;
     height: 100vh;
@@ -17,26 +25,27 @@
 
 /* Sidebar */
 .sidebar {
-    width: 240px;
+    width: 232px;
     background-color: var(--md-surface);
     border-right: 1px solid var(--md-border);
     display: flex;
     flex-direction: column;
-    padding: 20px 0;
+    padding: 16px 0;
 }
 
 .sidebar-header {
-    padding: 0 20px 20px;
+    padding: 0 18px 16px;
     border-bottom: 1px solid var(--md-border);
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
 .sidebar-header h2 {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 1.2rem;
-    font-weight: 600;
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     margin: 0;
 }
 
@@ -69,28 +78,36 @@
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 16px;
+    gap: 10px;
+    padding: 9px 14px;
     background: transparent;
-    border: none;
-    border-radius: 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm, 8px);
     color: var(--md-text-med);
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.16s ease, color 0.16s ease;
     text-align: left;
 }
 
-.nav-btn:hover {
-    background-color: var(--md-surface-variant);
-    color: var(--md-text-high);
+@media (hover: hover) {
+    .nav-btn:hover {
+        background-color: var(--md-surface-variant);
+        color: var(--md-text-high);
+    }
+}
+
+.nav-btn:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
 /* Active navigation button state: indicates currently rendered tab pane (analytics.ts) */
 .nav-btn.active {
     background-color: var(--md-primary-alpha);
     color: var(--md-primary);
+    font-weight: 600;
 }
 
 .nav-btn .svg-icon {
@@ -147,13 +164,13 @@
 .kpi-pill {
     background: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 10px;
+    border-radius: var(--radius-sm, 8px);
     padding: 6px 14px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 70px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    min-width: 72px;
+    box-shadow: var(--shadow-1);
 }
 
 .kpi-pill.success {
@@ -176,7 +193,8 @@
 
 .kpi-val {
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--md-primary);
     line-height: 1.2;
 }
@@ -250,9 +268,9 @@
 .readiness-section {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 12px;
+    border-radius: var(--radius-md, 12px);
     padding: 20px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow-1);
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -1446,17 +1464,19 @@ html.light-theme .tag-badge.tag-color-6 {
 .readiness-topic-card {
     background-color: var(--md-surface-variant);
     border: 1px solid var(--md-border);
-    border-radius: 12px;
+    border-radius: var(--radius-sm, 8px);
     padding: 16px;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
-.readiness-topic-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-2);
+@media (hover: hover) {
+    .readiness-topic-card:hover {
+        border-color: var(--md-border-hover);
+        background-color: var(--md-surface);
+    }
 }
 
 .topic-info {
@@ -1595,17 +1615,19 @@ html.light-theme .tag-badge.tag-color-6 {
 .sim-step-card {
     background-color: var(--md-surface-variant);
     border: 1px solid var(--md-border);
-    border-radius: 12px;
+    border-radius: var(--radius-sm, 8px);
     padding: 16px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    transition: transform 0.2s ease, border-color 0.2s ease;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
-.sim-step-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--md-border-hover);
+@media (hover: hover) {
+    .sim-step-card:hover {
+        border-color: var(--md-border-hover);
+        background-color: var(--md-surface);
+    }
 }
 
 .sim-step-card .step-header {

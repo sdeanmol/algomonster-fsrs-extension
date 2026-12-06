@@ -68,24 +68,26 @@ body {
 .summary-card {
     background: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 12px;
+    border-radius: var(--radius-md, 12px);
     padding: 14px 12px;
     text-align: center;
     box-shadow: var(--shadow-1);
-    transition: border-color 0.2s, transform 0.15s;
+    transition: border-color 0.16s ease;
 }
 
-.summary-card:hover {
-    border-color: var(--md-border-hover);
-    transform: translateY(-1px);
+@media (hover: hover) {
+    .summary-card:hover {
+        border-color: var(--md-border-hover);
+    }
 }
 
 .summary-value {
-    font-size: 26px;
-    font-weight: 800;
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--md-text-high);
-    letter-spacing: -0.5px;
-    line-height: 1;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
     margin-bottom: 4px;
 }
 
@@ -117,20 +119,29 @@ body {
 
 .cal-cell {
     aspect-ratio: 1;
-    border-radius: 10px;
+    border-radius: var(--radius-sm, 8px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: transform 0.15s, box-shadow 0.15s;
+    transition: border-color 0.15s ease, transform 0.15s ease;
     position: relative;
     border: 1px solid transparent;
+    font-variant-numeric: tabular-nums;
 }
 
-.cal-cell:hover {
-    transform: scale(1.08);
-    z-index: 1;
+@media (hover: hover) {
+    .cal-cell:hover {
+        transform: scale(1.04);
+        border-color: var(--md-border-hover);
+        z-index: 1;
+    }
+}
+
+.cal-cell:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
 .cal-empty {
@@ -225,16 +236,18 @@ body {
 
 /* Forecast Chart Panel */
 .chart-panel {
-    background: linear-gradient(135deg, var(--md-surface), #1b1e24);
+    background: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 12px;
+    border-radius: var(--radius-md, 12px);
     padding: 20px;
     box-shadow: var(--shadow-1);
 }
 
-:root.light-theme .chart-panel {
-    background: linear-gradient(135deg, var(--md-surface), #fffbe6) !important;
-    border-color: rgba(249, 171, 0, 0.2) !important;
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }
 
 .chart-title-label {
