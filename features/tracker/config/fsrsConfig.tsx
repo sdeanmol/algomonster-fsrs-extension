@@ -23,6 +23,7 @@
 import { h, Fragment, render, VNode } from 'preact';
 import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
 import FsrsOptimizer from '../scheduler/fsrsOptimizer';
+import { computeOptimizerEligibility } from '../scheduler/fsrsEligibility';
 import FsrsOptimizerFast from '../scheduler/fsrsOptimizerFast';
 import { Card, FSRSParameters, StorageData } from '../../../types/domain';
 import { Logger } from '@common/logger';
@@ -505,7 +506,7 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                 setFactor(params.factor);
                 manager.currentFactor = params.factor;
             }
-            if (params.w && Array.isArray(params.w) && params.w.length === 17) {
+            if (params.w && Array.isArray(params.w) && (params.w.length === 17 || params.w.length === 21)) {
                 setWeights([...params.w]);
             }
             setTopicWeights(topics);
@@ -698,7 +699,10 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                 optimizedWeights = await optimizer.trainWeights(historyArray, weights, retention, onProgress);
             } catch (wasmError) {
                 const wasmErrMsg = wasmError instanceof Error ? wasmError.message : String(wasmError);
-                Logger.warn("FSRS", `WASM Optimizer failed (${wasmErrMsg}). Falling back to Fast JS Optimizer.`, { wasmError });
+                const reasonHint = wasmErrMsg.includes('NotEnoughData')
+                    ? 'Insufficient multi-review histories for WASM pre-training'
+                    : wasmErrMsg;
+                Logger.warn("FSRS", `WASM Optimizer failed (${reasonHint}). Falling back to Fast JS Optimizer.`, { wasmError });
                 const fastOptimizer = new FsrsOptimizerFast();
                 optimizedWeights = await fastOptimizer.trainWeights(historyArray, weights, retention, onProgress);
             }
@@ -1257,24 +1261,7 @@ export class FSRSConfigManager {
 
     computeEligibility(history: Card[], threshold: number = 1000): EligibilityResult {
         try {
-            if (!history || !Array.isArray(history)) return { eligible: false, count: 0, threshold };
-
-            let reviewCount = 0;
-            const uniqueCards = new Set<string>();
-
-            history.forEach(card => {
-                if (card.historyLog && card.historyLog.length > 1) {
-                    reviewCount += (card.historyLog.length - 1);
-                    uniqueCards.add(card.id);
-                }
-            });
-
-            return {
-                eligible: reviewCount >= threshold,
-                count: reviewCount,
-                uniqueCards: uniqueCards.size,
-                threshold
-            };
+            return computeOptimizerEligibility(history, threshold);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('FSRSConfig', `Error computing eligibility: ${errorMessage}`, { err });

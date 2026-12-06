@@ -13,6 +13,7 @@
 
 import { Card } from '../../../types/domain';
 import { Logger } from '../../common/logger';
+import { computeOptimizerEligibility } from './fsrsEligibility';
 import {
     OPTIMIZER_DEFAULT_THRESHOLD,
     OPTIMIZER_DEFAULT_EPOCHS,
@@ -66,25 +67,7 @@ export class FsrsOptimizerFast {
      * @returns {EligibilityResult} Eligibility result metrics.
      */
     computeEligibility(history: Card[], threshold: number = OPTIMIZER_DEFAULT_THRESHOLD): EligibilityResult {
-        if (!history || !Array.isArray(history)) return { eligible: false, count: 0, threshold };
-
-        let reviewCount = 0;
-        const uniqueCards = new Set<string>();
-
-        history.forEach((card: Card) => {
-            if (card.historyLog && card.historyLog.length > 1) {
-                // Count actual reviews, excluding the creation event
-                reviewCount += (card.historyLog.length - 1);
-                uniqueCards.add(card.id);
-            }
-        });
-
-        return {
-            eligible: reviewCount >= threshold,
-            count: reviewCount,
-            uniqueCards: uniqueCards.size,
-            threshold
-        };
+        return computeOptimizerEligibility(history, threshold);
     }
 
     /**

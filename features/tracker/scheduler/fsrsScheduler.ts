@@ -77,7 +77,7 @@ export class FsrsScheduler extends AbstractScheduler {
         this.hasCustomWeights = false;
 
         if (params) {
-            if (params.w && Array.isArray(params.w) && params.w.length === 17) {
+            if (params.w && Array.isArray(params.w) && (params.w.length === 17 || params.w.length === 21)) {
                 this.w = params.w;
                 this.hasCustomWeights = true;
             }
@@ -348,7 +348,7 @@ export class FsrsScheduler extends AbstractScheduler {
         lastReview: number | null
     ): Partial<Card> {
         // Use custom tag/topic weights if provided, otherwise default to scheduler weights
-        const w = (customWeights && customWeights.length === 17) ? customWeights : this.w;
+        const w = (customWeights && (customWeights.length === 17 || customWeights.length === 21)) ? customWeights : this.w;
         const scheduler = fsrs({
             w: w,
             request_retention: this.requestRetention
@@ -516,7 +516,7 @@ export class FsrsScheduler extends AbstractScheduler {
      */
     importConfiguration(config?: Partial<FSRSParameters>): void {
         if (!config) return;
-        if (config.w && Array.isArray(config.w) && config.w.length === 17) {
+        if (config.w && Array.isArray(config.w) && (config.w.length === 17 || config.w.length === 21)) {
             this.w = config.w;
         }
         if (config.decay !== undefined && !isNaN(Number(config.decay))) this.decay = parseFloat(String(config.decay));
