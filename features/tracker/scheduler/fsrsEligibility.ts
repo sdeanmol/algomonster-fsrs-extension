@@ -5,7 +5,7 @@
  * without loading `@open-spaced-repetition/binding/dynamic-wasi`.
  */
 
-import { Rating } from 'ts-fsrs';
+import { Rating, TypeConvert } from 'ts-fsrs';
 import { Card, ReviewLog } from '../../../types/domain';
 import { OPTIMIZER_DEFAULT_THRESHOLD } from '../../common/constants';
 
@@ -31,13 +31,6 @@ export interface ParsedReviewEntry {
     date: number;
 }
 
-const STRING_RATING_MAP: Record<string, number> = {
-    again: Rating.Again,
-    hard: Rating.Hard,
-    good: Rating.Good,
-    easy: Rating.Easy
-};
-
 /**
  * Extracts and chronologically sorts valid FSRS review entries (ratings 1-4),
  * filtering out card-creation sentinel logs (`Rating.Manual = 0`).
@@ -54,10 +47,12 @@ export function extractValidReviewLogs(historyLog?: Card['historyLog']): ParsedR
 
         if (typeof rawEntry === 'object' && rawEntry !== null) {
             const rawLog = rawEntry as Record<string, unknown>;
-            if (typeof rawLog.rating === 'string') {
-                ratingNum = STRING_RATING_MAP[rawLog.rating] ?? Rating.Good;
-            } else if (typeof rawLog.rating === 'number') {
-                ratingNum = rawLog.rating;
+            if (rawLog.rating !== undefined && rawLog.rating !== null) {
+                try {
+                    ratingNum = TypeConvert.rating(rawLog.rating);
+                } catch {
+                    continue;
+                }
             }
             logDate = typeof rawLog.date === 'number' ? rawLog.date : Date.now();
         } else {

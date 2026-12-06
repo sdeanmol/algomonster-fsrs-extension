@@ -48,7 +48,6 @@ export function calculateExpectedRetention(
                     due: new Date(card.due),
                     stability: card.stability,
                     difficulty: card.difficulty,
-                    elapsed_days: card.elapsed_days || 0,
                     scheduled_days: card.scheduled_days || 0,
                     learning_steps: card.learning_steps || 0,
                     reps: card.reps,
@@ -56,7 +55,7 @@ export function calculateExpectedRetention(
                     state: card.state,
                     last_review: new Date(lastReview)
                 };
-                const r = f.get_retrievability(tsCard, now, false) || 0;
+                const r = f.retrievability(tsCard, now) || 0;
                 totalRetrievability += r;
                 countEvaluated++;
             }

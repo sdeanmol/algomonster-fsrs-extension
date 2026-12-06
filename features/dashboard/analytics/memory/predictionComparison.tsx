@@ -7,13 +7,13 @@
 
 import { h, Fragment, FunctionalComponent, render } from 'preact';
 import { useMemo } from 'preact/hooks';
+import { FSRS6_DEFAULT_DECAY } from 'ts-fsrs';
+import { forgettingCurve as forgetting_curve } from 'ts-fsrs/models/fsrs-6';
 import { UIUtils } from '../../../common/utils/uiUtils';
 import { DataUtils } from '../utils/dataUtils';
 import { resolveContainer } from '../utils/resolveContainer';
 import AbstractScheduler from '../../../tracker/scheduler/scheduler';
 import {
-    DEFAULT_FSRS_DECAY,
-    DEFAULT_FSRS_FACTOR,
     MS_PER_DAY,
     RETENTION_TIME_POINTS
 } from '../../../common/constants';
@@ -168,8 +168,6 @@ export const PredictionComparisonChart: FunctionalComponent<PredictionComparison
     const data = useMemo(() => {
         const stats = dataUtils ? dataUtils.getSummaryStats() : null;
         const avgStability = (stats && stats.avgStability > 0) ? stats.avgStability : 10;
-        const decay = DEFAULT_FSRS_DECAY;
-        const factor = DEFAULT_FSRS_FACTOR;
 
         const sched = dataUtils ? (dataUtils.scheduler as (AbstractScheduler & { getProjectedRetrievability?: (stability: number, days: number) => number }) | null) : null;
 
@@ -178,7 +176,7 @@ export const PredictionComparisonChart: FunctionalComponent<PredictionComparison
             if (sched && typeof sched.getProjectedRetrievability === 'function') {
                 R = sched.getProjectedRetrievability(avgStability, t);
             } else {
-                R = Math.pow(1 + (factor * t) / avgStability, decay);
+                R = forgetting_curve(FSRS6_DEFAULT_DECAY, t, avgStability);
             }
             return { t, R, x: xScale(t), y: yScale(R) };
         });

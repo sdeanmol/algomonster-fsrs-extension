@@ -13,9 +13,9 @@
 
 import type { FSRSBindingReview, FSRSBindingItem, computeParameters } from '@open-spaced-repetition/binding';
 import { initOptimizer } from '@open-spaced-repetition/binding/dynamic-wasi';
-import { Rating } from 'ts-fsrs';
+import { Rating, dateDiffInDays } from 'ts-fsrs';
 import { Card } from '../../../types/domain';
-import { MS_PER_DAY, OPTIMIZER_DEFAULT_THRESHOLD, OPTIMIZER_MAX_TRAINING_CARDS, DEFAULT_FSRS_REQUEST_RETENTION } from '../../common/constants';
+import { OPTIMIZER_DEFAULT_THRESHOLD, OPTIMIZER_MAX_TRAINING_CARDS, DEFAULT_FSRS_REQUEST_RETENTION } from '../../common/constants';
 import { Logger } from '@common/logger';
 import {
     EligibilityResult,
@@ -119,7 +119,7 @@ export class FsrsOptimizer {
                     // First review MUST have deltaT = 0; subsequent reviews compute elapsed days
                     const deltaT = index === 0
                         ? 0
-                        : Math.max(0, Math.round((curr.date - validReviews[index - 1].date) / MS_PER_DAY));
+                        : Math.max(0, dateDiffInDays(new Date(validReviews[index - 1].date), new Date(curr.date)));
 
                     if (deltaT > 0 && firstValidDeltaTIndex === -1) {
                         firstValidDeltaTIndex = index;
@@ -149,6 +149,7 @@ export class FsrsOptimizer {
             Logger.info('FSRS', `Training WASM optimizer on ${trainSet.length} review items...`);
 
             const optimizedWeights = await binding.computeParameters(trainSet, {
+                modelVersion: 'FSRS-6',
                 enableShortTerm: false,
                 timeout: 60000,
                 progress: (current: number, total: number) => {

@@ -34,7 +34,7 @@ describe('FSRS WASM Optimizer (real dynamic-wasi binding)', () => {
     );
 
     await expect(
-      binding.computeParameters(items, { enableShortTerm: false, timeout: 15000 })
+      binding.computeParameters(items, { modelVersion: 'FSRS-6', enableShortTerm: false, timeout: 15000 })
     ).rejects.toMatchObject({
       message: expect.stringContaining('compute_parameters failed: NotEnoughData'),
       code: 'GenericFailure',
@@ -50,6 +50,7 @@ describe('FSRS WASM Optimizer (real dynamic-wasi binding)', () => {
     );
 
     const weights = await binding.computeParameters(items, {
+      modelVersion: 'FSRS-6',
       enableShortTerm: false,
       timeout: 55000,
     });
@@ -74,6 +75,7 @@ describe('FSRS WASM Optimizer (real dynamic-wasi binding)', () => {
     }
 
     const weights = await binding.computeParameters(items, {
+      modelVersion: 'FSRS-6',
       enableShortTerm: false,
       timeout: 55000,
     });
@@ -126,6 +128,7 @@ describe('FSRS WASM Optimizer (real dynamic-wasi binding)', () => {
 
     expect(trainSet).toHaveLength(450);
     const weights = await binding.computeParameters(trainSet, {
+      modelVersion: 'FSRS-6',
       enableShortTerm: false,
       timeout: 55000,
     });

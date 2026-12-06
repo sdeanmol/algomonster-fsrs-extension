@@ -117,10 +117,6 @@ module.exports = (env) => {
       '@common': path.resolve(__dirname, 'features/common'),
       '@tracker': path.resolve(__dirname, 'features/tracker'),
       '@dashboard': path.resolve(__dirname, 'features/dashboard'),
-      '@open-spaced-repetition/binding/dynamic-wasi': path.resolve(
-        __dirname,
-        'node_modules/@open-spaced-repetition/binding/dist/dynamic-wasi-browser.js'
-      ),
     },
     fallback: {
       fs: false,

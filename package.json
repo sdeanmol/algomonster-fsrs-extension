@@ -27,16 +27,16 @@
     "check:isolation:all": "npm run build:chrome && npm run build:firefox && npm run build:safari && node scripts/check-artifact-isolation.js"
   },
   "dependencies": {
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.1",
     "firebase": "^10.12.0",
-    "preact": "^11.1.1"
+    "preact": "^11.3.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.20.0",
-    "@babel/preset-env": "^7.20.0",
-    "@open-spaced-repetition/binding": "^0.5.0",
-    "@open-spaced-repetition/binding-wasm32-wasi": "^0.5.0",
-    "@playwright/test": "^1.40.0",
+    "@babel/core": "^7.29.17",
+    "@babel/preset-env": "^7.29.17",
+    "@open-spaced-repetition/binding": "^0.6.3",
+    "@open-spaced-repetition/binding-wasm32-wasi": "^0.6.3",
+    "@playwright/test": "^1.65.2",
     "@types/chrome": "^0.0.260",
     "@types/dompurify": "^3.0.5",
     "@types/node": "^20.0.0",
@@ -45,11 +45,11 @@
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.0.0",
     "jest-html-reporter": "^3.10.0",
-    "ts-fsrs": "^5.4.1",
-    "ts-jest": "^29.1.0",
+    "ts-fsrs": "^6.0.1",
+    "ts-jest": "^29.4.15",
     "ts-loader": "^9.5.0",
-    "typescript": "^5.4.0",
-    "webpack": "^5.91.0",
+    "typescript": "^5.9.3",
+    "webpack": "^5.113.0",
     "webpack-cli": "^5.1.4"
   },
   "author": "",

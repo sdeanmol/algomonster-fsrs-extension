@@ -11,7 +11,8 @@
  *   algorithmic debouncing (< 1m window), rating correction rollbacks, and memory retrievability calculations.
  */
 
-import { fsrs, createEmptyCard, Rating, State, Card as TsFsrsCard, Grade } from 'ts-fsrs';
+import { fsrs, createEmptyCard, Rating, State, Card as TsFsrsCard, Grade, checkParameters, dateDiffInDays } from 'ts-fsrs';
+import { forgettingCurve as forgetting_curve } from 'ts-fsrs/models/fsrs-6';
 import { getLastReviewDate } from '../../common/utils/cardUtils';
 import { Card, FSRSParameters, ReviewLog } from '../../../types/domain';
 import {
@@ -52,6 +53,16 @@ export interface ReviewLogMetadata {
 /**
  * Concrete FSRS scheduling algorithm engine wrapping `ts-fsrs`.
  */
+function isValidWeightsArray(w: unknown): w is number[] {
+    if (!Array.isArray(w)) return false;
+    try {
+        checkParameters(w);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export class FsrsScheduler extends AbstractScheduler {
     /** 17-parameter weights vector defining initial stability, difficulty, and recall dynamics. */
     public w: number[];
@@ -77,7 +88,7 @@ export class FsrsScheduler extends AbstractScheduler {
         this.hasCustomWeights = false;
 
         if (params) {
-            if (params.w && Array.isArray(params.w) && (params.w.length === 17 || params.w.length === 21)) {
+            if (isValidWeightsArray(params.w)) {
                 this.w = params.w;
                 this.hasCustomWeights = true;
             }
@@ -126,7 +137,7 @@ export class FsrsScheduler extends AbstractScheduler {
             due: emptyCard.due.getTime(),
             stability: emptyCard.stability,
             difficulty: emptyCard.difficulty,
-            elapsed_days: emptyCard.elapsed_days,
+            elapsed_days: 0,
             scheduled_days: emptyCard.scheduled_days,
             learning_steps: emptyCard.learning_steps ?? 0,
             reps: emptyCard.reps,
@@ -278,7 +289,9 @@ export class FsrsScheduler extends AbstractScheduler {
             if (typeof ps.difficulty === 'number') baseCard.difficulty = ps.difficulty;
             if (typeof ps.reps === 'number') baseCard.reps = ps.reps;
             if (typeof ps.lapses === 'number') baseCard.lapses = ps.lapses;
-            if (typeof ps.state === 'number') baseCard.state = ps.state;
+            if (typeof ps.state === 'number' && ps.state >= State.New && ps.state <= State.Relearning) {
+                baseCard.state = ps.state as State;
+            }
             if (typeof ps.due === 'number') baseCard.due = ps.due;
             baseCard.last_review = typeof ps.last_review === 'number' ? ps.last_review : null;
             if (typeof ps.elapsed_days === 'number') baseCard.elapsed_days = ps.elapsed_days;
@@ -348,19 +361,18 @@ export class FsrsScheduler extends AbstractScheduler {
         lastReview: number | null
     ): Partial<Card> {
         // Use custom tag/topic weights if provided, otherwise default to scheduler weights
-        const w = (customWeights && (customWeights.length === 17 || customWeights.length === 21)) ? customWeights : this.w;
+        const w = isValidWeightsArray(customWeights) ? customWeights : this.w;
         const scheduler = fsrs({
             w: w,
             request_retention: this.requestRetention
         });
 
         // Convert stored card state into ts-fsrs TsFsrsCard interface
-        const cardExt = card as Card & { elapsedDays?: number; scheduledDays?: number; learningSteps?: number };
+        const cardExt = card as Card & { scheduledDays?: number; learningSteps?: number };
         const tsCard: TsFsrsCard = {
             due: new Date(card.due),
             stability: card.stability,
             difficulty: card.difficulty,
-            elapsed_days: card.elapsed_days !== undefined ? card.elapsed_days : (cardExt.elapsedDays || 0),
             scheduled_days: card.scheduled_days !== undefined ? card.scheduled_days : (cardExt.scheduledDays || 0),
             learning_steps: card.learning_steps !== undefined ? card.learning_steps : (cardExt.learningSteps || 0),
             reps: card.reps,
@@ -371,13 +383,14 @@ export class FsrsScheduler extends AbstractScheduler {
 
         // Invoke ts-fsrs next() algorithm
         const result = scheduler.next(tsCard, new Date(now), rating as Grade);
+        const elapsedDays = lastReview ? Math.max(0, dateDiffInDays(new Date(lastReview), new Date(now))) : 0;
 
         // Map computed ts-fsrs output card metrics back to serializable partial Card fields
         return {
             due: result.card.due.getTime(),
             stability: result.card.stability,
             difficulty: result.card.difficulty,
-            elapsed_days: result.card.elapsed_days,
+            elapsed_days: elapsedDays,
             scheduled_days: result.card.scheduled_days,
             learning_steps: result.card.learning_steps,
             reps: result.card.reps,
@@ -406,12 +419,11 @@ export class FsrsScheduler extends AbstractScheduler {
                 return 0;
             }
 
-            const cardExt = card as Card & { elapsedDays?: number; scheduledDays?: number; learningSteps?: number };
+            const cardExt = card as Card & { scheduledDays?: number; learningSteps?: number };
             const tsCard: TsFsrsCard = {
                 due: new Date(card.due),
                 stability: card.stability,
                 difficulty: card.difficulty,
-                elapsed_days: card.elapsed_days !== undefined ? card.elapsed_days : (cardExt.elapsedDays || 0),
                 scheduled_days: card.scheduled_days !== undefined ? card.scheduled_days : (cardExt.scheduledDays || 0),
                 learning_steps: card.learning_steps !== undefined ? card.learning_steps : (cardExt.learningSteps || 0),
                 reps: card.reps,
@@ -429,7 +441,7 @@ export class FsrsScheduler extends AbstractScheduler {
                     request_retention: this.requestRetention
                 });
 
-            return scheduler.get_retrievability(tsCard, new Date(now), false) || 0;
+            return scheduler.retrievability(tsCard, new Date(now)) || 0;
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             if (logger) logger.error('FSRS', `Error calculating retrievability for card ${card.id}: ${errorMessage}`, { cardId: card.id, err });
@@ -448,7 +460,7 @@ export class FsrsScheduler extends AbstractScheduler {
      */
     getProjectedRetrievability(stability: number = 0, elapsedDays: number = 0): number {
         if (stability <= 0) return 0;
-        return Math.pow(1 + (this.factor * elapsedDays) / stability, this.decay);
+        return forgetting_curve(this.decay, elapsedDays, stability);
     }
 
     /**
@@ -516,7 +528,7 @@ export class FsrsScheduler extends AbstractScheduler {
      */
     importConfiguration(config?: Partial<FSRSParameters>): void {
         if (!config) return;
-        if (config.w && Array.isArray(config.w) && (config.w.length === 17 || config.w.length === 21)) {
+        if (isValidWeightsArray(config.w)) {
             this.w = config.w;
         }
         if (config.decay !== undefined && !isNaN(Number(config.decay))) this.decay = parseFloat(String(config.decay));

@@ -22,6 +22,7 @@
 
 import { h, Fragment, render, VNode } from 'preact';
 import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
+import { checkParameters } from 'ts-fsrs';
 import FsrsOptimizer from '../scheduler/fsrsOptimizer';
 import { computeOptimizerEligibility } from '../scheduler/fsrsEligibility';
 import FsrsOptimizerFast from '../scheduler/fsrsOptimizerFast';
@@ -506,8 +507,13 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                 setFactor(params.factor);
                 manager.currentFactor = params.factor;
             }
-            if (params.w && Array.isArray(params.w) && (params.w.length === 17 || params.w.length === 21)) {
-                setWeights([...params.w]);
+            if (params.w && Array.isArray(params.w)) {
+                try {
+                    checkParameters(params.w);
+                    setWeights([...params.w]);
+                } catch {
+                    // Ignore invalid persisted weight vectors
+                }
             }
             setTopicWeights(topics);
 
@@ -922,7 +928,7 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                                 <span id="opt-progress-text" className="opt-progress-text">{reviewCount} / {threshold} Reviews</span>
                             </div>
                             <div className="opt-progress-track">
-                                <div id="opt-progress-fill" className="opt-progress-fill" style={{ width: `${progressPercent}%`, backgroundColor: isEligible ? 'var(--md-primary)' : 'var(--md-primary-container)' }} />
+                                <div id="opt-progress-fill" className={`opt-progress-fill${isTraining ? ' is-training' : ''}`} style={{ width: `${progressPercent}%`, backgroundColor: isEligible ? 'var(--md-primary)' : 'var(--md-primary-container)' }} />
                             </div>
                             <p id="opt-status-msg" className="opt-status-msg" style={{ color: isEligible ? 'var(--md-primary)' : 'var(--md-text-low)' }}>
                                 {isTraining
@@ -934,8 +940,9 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                         </div>
 
                         <div id="opt-actions-section" className="opt-actions" style={{ display: isEligible ? 'flex' : 'none' }}>
-                            <button id="btn-auto-train" className="btn btn-primary opt-train-btn" disabled={isTraining} onClick={handleAutoTrain}>
-                                {isTraining ? 'Training...' : 'Auto Train Weights'}
+                            <button id="btn-auto-train" className={`btn btn-primary opt-train-btn${isTraining ? ' is-training' : ''}`} disabled={isTraining} aria-busy={isTraining} onClick={handleAutoTrain}>
+                                {isTraining && <span className="opt-train-spinner" aria-hidden="true" />}
+                                <span>{isTraining ? 'Training...' : 'Auto Train Weights'}</span>
                             </button>
                             <button id="btn-export-weights" className="btn btn-secondary" onClick={handleExportWeights}>
                                 Export

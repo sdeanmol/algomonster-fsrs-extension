@@ -8,6 +8,8 @@
 
 import { h, Fragment, FunctionalComponent, render } from 'preact';
 import { useMemo } from 'preact/hooks';
+import { FSRS6_DEFAULT_DECAY } from 'ts-fsrs';
+import { forgettingCurve as forgetting_curve } from 'ts-fsrs/models/fsrs-6';
 import { UIUtils } from '../../../common/utils/uiUtils';
 import { ConfidenceBand, ConfidenceBandPolygon, PointR } from './confidenceBand';
 import { DataUtils } from '../utils/dataUtils';
@@ -151,7 +153,7 @@ export const RetentionChartView: FunctionalComponent<RetentionChartViewProps> = 
                         } else {
                             const stability = gData.avgStability;
                             if (stability > 0) {
-                                R = Math.pow(1 + ((19 / 81) * t) / stability, -0.5);
+                                R = forgetting_curve(FSRS6_DEFAULT_DECAY, t, stability);
                             }
                         }
                         return { t, R, x: xScale(t), y: yScale(R) };
@@ -410,7 +412,7 @@ export class RetentionChart {
             } else {
                 const stability = gData.avgStability;
                 if (stability > 0) {
-                    R = Math.pow(1 + ((19 / 81) * t) / stability, -0.5);
+                    R = forgetting_curve(FSRS6_DEFAULT_DECAY, t, stability);
                 }
             }
             return { t, R, x: xScale(t), y: yScale(R) };

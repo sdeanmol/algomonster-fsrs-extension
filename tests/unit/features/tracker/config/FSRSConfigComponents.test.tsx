@@ -13,6 +13,8 @@ jest.mock('@open-spaced-repetition/binding/dynamic-wasi', () => ({
   }))
 }));
 
+import FsrsOptimizer from '../../../../../features/tracker/scheduler/fsrsOptimizer';
+import FsrsOptimizerFast from '../../../../../features/tracker/scheduler/fsrsOptimizerFast';
 import {
     WeightInputCard,
     WeightsInputsGrid,
@@ -225,6 +227,102 @@ describe('FSRS Config Preact Components', () => {
                 }),
                 expect.any(Function)
             );
+        });
+
+        it('shows training spinner and is-training classes during WASM training and removes them on completion', async () => {
+            (chrome.storage.local.get as any).mockImplementation((_keys: any, cb: (res: any) => void) => {
+                cb({ fsrsCards: [] });
+            });
+            (chrome.storage.local.set as any).mockImplementation((_data: any, cb?: () => void) => {
+                if (cb) cb();
+            });
+
+            let resolveTrain!: (weights: number[]) => void;
+            const trainPromise = new Promise<number[]>((resolve) => {
+                resolveTrain = resolve;
+            });
+            jest.spyOn(FsrsOptimizer.prototype, 'trainWeights').mockReturnValue(trainPromise);
+
+            const manager = new FSRSConfigManager();
+            act(() => { render(<FSRSConfigApp manager={manager} />, container); });
+
+            const btn = container.querySelector('#btn-auto-train') as HTMLButtonElement;
+            const progressFill = container.querySelector('#opt-progress-fill') as HTMLElement;
+            expect(btn).not.toBeNull();
+            expect(btn.querySelector('.opt-train-spinner')).toBeNull();
+            expect(btn.classList.contains('is-training')).toBe(false);
+            expect(progressFill.classList.contains('is-training')).toBe(false);
+
+            act(() => {
+                btn.click();
+            });
+            // Flush storage.local.get microtask
+            await act(async () => {
+                await Promise.resolve();
+            });
+
+            expect(btn.disabled).toBe(true);
+            expect(btn.getAttribute('aria-busy')).toBe('true');
+            expect(btn.classList.contains('is-training')).toBe(true);
+            expect(btn.querySelector('.opt-train-spinner')).not.toBeNull();
+            expect(progressFill.classList.contains('is-training')).toBe(true);
+            expect(btn.textContent).toContain('Training...');
+
+            await act(async () => {
+                resolveTrain(Array(21).fill(0.5));
+                await trainPromise;
+            });
+
+            expect(btn.disabled).toBe(false);
+            expect(btn.classList.contains('is-training')).toBe(false);
+            expect(btn.querySelector('.opt-train-spinner')).toBeNull();
+            expect(progressFill.classList.contains('is-training')).toBe(false);
+            expect(btn.textContent).toContain('Auto Train Weights');
+        });
+
+        it('removes training spinner and is-training classes after Fast JS optimizer fallback finishes', async () => {
+            (chrome.storage.local.get as any).mockImplementation((_keys: any, cb: (res: any) => void) => {
+                cb({ fsrsCards: [] });
+            });
+            (chrome.storage.local.set as any).mockImplementation((_data: any, cb?: () => void) => {
+                if (cb) cb();
+            });
+
+            jest.spyOn(FsrsOptimizer.prototype, 'trainWeights').mockRejectedValue(new Error('WASM NotEnoughData'));
+            let resolveFast!: (weights: number[]) => void;
+            const fastPromise = new Promise<number[]>((resolve) => {
+                resolveFast = resolve;
+            });
+            jest.spyOn(FsrsOptimizerFast.prototype, 'trainWeights').mockReturnValue(fastPromise);
+
+            const manager = new FSRSConfigManager();
+            act(() => { render(<FSRSConfigApp manager={manager} />, container); });
+
+            const btn = container.querySelector('#btn-auto-train') as HTMLButtonElement;
+            const progressFill = container.querySelector('#opt-progress-fill') as HTMLElement;
+
+            act(() => {
+                btn.click();
+            });
+            await act(async () => {
+                await Promise.resolve();
+                await Promise.resolve();
+            });
+
+            expect(btn.classList.contains('is-training')).toBe(true);
+            expect(btn.querySelector('.opt-train-spinner')).not.toBeNull();
+            expect(progressFill.classList.contains('is-training')).toBe(true);
+
+            await act(async () => {
+                resolveFast(Array(21).fill(0.4));
+                await fastPromise;
+            });
+
+            expect(btn.disabled).toBe(false);
+            expect(btn.classList.contains('is-training')).toBe(false);
+            expect(btn.querySelector('.opt-train-spinner')).toBeNull();
+            expect(progressFill.classList.contains('is-training')).toBe(false);
+            expect(btn.textContent).toContain('Auto Train Weights');
         });
     });
 });

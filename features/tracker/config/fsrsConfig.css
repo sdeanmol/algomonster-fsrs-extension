@@ -447,6 +447,17 @@ label {
     transition: width 0.3s ease;
 }
 
+.opt-progress-fill.is-training {
+    background-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.35) 50%,
+        transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: opt-progress-shimmer 1.4s ease-in-out infinite;
+}
+
 .opt-status-msg {
     font-size: 12.5px;
     color: var(--md-text-med);
@@ -464,6 +475,43 @@ label {
 
 .opt-train-btn {
     min-width: 160px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.opt-train-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+    animation: opt-train-spin 0.75s linear infinite;
+}
+
+@keyframes opt-train-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes opt-progress-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .opt-train-spinner,
+    .opt-progress-fill.is-training {
+        animation: none;
+    }
 }
 
 .opt-tip {

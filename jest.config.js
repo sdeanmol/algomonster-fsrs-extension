@@ -69,7 +69,7 @@ module.exports = {
     '^.+\\.(js|jsx|mjs)$': 'babel-jest'
   },
   transformIgnorePatterns: [
-    '/node_modules/(?!(@napi-rs|@emnapi|preact)/)' 
+    '/node_modules/(?!(@napi-rs|@emnapi|@open-spaced-repetition|preact)/)' 
   ],
   moduleNameMapper: {
     '^@common/(.*)$': '<rootDir>/features/common/$1',
