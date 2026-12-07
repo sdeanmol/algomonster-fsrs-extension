@@ -480,7 +480,7 @@ describe('Popup Preact Components', () => {
             expect(container.querySelector('#box-total')).not.toBeNull();
             expect(container.querySelector('#box-due')).not.toBeNull();
             expect(container.querySelector('#box-retention')).not.toBeNull();
-            expect(container.querySelector('#popup-search-input')).not.toBeNull();
+            expect(container.querySelector('#popup-interleaved-queue-btn')).not.toBeNull();
             expect(container.querySelector('#daily-focus-card')).not.toBeNull();
             expect(container.querySelector('#activity-charts-card')).not.toBeNull();
             expect(container.querySelector('.heatmap-section')).not.toBeNull();

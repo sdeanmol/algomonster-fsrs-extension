@@ -6,7 +6,7 @@
  */
 
 import { h, VNode } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState, useEffect } from 'preact/hooks';
 import {
     parseClozeText,
     computeClozeTokenDisplay,
@@ -56,6 +56,20 @@ export function ClozeRenderer({
     onRevealClick
 }: ClozeRendererProps): VNode {
     const parsed = useMemo(() => parseClozeText(text), [text]);
+    const [locallyRevealed, setLocallyRevealed] = useState<Set<number>>(() => new Set());
+
+    useEffect(() => {
+        setLocallyRevealed(new Set());
+    }, [text, revealed]);
+
+    const toggleLocalToken = (idx: number) => {
+        setLocallyRevealed(prev => {
+            const next = new Set(prev);
+            if (next.has(idx)) next.delete(idx);
+            else next.add(idx);
+            return next;
+        });
+    };
 
     if (!text || parsed.segments.length === 0) {
         return (
@@ -83,23 +97,27 @@ export function ClozeRenderer({
                     return renderCodeSegment(seg, idx);
                 }
 
-                const display = computeClozeTokenDisplay(seg, activeIndex, revealed);
+                const tokenRevealed = revealed || locallyRevealed.has(idx);
+                const display = computeClozeTokenDisplay(seg, activeIndex, tokenRevealed);
 
                 if (display.isMasked) {
+                    const handleActivate = onRevealClick ? onRevealClick : () => toggleLocalToken(idx);
                     return (
                         <span
                             key={idx}
                             className="cloze-token cloze-masked"
                             data-cloze-index={seg.clozeIndex}
                             data-cloze-state="masked"
-                            role={onRevealClick ? 'button' : undefined}
-                            tabIndex={onRevealClick ? 0 : undefined}
+                            role="button"
+                            tabIndex={0}
+                            title={onRevealClick ? 'Click to reveal' : 'Click to preview'}
+                            style={{ cursor: 'pointer' }}
                             aria-label={display.hint ? `Cloze hint: ${display.hint}` : 'Hidden cloze deletion'}
-                            onClick={onRevealClick}
+                            onClick={handleActivate}
                             onKeyDown={(e) => {
-                                if (onRevealClick && (e.key === 'Enter' || e.key === ' ')) {
+                                if (e.key === 'Enter' || e.key === ' ') {
                                     e.preventDefault();
-                                    onRevealClick();
+                                    handleActivate();
                                 }
                             }}
                         >
@@ -109,12 +127,24 @@ export function ClozeRenderer({
                 }
 
                 if (display.isHighlighted) {
+                    const canToggleBack = !revealed && !onRevealClick;
                     return (
                         <mark
                             key={idx}
                             className="cloze-token cloze-revealed"
                             data-cloze-index={seg.clozeIndex}
                             data-cloze-state="revealed"
+                            role={canToggleBack ? 'button' : undefined}
+                            tabIndex={canToggleBack ? 0 : undefined}
+                            title={canToggleBack ? 'Click to hide' : undefined}
+                            style={canToggleBack ? { cursor: 'pointer' } : undefined}
+                            onClick={canToggleBack ? () => toggleLocalToken(idx) : undefined}
+                            onKeyDown={canToggleBack ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    toggleLocalToken(idx);
+                                }
+                            } : undefined}
                         >
                             {display.displayText}
                         </mark>

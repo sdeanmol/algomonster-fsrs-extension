@@ -12,7 +12,7 @@
  */
 
 import { h, Fragment, FunctionalComponent, render, options, RefObject } from 'preact';
-import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl, getDraftKey, hasMeaningfulDraftContent, updateApproachDrafts } from '@common/utils/cardUtils';
 import { TagInputControl } from '@common/utils/tagInput';
@@ -441,11 +441,7 @@ export interface TrackerCardReviewViewProps {
     onDismissMassedWarning?: () => void;
     onSwitchToInterleaved?: () => void;
     recallContext?: RecallContext | null;
-    globalDueCount?: number;
-    onStartInterleavedQueue?: () => void;
     onEditNotes?: () => void;
-    onUnlockEdit?: () => void;
-    onPracticeDone?: () => void;
     onFullscreen?: () => void;
     recallGateNudge?: boolean;
     onClearRecallGateNudge?: () => void;
@@ -479,33 +475,29 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     onDismissMassedWarning,
     onSwitchToInterleaved,
     recallContext = null,
-    globalDueCount = 0,
-    onStartInterleavedQueue,
     onEditNotes,
-    onUnlockEdit,
-    onPracticeDone,
     onFullscreen,
     recallGateNudge = false,
     onClearRecallGateNudge,
     recallAttemptRef
 }) => {
     const [showTriggerHint, setShowTriggerHint] = useState(false);
-    const [showLapseReasons, setShowLapseReasons] = useState(Boolean(selectedLapseReason));
+    const [showLapseReasons, setShowLapseReasons] = useState(Boolean(selectedLapseReason || preConfidence));
     const [localNudge, setLocalNudge] = useState(false);
     const internalRecallRef = useRef<HTMLTextAreaElement>(null);
     const effectiveRecallRef = recallAttemptRef || internalRecallRef;
 
     useEffect(() => {
         setShowTriggerHint(false);
-        setShowLapseReasons(Boolean(selectedLapseReason));
+        setShowLapseReasons(Boolean(selectedLapseReason || preConfidence));
         setLocalNudge(false);
     }, [card.id]);
 
     useEffect(() => {
-        if (selectedLapseReason) {
+        if (selectedLapseReason || preConfidence) {
             setShowLapseReasons(true);
         }
-    }, [selectedLapseReason]);
+    }, [selectedLapseReason, preConfidence]);
 
     const progressPct = total > 0 ? Math.round((index / total) * 100) : 0;
     const cardType: CardType = card.cardType || 'basic';
@@ -523,10 +515,13 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
         ? 'Not Due Yet (<1d)'
         : `Not Due Yet (Next in ${daysRemaining}d)`;
 
-    const renderFn = getRenderMarkdown();
-    const approachHtml = typeof renderFn === 'function'
-        ? renderFn(card.approach || '')
-        : (card.approach || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    const approachHtml = useMemo(() => {
+        if (!isAnswerShown) return '';
+        const renderFn = getRenderMarkdown();
+        return typeof renderFn === 'function'
+            ? renderFn(card.approach || '')
+            : (card.approach || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    }, [isAnswerShown, card.id, card.approach]);
     const filterLabel = activeFilter
         ? (tagRegistry.length > 0 ? TagRegistry.hydrate([activeFilter], tagRegistry)[0] : activeFilter)
         : '';
@@ -535,7 +530,9 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
         : [];
     const sessionLabel = recallContext?.kind === 'page-card'
         ? (isDueNow ? 'Problem Recall (Due)' : 'Problem Recall (Early)')
-        : (!activeFilter && isInterleaved !== false ? 'Interleaved Session' : 'Focused Topic Session');
+        : recallContext?.kind === 'practice-single'
+            ? 'Practice Mode'
+            : (!activeFilter && isInterleaved !== false ? 'Interleaved Session' : 'Focused Topic Session');
 
     const confusableCards = (card.confusableCardIds || [])
         .map(cid => allCards.find(c => c.id === cid))
@@ -546,6 +543,50 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
         { level: 2, label: 'Medium' },
         { level: 3, label: 'High / Certain' }
     ];
+
+    const renderApproachIconActions = () => (onEditNotes || onFullscreen) ? (
+        <div class="fsrs-approach-icon-actions">
+            {onEditNotes ? (
+                <button
+                    id="fsrs-edit-notes-btn"
+                    type="button"
+                    class="fsrs-icon-btn"
+                    title="Edit Notes"
+                    aria-label="Edit Notes"
+                    onClick={onEditNotes}
+                >
+                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px' }}>
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </svg>
+                </button>
+            ) : null}
+            {onFullscreen ? (
+                <button
+                    id="fsrs-review-fullscreen-btn"
+                    type="button"
+                    class="fsrs-icon-btn"
+                    title="Open in Fullscreen Editor (E)"
+                    aria-label="Open in Fullscreen Editor"
+                    onClick={onFullscreen}
+                >
+                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px' }}>
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                    </svg>
+                </button>
+            ) : null}
+        </div>
+    ) : null;
+
+    const renderApproachHeader = () => (
+        <div class="fsrs-approach-header-row">
+            <strong>Your Approach:</strong>
+            {renderApproachIconActions()}
+        </div>
+    );
 
     const headerTitle = card.problemTitle;
 
@@ -574,87 +615,80 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
         <div class="fsrs-rating-buttons">
             <div class="fsrs-rating-btn-wrapper">
                 <button type="button" class="fsrs-btn-again" data-rating="1" title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" onClick={() => onRate && onRate(1)}>Again</button>
-                <kbd class="fsrs-kbd-hint">1</kbd>
             </div>
             <div class="fsrs-rating-btn-wrapper">
                 <button type="button" class="fsrs-btn-hard" data-rating="2" title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" onClick={() => onRate && onRate(2)}>Hard</button>
-                <kbd class="fsrs-kbd-hint">2</kbd>
             </div>
             <div class="fsrs-rating-btn-wrapper">
                 <button type="button" class="fsrs-btn-good" data-rating="3" title="Remembered cleanly (Shortcut: 3)" onClick={() => onRate && onRate(3)}>Good</button>
-                <kbd class="fsrs-kbd-hint">3</kbd>
             </div>
             <div class="fsrs-rating-btn-wrapper">
                 <button type="button" class="fsrs-btn-easy" data-rating="4" title="Instant recall (Shortcut: 4)" onClick={() => onRate && onRate(4)}>Easy</button>
-                <kbd class="fsrs-kbd-hint">4</kbd>
             </div>
         </div>
     );
 
     return (
         <Fragment>
-            {recallContext?.kind === 'page-card' && globalDueCount > 0 && onStartInterleavedQueue ? (
-                <div class="fsrs-queue-cta-banner">
-                    <button
-                        id="fsrs-interleaved-queue-cta"
-                        type="button"
-                        class="fsrs-queue-cta-btn"
-                        onClick={onStartInterleavedQueue}
-                    >
-                        <span>
-                            {isInterleaved !== false
-                                ? `Interleaved Queue (${globalDueCount} due) →`
-                                : `Review Due Queue (${globalDueCount} due) →`}
-                        </span>
-                    </button>
-                </div>
-            ) : null}
-            <div class="fsrs-review-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
-                    <h4 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{headerTitle}</h4>
-                    {activeFilter ? (
-                        <div class="fsrs-filter-badge">
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
-                                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+            <div class="fsrs-problem-hero">
+                <div class="fsrs-review-header">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
+                        <h4 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{headerTitle}</h4>
+                        {activeFilter ? (
+                            <div class="fsrs-filter-badge">
+                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                                </svg>
+                                {filterLabel}
+                            </div>
+                        ) : null}
+                    </div>
+                    {onBack ? (
+                        <button
+                            id="fsrs-back-btn"
+                            type="button"
+                            class="fsrs-back-btn"
+                            title="Go Back"
+                            aria-label="Go Back"
+                            onClick={onBack}
+                        >
+                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                                <line x1="19" y1="12" x2="5" y2="12" />
+                                <polyline points="12 19 5 12 12 5" />
                             </svg>
-                            {filterLabel}
-                        </div>
+                            Back
+                        </button>
                     ) : null}
                 </div>
-                {onBack ? (
-                    <button
-                        id="fsrs-back-btn"
-                        type="button"
-                        class="fsrs-back-btn"
-                        title="Go Back"
-                        aria-label="Go Back"
-                        onClick={onBack}
-                    >
-                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
-                            <line x1="19" y1="12" x2="5" y2="12" />
-                            <polyline points="12 19 5 12 12 5" />
+                <div class="fsrs-recall-status-strip">
+                    <span class={`fsrs-due-status-pill${isDueNow ? ' is-due' : ' is-early'}`}>
+                        {isDueNow ? 'Due Now' : earlyStatusLabel}
+                    </span>
+                    <a href={card.problemUrl} target="_blank" rel="noopener noreferrer" class="fsrs-problem-link">
+                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                         </svg>
-                        Back
-                    </button>
+                        Open Problem
+                    </a>
+                </div>
+                {hydratedTags.length > 0 ? (
+                    hideTagsUntilReveal && !isAnswerShown ? (
+                        <div class="fsrs-blind-tags-hidden">
+                            Blind Mode: Topic tags hidden until reveal
+                        </div>
+                    ) : (
+                        <div class="fsrs-review-tags">
+                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                                <line x1="7" y1="7" x2="7.01" y2="7" />
+                            </svg>
+                            <span>{hydratedTags.join(', ')}</span>
+                        </div>
+                    )
                 ) : null}
             </div>
-            <div class="fsrs-recall-status-strip">
-                <span class={`fsrs-due-status-pill${isDueNow ? ' is-due' : ' is-early'}`}>
-                    {isDueNow ? 'Due Now' : earlyStatusLabel}
-                </span>
-                {!isAnswerShown && onUnlockEdit ? (
-                    <button
-                        id="fsrs-unlock-edit-btn"
-                        type="button"
-                        class="fsrs-unlock-edit-btn"
-                        title="Unlock & Edit Notes"
-                        onClick={onUnlockEdit}
-                    >
-                        Unlock &amp; Edit
-                    </button>
-                ) : null}
-            </div>
-            {recallContext?.kind !== 'page-card' ? (
+            {recallContext?.kind !== 'page-card' && recallContext?.kind !== 'practice-single' ? (
                 <Fragment>
                     <div class="fsrs-progress-bar">
                         <div class="fsrs-progress-fill" style={{ width: `${progressPct}%` }} />
@@ -695,32 +729,9 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                     </div>
                 </div>
             ) : null}
-            {hydratedTags.length > 0 ? (
-                hideTagsUntilReveal && !isAnswerShown ? (
-                    <div class="fsrs-blind-tags-hidden">
-                        Blind Mode: Topic tags hidden until reveal
-                    </div>
-                ) : (
-                    <div class="fsrs-review-tags">
-                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
-                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-                            <line x1="7" y1="7" x2="7.01" y2="7" />
-                        </svg>
-                        <span>{hydratedTags.join(', ')}</span>
-                    </div>
-                )
-            ) : null}
-            <p class="fsrs-problem-link-row">
-                <a href={card.problemUrl} target="_blank" rel="noopener noreferrer" class="fsrs-problem-link">
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
-                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                    </svg>
-                    Open Problem Page
-                </a>
-            </p>
             {isCloze && hasClozeBlanks ? (
                 <div class="fsrs-cloze-stage">
+                    {isAnswerShown ? renderApproachHeader() : null}
                     <ClozeRenderer
                         text={card.approach || ''}
                         activeIndex={card.clozeIndex ?? 1}
@@ -754,24 +765,6 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             ) : null}
                         </div>
                     ) : null}
-                    <div class="fsrs-confidence-selector">
-                        <span class="fsrs-inline-label">Confidence:</span>
-                        {confidenceLevels.map(c => {
-                            const active = preConfidence === c.level;
-                            return (
-                                <button
-                                    key={c.level}
-                                    type="button"
-                                    data-confidence={String(c.level)}
-                                    class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-confidence-active' : ''}`}
-                                    aria-pressed={active}
-                                    onClick={() => onPreConfidenceChange && onPreConfidenceChange(active ? null : c.level)}
-                                >
-                                    {c.label}
-                                </button>
-                            );
-                        })}
-                    </div>
                     {needsRecallGate ? (
                         <div class={`fsrs-recall-gate${isNudgeActive ? ' is-nudge' : ''}`}>
                             <label htmlFor="fsrs-recall-attempt" class="fsrs-field-label">
@@ -799,49 +792,53 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                 </div>
             ) : null}
             {isAnswerShown ? (
-                <div id="fsrs-approach-answer">
-                    {card.plainSummary ? (
-                        <div class="fsrs-plain-summary-box">
-                            <strong>Core Idea:</strong> {card.plainSummary}
-                        </div>
-                    ) : null}
-                    {(card.timeComplexity || card.spaceComplexity) ? (
-                        <div class="fsrs-complexity-badges">
-                            {card.timeComplexity ? (
-                                <span class="fsrs-complexity-badge">
-                                    Time: {card.timeComplexity}
-                                </span>
+                <div id="fsrs-approach-answer" class="fsrs-answer-stack">
+                    {(!(isCloze && hasClozeBlanks) || card.plainSummary || card.timeComplexity || card.spaceComplexity || card.triggerCue || card.mentalModel) ? (
+                        <div class="fsrs-solution-card">
+                            {card.plainSummary ? (
+                                <div class="fsrs-plain-summary-box">
+                                    <strong>Core Idea:</strong> {card.plainSummary}
+                                </div>
                             ) : null}
-                            {card.spaceComplexity ? (
-                                <span class="fsrs-complexity-badge">
-                                    Space: {card.spaceComplexity}
-                                </span>
+                            {(card.timeComplexity || card.spaceComplexity) ? (
+                                <div class="fsrs-complexity-badges">
+                                    {card.timeComplexity ? (
+                                        <span class="fsrs-complexity-badge">
+                                            Time: {card.timeComplexity}
+                                        </span>
+                                    ) : null}
+                                    {card.spaceComplexity ? (
+                                        <span class="fsrs-complexity-badge">
+                                            Space: {card.spaceComplexity}
+                                        </span>
+                                    ) : null}
+                                </div>
                             ) : null}
+                            {(card.triggerCue || card.mentalModel) ? (
+                                <div class="fsrs-mental-model-box">
+                                    {card.triggerCue ? <div><strong>Trigger:</strong> {card.triggerCue}</div> : null}
+                                    {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
+                                </div>
+                            ) : null}
+                            {(isCloze && hasClozeBlanks) ? null : (requireGeneration && recallAttempt.trim() ? (
+                                <div class="fsrs-recall-comparison">
+                                    <div class="fsrs-recall-attempt-box">
+                                        <strong>Your Recall Attempt:</strong>
+                                        <div class="fsrs-recall-attempt-text">{recallAttempt}</div>
+                                    </div>
+                                    <div class="fsrs-markdown fsrs-recall-approach-box">
+                                        {renderApproachHeader()}
+                                        <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                                    </div>
+                                </div>
+                            ) : (
+                                <div class="fsrs-markdown">
+                                    {renderApproachHeader()}
+                                    <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                                </div>
+                            ))}
                         </div>
                     ) : null}
-                    {(card.triggerCue || card.mentalModel) ? (
-                        <div class="fsrs-mental-model-box">
-                            {card.triggerCue ? <div><strong>Trigger:</strong> {card.triggerCue}</div> : null}
-                            {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
-                        </div>
-                    ) : null}
-                    {(isCloze && hasClozeBlanks) ? null : (requireGeneration && recallAttempt.trim() ? (
-                        <div class="fsrs-recall-comparison">
-                            <div class="fsrs-recall-attempt-box">
-                                <strong>Your Recall Attempt:</strong>
-                                <div class="fsrs-recall-attempt-text">{recallAttempt}</div>
-                            </div>
-                            <div class="fsrs-markdown fsrs-recall-approach-box">
-                                <strong>Your Approach:</strong>
-                                <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
-                            </div>
-                        </div>
-                    ) : (
-                        <div class="fsrs-markdown">
-                            <strong>Your Approach:</strong>
-                            <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
-                        </div>
-                    ))}
                     {confusableCards.length > 0 ? (
                         <div class="fsrs-confusable-comparison">
                             <strong>Compare with Counterpart (Why this instead?):</strong>
@@ -862,11 +859,36 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             aria-expanded={showLapseReasons}
                             onClick={() => setShowLapseReasons(prev => !prev)}
                         >
-                            <span>Lapse reason (if Again/Hard){selectedLapseReason ? ` · ${LAPSE_REASONS.find(r => r.id === selectedLapseReason)?.label || selectedLapseReason}` : ''}</span>
+                            <span>
+                                Optional: Confidence &amp; Lapse Tag
+                                {preConfidence ? ` · ${confidenceLevels.find(c => c.level === preConfidence)?.label || preConfidence}` : ''}
+                                {selectedLapseReason ? ` · ${LAPSE_REASONS.find(r => r.id === selectedLapseReason)?.label || selectedLapseReason}` : ''}
+                            </span>
                             <span aria-hidden="true">{showLapseReasons ? '▾' : '▸'}</span>
                         </button>
                         {showLapseReasons ? (
                             <div class="fsrs-lapse-reasons-wrap">
+                                <div class="fsrs-confidence-selector">
+                                    <span class="fsrs-inline-label">Confidence:</span>
+                                    {confidenceLevels.map(c => {
+                                        const active = preConfidence === c.level;
+                                        return (
+                                            <button
+                                                key={c.level}
+                                                type="button"
+                                                data-confidence={String(c.level)}
+                                                class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-confidence-active' : ''}`}
+                                                aria-pressed={active}
+                                                disabled={Boolean(selectedLapseReason)}
+                                                onClick={() => onPreConfidenceChange && onPreConfidenceChange(active ? null : c.level)}
+                                            >
+                                                {c.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <div class="fsrs-diagnostics-divider" />
+                                <div class="fsrs-lapse-section-label">If Again / Hard — why did it lapse?</div>
                                 <div class="fsrs-lapse-reasons">
                                     {LAPSE_REASONS.map(reason => {
                                         const active = selectedLapseReason === reason.id;
@@ -877,6 +899,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                                                 data-lapse-reason={reason.id}
                                                 class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-lapse-chip-active' : ''}`}
                                                 aria-pressed={active}
+                                                disabled={Boolean(preConfidence)}
                                                 onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
                                             >
                                                 {reason.label}
@@ -900,50 +923,18 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             </div>
                         ) : null}
                     </div>
-                    {!isDueNow ? (
-                        <div class="fsrs-early-practice-bar">
-                            {onPracticeDone ? (
-                                <button
-                                    id="fsrs-practice-done-btn"
-                                    type="button"
-                                    class="fsrs-secondary-btn fsrs-practice-done-btn"
-                                    onClick={onPracticeDone}
-                                >
-                                    Done (Practice Only)
-                                </button>
-                            ) : null}
-                            <div class="fsrs-early-rating-group">
-                                <span class="fsrs-early-rating-label">Log Early FSRS Review:</span>
+                    <div class="fsrs-review-footer">
+                        {!isDueNow ? (
+                            <div class="fsrs-early-practice-bar">
+                                <div class="fsrs-footer-header-row">
+                                    <span class="fsrs-early-rating-label">Log Early FSRS Review:</span>
+                                </div>
                                 {renderRatingButtons()}
                             </div>
-                        </div>
-                    ) : (
-                        renderRatingButtons()
-                    )}
-                    {(onEditNotes || onFullscreen) ? (
-                        <div class="fsrs-post-reveal-actions">
-                            {onEditNotes ? (
-                                <button
-                                    id="fsrs-edit-notes-btn"
-                                    type="button"
-                                    class="fsrs-secondary-btn"
-                                    onClick={onEditNotes}
-                                >
-                                    Edit Notes
-                                </button>
-                            ) : null}
-                            {onFullscreen ? (
-                                <button
-                                    id="fsrs-review-fullscreen-btn"
-                                    type="button"
-                                    class="fsrs-secondary-btn"
-                                    onClick={onFullscreen}
-                                >
-                                    Fullscreen
-                                </button>
-                            ) : null}
-                        </div>
-                    ) : null}
+                        ) : (
+                            renderRatingButtons()
+                        )}
+                    </div>
                 </div>
             ) : null}
             {!isAnswerShown ? (
@@ -1814,7 +1805,9 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     };
 
     const handleToggleBlindMode = (enabled: boolean) => {
-        setHideTagsDuringReview(enabled);
+        safeFlushSync(() => {
+            setHideTagsDuringReview(enabled);
+        });
         tracker.setBlindMode(enabled);
     };
 
@@ -1841,12 +1834,15 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     };
 
     const isApproachPreview = approachMode === 'preview';
-    const renderMarkdownFn = getRenderMarkdown() || Markdown.render;
-    const approachPreviewHtml = isApproachPreview
-        ? (approachText.trim().length > 0
+    const approachPreviewHtml = useMemo(() => {
+        if ((viewMode !== 'author' && viewMode !== 'edit') || !isApproachPreview) {
+            return '';
+        }
+        const renderMarkdownFn = getRenderMarkdown() || Markdown.render;
+        return approachText.trim().length > 0
             ? renderMarkdownFn(approachText)
-            : '<p class="fsrs-approach-preview-empty">No approach notes yet.</p>')
-        : '';
+            : '<p class="fsrs-approach-preview-empty">No approach notes yet.</p>';
+    }, [viewMode, isApproachPreview, approachText]);
 
     const utilsAny = tracker.utils as any;
     const problem = utilsAny && typeof utilsAny.extractProblemDetails === 'function' ? utilsAny.extractProblemDetails() : null;
@@ -1883,7 +1879,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 <TrackerHeader
                     problemTitle={problem?.title}
                     hideTagsDuringReview={hideTagsDuringReview}
-                    onToggleBlindMode={() => handleToggleBlindMode(!hideTagsDuringReview)}
+                    onToggleBlindMode={viewMode === 'recall' && revealPhase === 'revealed' ? undefined : () => handleToggleBlindMode(!hideTagsDuringReview)}
                     onMinimize={handleMinimize}
                     onClose={handleClose}
                 />
@@ -1977,17 +1973,6 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             <option value="basic">Basic</option>
                             <option value="cloze">Cloze Deletion</option>
                         </select>
-                        {existingCardId ? (
-                            <button
-                                id="fsrs-practice-card-btn"
-                                type="button"
-                                class="fsrs-secondary-btn fsrs-practice-btn"
-                                title="Practice this card in Review Mode now"
-                                onClick={() => tracker.practiceCard(existingCardId)}
-                            >
-                                Practice
-                            </button>
-                        ) : null}
                     </div>
                     {cardType === 'cloze' ? (
                         <div class="fsrs-card-type-hint" role="note">
@@ -2211,7 +2196,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             recallAttempt={recallAttempt}
                             onRecallAttemptChange={setRecallAttempt}
                             preConfidence={preConfidence}
-                            onPreConfidenceChange={setPreConfidence}
+                            onPreConfidenceChange={(level) => safeFlushSync(() => setPreConfidence(level))}
                             selectedLapseReason={selectedLapseReason}
                             onSelectLapseReason={setSelectedLapseReason}
                             lapseNote={lapseNote}
@@ -2228,11 +2213,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 tracker._startReviewSession();
                             }}
                             recallContext={recallContext}
-                            globalDueCount={globalDueCount}
-                            onStartInterleavedQueue={() => tracker.startReview()}
                             onEditNotes={() => tracker.enterEditModeForCard(reviewCard.id, true)}
-                            onUnlockEdit={() => tracker.enterEditModeForCard(reviewCard.id, false)}
-                            onPracticeDone={() => tracker.handlePageCardPracticeDone()}
                             onFullscreen={() => tracker.openQuickEditForCard(reviewCard)}
                             recallGateNudge={recallGateNudge}
                             onClearRecallGateNudge={() => setRecallGateNudge(false)}
@@ -2349,6 +2330,12 @@ export class Tracker {
     /** Once-per-instance guard so stale-context refresh notices do not spam toasts. */
     private staleContextNotified: boolean = false;
 
+    /** Tracks the last rendered view mode and page-card ID to avoid resetting in-progress recall on passive refreshes. */
+    private _currentViewMode: TrackerViewMode | null = null;
+    private _currentRecallCardId: string | null = null;
+    private _blindModeWriteSeq: number = 0;
+    private _fallbackState: AlgoRecallState | null = null;
+
     /**
      * Initializes default widget state and binds callback handlers.
      */
@@ -2443,11 +2430,21 @@ export class Tracker {
      */
     get state(): AlgoRecallState {
         try {
-            return getAlgoRecallGlobal().state;
+            const globalObj = getAlgoRecallGlobal();
+            if (!globalObj.state) {
+                if (!this._fallbackState) {
+                    this._fallbackState = { cards: [], topicWeights: {}, scheduler: new FsrsScheduler() };
+                }
+                globalObj.state = this._fallbackState as any;
+            }
+            return globalObj.state as AlgoRecallState;
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to get AlgoRecall state: ${errorMessage}`, { err });
-            return { cards: [], topicWeights: {}, scheduler: new FsrsScheduler() };
+            if (!this._fallbackState) {
+                this._fallbackState = { cards: [], topicWeights: {}, scheduler: new FsrsScheduler() };
+            }
+            return this._fallbackState;
         }
     }
 
@@ -2676,7 +2673,7 @@ export class Tracker {
 
             const globalDueCount = this.getDueCards().length;
 
-            if (!forceReset && this._inReviewSession) {
+            if (!forceReset && (this._inReviewSession || this._currentViewMode === 'tag-picker')) {
                 ensureCardIds(this.state.cards);
                 const targetCleanUrl = cleanUrl(window.location.href);
                 const urlCards = getCardsForUrl(this.state.cards, targetCleanUrl);
@@ -2772,6 +2769,8 @@ export class Tracker {
                         this._appControls.setLastRating((activeCard as any).lastRating);
 
                         if (this._inEditMode) {
+                            this._currentViewMode = 'edit';
+                            this._currentRecallCardId = null;
                             this._appControls.setViewMode('edit');
                             this._appControls.setRecallContext(null);
                             this._appControls.setReviewCard(null);
@@ -2799,10 +2798,16 @@ export class Tracker {
                             this._appControls.setShowDeleteBtn(true);
                         } else {
                             // Default existing-card entry: spoiler-free Recall mode (prompt phase)
+                            // Preserve active recall progress (revealPhase, recallAttempt, preConfidence)
+                            // when passively refreshing the same page card without forceReset.
+                            const preserveRecallProgress =
+                                !forceReset &&
+                                this._currentViewMode === 'recall' &&
+                                this._currentRecallCardId === activeCard.id;
                             const isDue = typeof activeCard.due !== 'number' || activeCard.due <= now;
-                            this.cardStartTime = now;
+                            this._currentViewMode = 'recall';
+                            this._currentRecallCardId = activeCard.id;
                             this._appControls.setViewMode('recall');
-                            this._appControls.setRevealPhase('prompt');
                             this._appControls.setRecallContext({
                                 kind: 'page-card',
                                 cardId: activeCard.id,
@@ -2811,12 +2816,18 @@ export class Tracker {
                             this._appControls.setReviewCard(activeCard);
                             this._appControls.setReviewIndex(urlCards.indexOf(activeCard) + 1);
                             this._appControls.setTotalToReview(urlCards.length);
-                            this._appControls.setRecallAttempt('');
-                            this._appControls.setPreConfidence(null);
-                            this._appControls.setSelectedLapseReason(null);
+                            if (!preserveRecallProgress) {
+                                this.cardStartTime = now;
+                                this._appControls.setRevealPhase('prompt');
+                                this._appControls.setRecallAttempt('');
+                                this._appControls.setPreConfidence(null);
+                                this._appControls.setSelectedLapseReason(null);
+                            }
                         }
                     } else {
                         // Zero cards on URL or '+ Add Card' -> Author mode
+                        this._currentViewMode = 'author';
+                        this._currentRecallCardId = null;
                         this._appControls.setViewMode('author');
                         this._appControls.setRevealPhase('prompt');
                         this._appControls.setRecallContext(null);
@@ -3235,6 +3246,8 @@ export class Tracker {
 
             safeFlushSync(() => {
                 if (this._appControls) {
+                    this._currentViewMode = 'tag-picker';
+                    this._currentRecallCardId = null;
                     this._appControls.setViewMode('tag-picker');
                     this._appControls.setUniqueTags(uniqueTags);
                     this._appControls.setAllDueCount(allDue.length);
@@ -3382,6 +3395,8 @@ export class Tracker {
 
             safeFlushSync(() => {
                 if (this._appControls) {
+                    this._currentViewMode = 'recall';
+                    this._currentRecallCardId = currentCard.id;
                     this._appControls.setViewMode('recall');
                     this._appControls.setRevealPhase('prompt');
                     this._appControls.setRecallContext(
@@ -3430,9 +3445,16 @@ export class Tracker {
                 ...(this.state.extensionSettings || {}),
                 hideTagsDuringReview: enabled
             };
+            if (this._appControls) {
+                safeFlushSync(() => {
+                    this._appControls?.setHideTagsDuringReview(enabled);
+                });
+            }
+            const writeSeq = ++this._blindModeWriteSeq;
             if (isExtensionContextValid() && chrome.storage?.local) {
                 chrome.storage.local.get(['extensionSettings'], (res: StorageData) => {
                     try {
+                        if (writeSeq !== this._blindModeWriteSeq) return;
                         if (!isExtensionContextValid() || !chrome.storage?.local) return;
                         const nextSettings: ExtensionSettings = {
                             ...(res?.extensionSettings || {}),

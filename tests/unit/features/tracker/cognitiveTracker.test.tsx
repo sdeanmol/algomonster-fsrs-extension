@@ -269,6 +269,19 @@ describe('Tracker Cognitive Enhancements', () => {
             />,
             container
         );
+        expect(container.querySelector('button[data-confidence="3"]')).toBeNull();
+
+        render(
+            <TrackerCardReviewView
+                card={makeCard()}
+                index={1}
+                total={1}
+                isAnswerShown={true}
+                preConfidence={3}
+                onPreConfidenceChange={onPreConf}
+            />,
+            container
+        );
 
         const highBtn = container.querySelector('button[data-confidence="3"]');
         expect(highBtn?.getAttribute('aria-pressed')).toBe('true');
@@ -577,7 +590,7 @@ describe('Tracker Cognitive Enhancements', () => {
             expect((container.querySelector('#fsrs-approach') as HTMLTextAreaElement).value).toBe('');
         });
 
-        it('Interleaved Queue CTA enters interleaved-queue and hides URL-scoped TrackerNavBar', () => {
+        it('omits Interleaved Queue CTA from page-card Tracker while tracker.startReview() still hides TrackerNavBar in interleaved-queue', () => {
             const card1 = makeCard({ id: 'c1', problemUrl, tags: ['Array'], due: Date.now() - 2000 });
             const card2 = makeCard({
                 id: 'c2',
@@ -586,7 +599,7 @@ describe('Tracker Cognitive Enhancements', () => {
                 tags: ['Two Pointers'],
                 due: Date.now() - 1000
             });
-            setupTrackerEnv([card1, card2], {
+            const tracker = setupTrackerEnv([card1, card2], {
                 hideTagsDuringReview: true,
                 requireGenerationBeforeReveal: true,
                 interleaveReviewQueue: true
@@ -594,12 +607,9 @@ describe('Tracker Cognitive Enhancements', () => {
 
             (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
             expect(container.querySelector('#fsrs-nav-bar')).toBeTruthy();
+            expect(container.querySelector('#fsrs-interleaved-queue-cta')).toBeNull();
 
-            const cta = container.querySelector('#fsrs-interleaved-queue-cta') as HTMLElement;
-            expect(cta).toBeTruthy();
-            expect(cta.textContent).toContain('Interleaved Queue (2 due)');
-
-            cta.click();
+            tracker.startReview();
             // URL-scoped TrackerNavBar is hidden in tag-picker / interleaved-queue
             expect(container.querySelector('#fsrs-nav-bar')).toBeNull();
             const startFilteredBtn = container.querySelector('#fsrs-start-filtered-btn') as HTMLElement | null;
@@ -625,21 +635,12 @@ describe('Tracker Cognitive Enhancements', () => {
             (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
             (container.querySelector('#fsrs-show-answer-btn') as HTMLElement).click();
 
-            const practiceDoneBtn = container.querySelector('#fsrs-practice-done-btn') as HTMLElement;
-            expect(practiceDoneBtn).toBeTruthy();
-            expect(practiceDoneBtn.textContent).toContain('Done (Practice Only)');
+            expect(container.querySelector('#fsrs-practice-done-btn')).toBeNull();
             expect(container.querySelector('.fsrs-early-rating-label')?.textContent).toContain('Log Early FSRS Review');
             expect(container.querySelector('button[data-rating="3"]')).toBeTruthy();
-
-            practiceDoneBtn.click();
-            // Returns to prompt phase without mutating FSRS schedule
-            expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
-            expect(card.reps).toBe(2);
-            expect(card.stability).toBe(5);
-            expect(card.due).toBe(futureDue);
         });
 
-        it('edit mode for existing card shows Save & Done / Back to Recall without FSRS rating bar, and Unlock & Edit prompts confirmation', () => {
+        it('omits Unlock & Edit pre-reveal, and post-reveal Edit Notes shows Save & Done / Back to Recall without FSRS rating bar', () => {
             const card = makeCard({ id: 'c1', problemUrl });
             setupTrackerEnv([card], {
                 hideTagsDuringReview: true,
@@ -647,19 +648,45 @@ describe('Tracker Cognitive Enhancements', () => {
             });
 
             (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
-            const unlockBtn = container.querySelector('#fsrs-unlock-edit-btn') as HTMLElement;
-            expect(unlockBtn).toBeTruthy();
+            expect(container.querySelector('#fsrs-unlock-edit-btn')).toBeNull();
+            expect(container.querySelector('button[data-confidence="2"]')).toBeNull();
 
-            // Canceling confirmation keeps user in recall prompt
-            const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValueOnce(false);
-            unlockBtn.click();
-            expect(confirmSpy).toHaveBeenCalledTimes(1);
-            expect(container.querySelector('#fsrs-body')).toBeNull();
-            expect(container.querySelector('#fsrs-show-answer-btn')).toBeTruthy();
+            // Reveal via Skip recall & reveal -> Blind toggle hides, Optional diagnostics expand -> Confidence chips toggle cleanly
+            (container.querySelector('#fsrs-skip-reveal-btn') as HTMLElement).click();
+            expect(container.querySelector('#fsrs-header-blind-toggle')).toBeNull();
+            const diagToggle = container.querySelector('.fsrs-lapse-toggle-btn') as HTMLElement;
+            expect(diagToggle).toBeTruthy();
+            diagToggle.click();
+            const mediumBtn = container.querySelector('button[data-confidence="2"]') as HTMLButtonElement;
+            const lapseBtn = container.querySelector('button[data-lapse-reason="wrong_pattern"]') as HTMLButtonElement;
+            expect(mediumBtn).toBeTruthy();
+            expect(lapseBtn).toBeTruthy();
+            expect(mediumBtn.disabled).toBe(false);
+            expect(lapseBtn.disabled).toBe(false);
 
-            // Confirming enters edit mode without FSRS rating bar
-            confirmSpy.mockReturnValueOnce(true);
-            unlockBtn.click();
+            // Selecting Confidence disables Lapse Reason pills
+            mediumBtn.click();
+            expect(mediumBtn.getAttribute('aria-pressed')).toBe('true');
+            expect(mediumBtn.classList.contains('fsrs-confidence-active')).toBe(true);
+            expect(lapseBtn.disabled).toBe(true);
+
+            // Deselecting Confidence re-enables Lapse Reason pills
+            mediumBtn.click();
+            expect(mediumBtn.getAttribute('aria-pressed')).toBe('false');
+            expect(mediumBtn.classList.contains('fsrs-confidence-active')).toBe(false);
+            expect(lapseBtn.disabled).toBe(false);
+
+            // Selecting Lapse Reason disables Confidence pills
+            lapseBtn.click();
+            expect(lapseBtn.getAttribute('aria-pressed')).toBe('true');
+            expect(mediumBtn.disabled).toBe(true);
+            lapseBtn.click();
+            expect(mediumBtn.disabled).toBe(false);
+
+            // Edit Notes enters edit mode without FSRS rating bar
+            const editNotesBtn = container.querySelector('#fsrs-edit-notes-btn') as HTMLElement;
+            expect(editNotesBtn).toBeTruthy();
+            editNotesBtn.click();
             expect(container.querySelector('#fsrs-body')).toBeTruthy();
             expect(container.querySelector('#fsrs-save-edit-btn')?.textContent).toContain('Save & Done');
             expect(container.querySelector('#fsrs-cancel-edit-btn')?.textContent).toContain('Back to Recall');
@@ -692,6 +719,74 @@ describe('Tracker Cognitive Enhancements', () => {
             expect(container.querySelector('.fsrs-blind-tags-hidden')).toBeTruthy();
             expect(container.querySelector('.fsrs-review-tags')).toBeNull();
             expect(container.querySelector('#fsrs-recall-attempt')).toBeNull();
+        });
+
+        it('clicking Blind: Off in TrackerHeader toggles Blind: On, hides NavBar tags, and survives passive refreshWidgetState', () => {
+            const card = makeCard({ id: 'c1', problemUrl, tags: ['Sorting'] });
+            const tracker = setupTrackerEnv([card], {
+                hideTagsDuringReview: false,
+                requireGenerationBeforeReveal: true
+            });
+
+            (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
+
+            const blindBtn = container.querySelector('#fsrs-header-blind-toggle') as HTMLButtonElement;
+            expect(blindBtn).toBeTruthy();
+            expect(blindBtn.textContent).toBe('Blind: Off');
+            expect(container.querySelector('#fsrs-nav-bar')?.textContent).toContain('Card 1 (Sorting)');
+
+            // Toggle Blind Mode On
+            blindBtn.click();
+            expect(blindBtn.textContent).toBe('Blind: On');
+            expect(blindBtn.getAttribute('aria-pressed')).toBe('true');
+            expect(tracker.state.extensionSettings?.hideTagsDuringReview).toBe(true);
+            expect(container.querySelector('#fsrs-nav-bar')?.textContent).not.toContain('(Sorting)');
+            expect(container.querySelector('.fsrs-blind-tags-hidden')).toBeTruthy();
+
+            // Passive refreshWidgetState (e.g., from storage or click listener) preserves Blind: On
+            tracker.refreshWidgetState(false);
+            expect(container.querySelector('#fsrs-header-blind-toggle')?.textContent).toBe('Blind: On');
+            expect(container.querySelector('#fsrs-nav-bar')?.textContent).not.toContain('(Sorting)');
+
+            // Toggle Blind Mode back Off
+            (container.querySelector('#fsrs-header-blind-toggle') as HTMLButtonElement).click();
+            expect(container.querySelector('#fsrs-header-blind-toggle')?.textContent).toBe('Blind: Off');
+            expect(tracker.state.extensionSettings?.hideTagsDuringReview).toBe(false);
+            expect(container.querySelector('#fsrs-nav-bar')?.textContent).toContain('Card 1 (Sorting)');
+        });
+
+        it('Show Approach with non-empty recall attempt and Skip recall & reveal both reveal #fsrs-approach-answer and survive passive refreshWidgetState', () => {
+            const card = makeCard({ id: 'c1', problemUrl, approach: 'Two pointers after sorting.' });
+            const tracker = setupTrackerEnv([card], {
+                hideTagsDuringReview: false,
+                requireGenerationBeforeReveal: true
+            });
+
+            (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
+
+            // 1. Typing recall attempt and clicking Show Approach reveals answer
+            const textarea = container.querySelector('#fsrs-recall-attempt') as HTMLTextAreaElement;
+            expect(textarea).toBeTruthy();
+            textarea.value = 'dsdsdsd';
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+
+            (container.querySelector('#fsrs-show-answer-btn') as HTMLButtonElement).click();
+            expect(container.querySelector('#fsrs-approach-answer')).toBeTruthy();
+            expect(container.querySelector('#fsrs-approach-answer')?.textContent).toContain('Two pointers after sorting.');
+
+            // Passive refreshWidgetState does not revert revealPhase back to prompt
+            tracker.refreshWidgetState(false);
+            expect(container.querySelector('#fsrs-approach-answer')).toBeTruthy();
+
+            // 2. Re-open with forceReset -> prompt phase -> Skip recall & reveal unlocks answer
+            tracker.refreshWidgetState(true);
+            expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
+            (container.querySelector('#fsrs-skip-reveal-btn') as HTMLButtonElement).click();
+            expect(container.querySelector('#fsrs-approach-answer')).toBeTruthy();
+
+            // Passive refreshWidgetState preserves revealed state
+            tracker.refreshWidgetState(false);
+            expect(container.querySelector('#fsrs-approach-answer')).toBeTruthy();
         });
     });
 });

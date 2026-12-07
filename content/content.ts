@@ -289,7 +289,7 @@ export class AlgoRecallOrchestrator {
                         return;
                     }
                     const target = e.target as HTMLElement | null;
-                    if (target && target.closest('a, button, [role="button"]')) {
+                    if (target && !isIgnoredMutationNode(target) && target.closest('a, button, [role="button"]')) {
                         this._scheduleTrackedTimeout(() => {
                             try {
                                 this.triggerAggressiveUIUpdate();

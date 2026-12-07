@@ -1952,22 +1952,34 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                         </div>
                     </div>
 
-                    {/* Quick Search & Tag Filter: Exact main structure, no rogue clear button or tag pills */}
+                    {/* Interleaved Queue Icon Launcher & Tag Filter */}
                     <div className="search-compact">
-                        <div className="search-input-wrapper">
+                        <button
+                            type="button"
+                            id="popup-interleaved-queue-btn"
+                            className="popup-interleaved-icon-btn"
+                            title={`Interleaved Queue${dueCount > 0 ? ` (${dueCount} due)` : ''} — Mix problems across patterns`}
+                            aria-label={`Interleaved Queue${dueCount > 0 ? ` (${dueCount} due)` : ''}`}
+                            data-tooltip={`Interleaved Queue${dueCount > 0 ? ` (${dueCount} due)` : ''}`}
+                            onClick={() => {
+                                const base = 'features/dashboard/interleaved/interleaved.html';
+                                const url = selectedTags.length === 1
+                                    ? `${base}?tag=${encodeURIComponent(selectedTags[0])}`
+                                    : base;
+                                openTab(url);
+                            }}
+                        >
                             <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="11" cy="11" r="8" />
-                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                                <polyline points="16 3 21 3 21 8" />
+                                <line x1="4" y1="20" x2="21" y2="3" />
+                                <polyline points="21 16 21 21 16 21" />
+                                <line x1="15" y1="15" x2="21" y2="21" />
+                                <line x1="4" y1="4" x2="9" y2="9" />
                             </svg>
-                            <input
-                                type="text"
-                                id="popup-search-input"
-                                className="search-input"
-                                placeholder="Search patterns..."
-                                value={searchQuery}
-                                onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
-                            />
-                        </div>
+                            {dueCount > 0 ? (
+                                <span className="popup-interleaved-badge">{dueCount}</span>
+                            ) : null}
+                        </button>
                         <MultiSelect
                             id="popup-tag-filter"
                             options={availableTagOptions}

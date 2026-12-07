@@ -207,6 +207,7 @@ export const ACTION_URL_MAP: Record<string, string> = {
     'open-analytics': 'features/dashboard/analytics/analytics.html',
     'open-pomodoro': 'features/dashboard/pomodoro/pomodoro.html',
     'open-study-plan': 'features/dashboard/studyplan/studyplan.html',
+    'open-interleaved-queue': 'features/dashboard/interleaved/interleaved.html',
     'open-forecast': 'features/dashboard/forecast/forecast.html',
     'open-history': 'features/dashboard/history/history.html',
     'open-heatmap': 'features/dashboard/heatmap/heatmap.html',

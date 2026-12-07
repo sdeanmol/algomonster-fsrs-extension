@@ -936,7 +936,18 @@ input.algo-tag-inline-input::placeholder,
     border-radius: 9999px;
 }
 
-.fsrs-confidence-active {
+#algo-fsrs-container .fsrs-chip-btn {
+    transition: none;
+}
+
+#algo-fsrs-container .fsrs-chip-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+#algo-fsrs-container .fsrs-chip-btn.fsrs-confidence-active,
+#algo-fsrs-container .fsrs-chip-btn.fsrs-confidence-active:hover {
     background: var(--w-primary-container);
     color: var(--w-on-primary-container);
     border-color: var(--w-primary);
@@ -2012,30 +2023,6 @@ input.algo-tag-inline-input::placeholder,
     flex-shrink: 0;
 }
 
-#algo-fsrs-container .fsrs-queue-cta-banner {
-    margin-bottom: 6px;
-}
-
-#algo-fsrs-container .fsrs-queue-cta-btn {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 7px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--w-primary);
-    background: var(--w-primary-container);
-    color: var(--w-on-primary-container);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: filter 0.15s ease;
-}
-
-#algo-fsrs-container .fsrs-queue-cta-btn:hover {
-    filter: brightness(1.06);
-}
-
 #algo-fsrs-container .fsrs-recall-status-strip {
     display: flex;
     align-items: center;
@@ -2062,18 +2049,125 @@ input.algo-tag-inline-input::placeholder,
     color: var(--w-on-primary-container);
 }
 
-#algo-fsrs-container .fsrs-unlock-edit-btn {
-    background: transparent;
-    border: none;
-    padding: 2px 4px;
-    font-size: 11px;
-    color: var(--w-text-low);
-    cursor: pointer;
-    text-decoration: underline;
+#algo-fsrs-container .fsrs-problem-hero {
+    background: var(--w-surface);
+    border: 1px solid var(--w-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
-#algo-fsrs-container .fsrs-unlock-edit-btn:hover {
-    color: var(--w-text-high);
+#algo-fsrs-container .fsrs-problem-hero .fsrs-review-header {
+    margin-bottom: 0;
+}
+
+#algo-fsrs-container .fsrs-problem-hero .fsrs-recall-status-strip {
+    justify-content: space-between;
+    margin-bottom: 0;
+}
+
+#algo-fsrs-container .fsrs-problem-hero .fsrs-review-tags,
+#algo-fsrs-container .fsrs-problem-hero .fsrs-blind-tags-hidden {
+    margin: 0;
+}
+
+#algo-fsrs-container .fsrs-answer-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#algo-fsrs-container .fsrs-solution-card {
+    background: var(--w-surface);
+    border: 1px solid var(--w-border);
+    border-left: 3px solid var(--w-primary);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#algo-fsrs-container .fsrs-solution-card .fsrs-markdown {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+}
+
+#algo-fsrs-container .fsrs-review-footer {
+    background: var(--w-surface);
+    border: 1px solid var(--w-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+#algo-fsrs-container .fsrs-footer-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#algo-fsrs-container .fsrs-lapse-reasons-wrap {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#algo-fsrs-container .fsrs-diagnostics-divider {
+    height: 1px;
+    background: var(--w-border);
+    margin: 6px 0;
+}
+
+#algo-fsrs-container .fsrs-lapse-section-label {
+    font-size: 11px;
+    color: var(--w-text-low);
+    margin-bottom: 4px;
+}
+
+#algo-fsrs-container .fsrs-approach-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+#algo-fsrs-container .fsrs-approach-header-row--end {
+    justify-content: flex-end;
+}
+
+#algo-fsrs-container .fsrs-approach-icon-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+#algo-fsrs-container .fsrs-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid var(--w-border);
+    background: var(--w-surface);
+    color: var(--w-text-med);
+    cursor: pointer;
+}
+
+#algo-fsrs-container .fsrs-icon-btn:hover {
+    background: var(--w-border);
+    border-color: var(--w-border-hover);
+    color: var(--w-text);
 }
 
 #algo-fsrs-container .fsrs-recall-gate.is-nudge .fsrs-recall-textarea {
@@ -2114,14 +2208,6 @@ input.algo-tag-inline-input::placeholder,
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--w-border);
-}
-
-#algo-fsrs-container .fsrs-practice-done-btn {
-    width: 100%;
-    justify-content: center;
 }
 
 #algo-fsrs-container .fsrs-early-rating-group {

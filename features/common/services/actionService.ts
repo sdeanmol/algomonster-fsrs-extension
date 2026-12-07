@@ -27,6 +27,7 @@ export type CommandActionId =
     | 'check-due-reviews'
     | 'view-due-cards'
     | 'open-study-plan'
+    | 'open-interleaved-queue'
     | 'toggle-theme'
     | 'open-analytics'
     | 'open-pomodoro'

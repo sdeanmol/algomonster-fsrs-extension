@@ -372,7 +372,105 @@ body {
 /* Search Compact */
 .search-compact {
     display: flex;
+    align-items: center;
     gap: 8px;
+}
+
+.popup-interleaved-icon-btn {
+    position: relative;
+    flex-shrink: 0;
+    width: 36px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--md-primary);
+    background: rgba(138, 180, 248, 0.14);
+    color: var(--md-primary);
+    cursor: pointer;
+}
+
+.popup-interleaved-icon-btn:hover {
+    background: rgba(138, 180, 248, 0.24);
+}
+
+.popup-interleaved-icon-btn::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 0;
+    top: calc(100% + 6px);
+    background: var(--md-surface-2, #252830);
+    color: var(--md-text-high);
+    border: 1px solid var(--md-border-strong, var(--md-border));
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--shadow-2);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-2px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    z-index: 1100;
+}
+
+.popup-interleaved-icon-btn:hover::after,
+.popup-interleaved-icon-btn:focus-visible::after {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.popup-interleaved-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 9999px;
+    background: var(--md-primary);
+    color: #0b192f;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.search-compact .multi-select-wrapper {
+    flex: 1;
+    min-width: 0;
+}
+
+.search-compact .multi-select-dropdown {
+    left: auto;
+    right: 0;
+    width: 268px;
+    min-width: 220px;
+    max-width: calc(100vw - 28px);
+}
+
+.search-compact .multi-select-option {
+    justify-content: flex-start;
+    text-align: left;
+}
+
+.search-compact .multi-select-option input[type="checkbox"] {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+}
+
+.search-compact .multi-select-option span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .search-input-wrapper {

@@ -357,14 +357,14 @@ describe('Tracker Group A Integration (MF-09, MF-10, MF-11)', () => {
             expect(preview?.textContent).toContain('[...]');
             expect(preview?.textContent).not.toContain('{{c1::');
 
-            // Clicking Practice launches Review Mode for this card even if due is in the future
-            const practiceBtn = container.querySelector('#fsrs-practice-card-btn') as HTMLButtonElement;
-            expect(practiceBtn).not.toBeNull();
-            practiceBtn.click();
+            // Redundant Practice button is removed from Edit mode; programmatic practiceCard still works without Interleaved label
+            expect(container.querySelector('#fsrs-practice-card-btn')).toBeNull();
+            tracker.practiceCard(existing.id);
             // Simulate async chrome.storage.onChanged -> refreshWidgetState() triggered by saveDraft()
             tracker.refreshWidgetState();
             expect(container.querySelector('.fsrs-cloze-stage')).not.toBeNull();
             expect(container.querySelector('.cloze-masked')).not.toBeNull();
+            expect(container.textContent).not.toContain('Interleaved Session');
         });
 
         it('hides Recall Attempt for Cloze cards with blanks', () => {

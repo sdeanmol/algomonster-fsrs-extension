@@ -66,7 +66,8 @@ module.exports = (env) => {
     'features/dashboard/history/history': './features/dashboard/history/history.tsx',
     'features/dashboard/forecast/forecast': './features/dashboard/forecast/forecast.tsx',
     'features/dashboard/studyplan/studyplan': './features/dashboard/studyplan/studyplan.tsx',
-    'features/dashboard/summary/summary': './features/dashboard/summary/summary.tsx'
+    'features/dashboard/summary/summary': './features/dashboard/summary/summary.tsx',
+    'features/dashboard/interleaved/interleaved': './features/dashboard/interleaved/interleaved.tsx'
   },
   output: {
     path: buildPath,
