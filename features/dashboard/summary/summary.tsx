@@ -408,7 +408,7 @@ export function SummaryApp({ dashboard: initialDashboard }: SummaryAppProps): VN
             {/* Smart Recommendations & Insights Section */}
             <section className="card section-card">
                 <h2 className="section-title">
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-warning)' }} aria-hidden="true">
+                    <svg className="svg-iconsection-icon-warning" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
                     </svg>
                     Smart Learning Advisor & Insights
@@ -422,7 +422,7 @@ export function SummaryApp({ dashboard: initialDashboard }: SummaryAppProps): VN
                 <div className="column-main">
                     <div className="card section-card">
                         <h3 className="section-title">
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-primary)' }} aria-hidden="true">
+                            <svg className="svg-iconsection-icon-primary" viewBox="0 0 24 24" aria-hidden="true">
                                 <line x1="18" y1="20" x2="18" y2="10" />
                                 <line x1="12" y1="20" x2="12" y2="4" />
                                 <line x1="6" y1="20" x2="6" y2="14" />
@@ -437,7 +437,7 @@ export function SummaryApp({ dashboard: initialDashboard }: SummaryAppProps): VN
 
                     <div className="card section-card">
                         <h3 className="section-title">
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-secondary)' }} aria-hidden="true">
+                            <svg className="svg-iconsection-icon-secondary" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M12 4.5a2.5 2.5 0 0 0-4.96.44 2.5 2.5 0 0 0-2.96 3.08 3 3 0 0 0-.34 5.58 2.5 2.5 0 0 0 1.32 4.24 2.5 2.5 0 0 0 4.44 2.04" />
                                 <path d="M12 4.5a2.5 2.5 0 0 1 4.96.44 2.5 2.5 0 0 1 2.96 3.08 3 3 0 0 1 .34 5.58 2.5 2.5 0 0 1-1.32 4.24 2.5 2.5 0 0 1-4.44 2.04" />
                                 <line x1="12" y1="3" x2="12" y2="21" />
@@ -464,7 +464,7 @@ export function SummaryApp({ dashboard: initialDashboard }: SummaryAppProps): VN
 
                     <div className="card section-card">
                         <h3 className="section-title">
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-warning)' }} aria-hidden="true">
+                            <svg className="svg-iconsection-icon-warning" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                                 <line x1="12" y1="9" x2="12" y2="13" />
                                 <line x1="12" y1="17" x2="12.01" y2="17" />
@@ -479,7 +479,7 @@ export function SummaryApp({ dashboard: initialDashboard }: SummaryAppProps): VN
                 <div className="column-side">
                     <div className="card section-card">
                         <h3 className="section-title">
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-success)' }} aria-hidden="true">
+                            <svg className="svg-iconsection-icon-success" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                                 <polyline points="22 4 12 14.01 9 11.01" />
                             </svg>
@@ -493,7 +493,7 @@ export function SummaryApp({ dashboard: initialDashboard }: SummaryAppProps): VN
 
                     <div className="card section-card">
                         <h3 className="section-title">
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-danger)' }} aria-hidden="true">
+                            <svg className="svg-iconsection-icon-danger" viewBox="0 0 24 24" aria-hidden="true">
                                 <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2" />
                                 <line x1="12" y1="8" x2="12" y2="12" />
                                 <line x1="12" y1="16" x2="12.01" y2="16" />

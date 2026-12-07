@@ -468,6 +468,21 @@ body {
     padding: 12px 0;
 }
 
+.section-icon-warning { stroke: var(--md-warning); }
+.section-icon-primary { stroke: var(--md-primary); }
+.section-icon-secondary { stroke: var(--md-secondary); }
+.section-icon-success { stroke: var(--md-success); }
+.section-icon-danger { stroke: var(--md-danger); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {
         animation-duration: 0.01ms !important;

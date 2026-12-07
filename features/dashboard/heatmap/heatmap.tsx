@@ -145,9 +145,10 @@ export function HeatmapCell({
     if (isOutsideRange) {
         return (
             <div
-                className="heatmap-cell level-0"
+                className="heatmap-cell level-0 is-outside-range"
                 role="button"
-                tabIndex={0}
+                tabIndex={-1}
+                aria-hidden="true"
                 title={ariaLabelText}
                 aria-label={ariaLabelText}
                 style={{ opacity: 0.08, pointerEvents: 'none' }}

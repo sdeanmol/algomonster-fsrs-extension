@@ -525,6 +525,16 @@ tr.past-row td {
     border-radius: 4px;
 }
 
+.activate-icon {
+    margin-right: 6px;
+}
+
+.deactivate-icon {
+    margin-right: 6px;
+    width: 14px;
+    height: 14px;
+}
+
 /* R10.4 Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {

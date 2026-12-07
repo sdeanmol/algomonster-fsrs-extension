@@ -267,6 +267,37 @@ h1 {
     }
 }
 
+.heatmap-cell.is-outside-range {
+    opacity: 0.08;
+    pointer-events: none;
+}
+
+.heatmap-cell:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 1px;
+}
+
+.stat-icon-sm {
+    width: 13px;
+    height: 13px;
+}
+
+.stat-icon-streak {
+    stroke: var(--md-warning);
+}
+
+.stat-icon-longest {
+    stroke: var(--md-warning);
+}
+
+.stat-icon-active {
+    stroke: var(--md-primary);
+}
+
+.stat-icon-max {
+    stroke: var(--md-success);
+}
+
 /* R10.4 Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {

@@ -231,7 +231,7 @@ export function HistorySummaryCard({
                     )}
                 </div>
                 <button className="view-data-btn btn-year" data-year={year} onClick={handleButtonClick}>
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                    <svg className="svg-icon link-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                         <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                     </svg>
@@ -263,7 +263,7 @@ export function HistorySummaryCard({
                 <div className="card-value">{value}</div>
                 <div className="card-subtitle">{subtitle}</div>
                 <button className="view-data-btn btn-month" data-month={month} onClick={handleButtonClick}>
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                    <svg className="svg-icon link-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                         <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                     </svg>
@@ -293,7 +293,7 @@ export function HistorySummaryCard({
             <div className="card-value">{value}</div>
             <div className="card-subtitle">{subtitle}</div>
             <div className="card-day-link" onClick={handleButtonClick}>
-                <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px', marginRight: '4px' }}>
+                <svg className="svg-icon link-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                 </svg>
@@ -338,11 +338,10 @@ export function HistoryBarChart({ title, dataPoints, maxVal }: HistoryBarChartPr
                             return (
                                 <div
                                     key={idx}
-                                    className={`chart-bar-col ${dp.value > 0 ? 'has-value' : ''}`}
+                                    className={`chart-bar-col ${dp.value > 0 ? 'has-value' : ''}${dp.action ? ' is-clickable' : ''}`}
                                     role={dp.action ? 'button' : undefined}
                                     tabIndex={dp.action ? 0 : undefined}
                                     aria-label={tooltipText}
-                                    style={dp.action ? { cursor: 'pointer' } : undefined}
                                     onClick={(e) => {
                                         try {
                                             if (dp.action) dp.action(e);
@@ -599,7 +598,7 @@ export function HistoryApp({ dashboard: initialDashboard }: HistoryAppProps): VN
             <div
                 id="history-chart-wrapper"
                 className="panel chart-panel"
-                style={{ marginBottom: '24px', display: showChartWrapper ? 'block' : 'none' }}
+                style={{ display: showChartWrapper ? 'block' : 'none' }}
             >
                 {showChartWrapper && (
                     <HistoryBarChart

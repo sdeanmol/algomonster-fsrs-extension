@@ -294,7 +294,13 @@ export const InterleavedQueueApp = () => {
         && patternStats.length > 1;
 
     if (loading) {
-        return <div class="iq-container"><div class="iq-card">Loading interleaved queue...</div></div>;
+        return (
+            <div class="iq-container">
+                <div class="iq-card iq-loading-state" role="status" aria-live="polite">
+                    Loading interleaved queue...
+                </div>
+            </div>
+        );
     }
 
     return (
@@ -311,6 +317,8 @@ export const InterleavedQueueApp = () => {
                         <button
                             id="iq-scope-due"
                             type="button"
+                            role="tab"
+                            aria-selected={scope === 'due'}
                             class={`iq-scope-btn${scope === 'due' ? ' is-active' : ''}`}
                             onClick={() => handleScopeChange('due')}
                         >
@@ -319,6 +327,8 @@ export const InterleavedQueueApp = () => {
                         <button
                             id="iq-scope-all"
                             type="button"
+                            role="tab"
+                            aria-selected={scope === 'all'}
                             class={`iq-scope-btn${scope === 'all' ? ' is-active' : ''}`}
                             onClick={() => handleScopeChange('all')}
                         >
@@ -329,40 +339,51 @@ export const InterleavedQueueApp = () => {
             </header>
 
             <div class="iq-toolbar">
-                <div class="iq-toggles-row">
-                    <label class="iq-toggle-pill">
-                        <input
-                            id="iq-toggle-blind"
-                            type="checkbox"
-                            checked={blindMode}
-                            onChange={(e) => updateSetting({ hideTagsDuringReview: (e.currentTarget as HTMLInputElement).checked })}
-                        />
-                        <span>Blind Mode (Hide pattern tags until reveal)</span>
-                    </label>
-                    <label class="iq-toggle-pill">
-                        <input
-                            id="iq-toggle-recall-gate"
-                            type="checkbox"
-                            checked={requireRecall}
-                            onChange={(e) => updateSetting({ requireGenerationBeforeReveal: (e.currentTarget as HTMLInputElement).checked })}
-                        />
-                        <span>Require Recall Attempt Before Reveal</span>
-                    </label>
-                    <label class="iq-toggle-pill">
-                        <input
-                            id="iq-toggle-interleave"
-                            type="checkbox"
-                            checked={interleaveEnabled}
-                            onChange={(e) => updateSetting({ interleaveReviewQueue: (e.currentTarget as HTMLInputElement).checked })}
-                        />
-                        <span>Interleave Patterns</span>
-                    </label>
-                </div>
+                <details class="iq-options-disclosure">
+                    <summary class="iq-options-summary">
+                        <span>Session Options</span>
+                        <span class="iq-options-summary-badges">
+                            {blindMode ? <span class="iq-options-badge">Blind Mode</span> : null}
+                            {requireRecall ? <span class="iq-options-badge">Recall Gate</span> : null}
+                            {interleaveEnabled ? <span class="iq-options-badge">Interleaved</span> : null}
+                        </span>
+                    </summary>
+                    <div class="iq-toggles-row">
+                        <label class="iq-toggle-pill">
+                            <input
+                                id="iq-toggle-blind"
+                                type="checkbox"
+                                checked={blindMode}
+                                onChange={(e) => updateSetting({ hideTagsDuringReview: (e.currentTarget as HTMLInputElement).checked })}
+                            />
+                            <span>Blind Mode (Hide pattern tags until reveal)</span>
+                        </label>
+                        <label class="iq-toggle-pill">
+                            <input
+                                id="iq-toggle-recall-gate"
+                                type="checkbox"
+                                checked={requireRecall}
+                                onChange={(e) => updateSetting({ requireGenerationBeforeReveal: (e.currentTarget as HTMLInputElement).checked })}
+                            />
+                            <span>Require Recall Attempt Before Reveal</span>
+                        </label>
+                        <label class="iq-toggle-pill">
+                            <input
+                                id="iq-toggle-interleave"
+                                type="checkbox"
+                                checked={interleaveEnabled}
+                                onChange={(e) => updateSetting({ interleaveReviewQueue: (e.currentTarget as HTMLInputElement).checked })}
+                            />
+                            <span>Interleave Patterns</span>
+                        </label>
+                    </div>
+                </details>
 
-                <div class="iq-pattern-strip" id="iq-pattern-chips" aria-label="Pattern filters">
+                <div class="iq-pattern-strip" id="iq-pattern-chips" role="group" aria-label="Pattern filters">
                     <button
                         type="button"
                         data-pattern="__all__"
+                        aria-pressed={selectedPattern === '__all__'}
                         class={`iq-pattern-chip${selectedPattern === '__all__' ? ' is-active' : ''}`}
                         onClick={() => handlePatternChange('__all__')}
                     >
@@ -374,6 +395,7 @@ export const InterleavedQueueApp = () => {
                             key={p.raw}
                             type="button"
                             data-pattern={p.raw}
+                            aria-pressed={selectedPattern === p.raw}
                             class={`iq-pattern-chip${selectedPattern === p.raw ? ' is-active' : ''}`}
                             onClick={() => handlePatternChange(p.raw)}
                         >
@@ -416,7 +438,7 @@ export const InterleavedQueueApp = () => {
                     </div>
                     <div class="iq-queue-list" id="iq-queue-list">
                         {queueCards.length === 0 ? (
-                            <div style={{ fontSize: '12px', color: 'var(--md-text-low)' }}>No cards in this queue.</div>
+                            <div class="iq-queue-empty">No cards in this queue.</div>
                         ) : queueCards.map((c, idx) => {
                             const isCurrent = idx === safeIndex;
                             const cardTags = c.tags?.length
@@ -427,6 +449,7 @@ export const InterleavedQueueApp = () => {
                                 <button
                                     key={c.id}
                                     type="button"
+                                    aria-current={isCurrent ? 'step' : undefined}
                                     class={`iq-queue-item${isCurrent ? ' is-current' : ''}`}
                                     onClick={() => selectQueueIndex(idx)}
                                 >
@@ -465,7 +488,14 @@ export const InterleavedQueueApp = () => {
                     ) : (
                         <Fragment>
                             <div class="iq-progress-wrap">
-                                <div class="iq-progress-bar">
+                                <div
+                                    class="iq-progress-bar"
+                                    role="progressbar"
+                                    aria-label="Queue progress"
+                                    aria-valuenow={safeIndex + 1}
+                                    aria-valuemin={1}
+                                    aria-valuemax={queueCards.length}
+                                >
                                     <div
                                         class="iq-progress-fill"
                                         style={{ width: `${Math.round(((safeIndex + 1) / queueCards.length) * 100)}%` }}
@@ -580,7 +610,7 @@ export const InterleavedQueueApp = () => {
                                         </div>
                                     )}
 
-                                    <div style={{ marginTop: '12px' }}>
+                                    <div class="iq-lapse-section">
                                         <div class="iq-recall-label">Lapse reason (optional if Again/Hard):</div>
                                         <div class="iq-pattern-chips">
                                             {LAPSE_REASON_OPTIONS.map(r => {
@@ -604,8 +634,8 @@ export const InterleavedQueueApp = () => {
                                             <input
                                                 type="text"
                                                 maxLength={MAX_LAPSE_NOTE_LENGTH}
-                                                class="iq-textarea"
-                                                style={{ minHeight: '36px', marginTop: '8px' }}
+                                                class="iq-textarea iq-lapse-note-input"
+                                                aria-label="Optional diagnostic lapse note"
                                                 placeholder="Optional diagnostic note..."
                                                 value={lapseNote}
                                                 onInput={(e) => setLapseNote((e.currentTarget as HTMLInputElement).value)}
@@ -613,8 +643,8 @@ export const InterleavedQueueApp = () => {
                                         ) : null}
                                     </div>
 
-                                    <div class="iq-confidence-row" style={{ marginTop: '12px', marginBottom: '4px' }}>
-                                        <span style={{ fontSize: '12px', color: 'var(--md-text-med)' }}>Confidence:</span>
+                                    <div class="iq-confidence-row">
+                                        <span class="iq-confidence-label">Confidence:</span>
                                         {CONFIDENCE_LEVELS.map(c => {
                                             const active = preConfidence === c.level;
                                             return (

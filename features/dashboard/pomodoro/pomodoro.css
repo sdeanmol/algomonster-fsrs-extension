@@ -395,6 +395,26 @@ body.phase-break,
     }
 }
 
+.icon-20 {
+    width: 20px;
+    height: 20px;
+}
+
+.icon-16 {
+    width: 16px;
+    height: 16px;
+}
+
+.icon-14-mr {
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+}
+
+.save-settings-btn {
+    margin-top: var(--space-3, 12px);
+}
+
 /* R10.4 Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {

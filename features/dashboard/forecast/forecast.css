@@ -416,6 +416,36 @@ body {
     }
 }
 
+.chart-panel {
+    margin-bottom: var(--space-6, 24px);
+    display: block;
+}
+
+.is-clickable {
+    cursor: pointer;
+}
+
+.cal-cell:focus-visible,
+.chart-bar-col:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: var(--md-focus-ring-offset, 2px);
+}
+
+.back-icon {
+    margin-right: 6px;
+}
+
+.forecast-empty-banner {
+    background: var(--md-surface-2);
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-md, 12px);
+    padding: var(--space-3, 12px) var(--space-4, 16px);
+    margin-bottom: var(--space-4, 16px);
+    font-size: var(--text-base, 13px);
+    color: var(--md-text-med);
+    text-align: center;
+}
+
 /* R10.4 Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {
