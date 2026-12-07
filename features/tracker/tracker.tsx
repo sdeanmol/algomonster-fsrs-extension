@@ -65,6 +65,52 @@ function safeFlushSync(fn: () => void): void {
     }
 }
 
+const VALID_LAPSE_REASON_IDS = new Set(LAPSE_REASON_OPTIONS.map((r) => r.id));
+
+function sanitizeRating(rating: number): 1 | 2 | 3 | 4 {
+    if (!Number.isFinite(rating)) return 3;
+    const rounded = Math.round(rating);
+    if (rounded <= 1) return 1;
+    if (rounded === 2) return 2;
+    if (rounded === 3) return 3;
+    return 4;
+}
+
+function sanitizePreConfidence(level: unknown): 1 | 2 | 3 | undefined {
+    return level === 1 || level === 2 || level === 3 ? level : undefined;
+}
+
+function sanitizeLapseReason(reason: unknown): string | undefined {
+    return typeof reason === 'string' && VALID_LAPSE_REASON_IDS.has(reason) ? reason : undefined;
+}
+
+function sanitizeCardType(cardType: unknown): CardType {
+    return cardType === 'cloze' ? 'cloze' : 'basic';
+}
+
+function sanitizeRatingMetadata(
+    rating: 1 | 2 | 3 | 4,
+    metadata?: { lapseReason?: string; preConfidence?: 1 | 2 | 3; lapseNote?: string }
+): { lapseReason?: string; preConfidence?: 1 | 2 | 3; lapseNote?: string } | undefined {
+    if (!metadata) return undefined;
+    const cleanConfidence = sanitizePreConfidence(metadata.preConfidence);
+    const cleanReason = sanitizeLapseReason(metadata.lapseReason);
+    const cleanNote = typeof metadata.lapseNote === 'string'
+        ? metadata.lapseNote.trim().slice(0, MAX_LAPSE_NOTE_LENGTH)
+        : '';
+
+    if (rating === 1 || rating === 2) {
+        if (!cleanReason && !cleanNote) return undefined;
+        return {
+            ...(cleanReason ? { lapseReason: cleanReason } : {}),
+            ...(cleanReason && cleanNote ? { lapseNote: cleanNote } : {})
+        };
+    }
+
+    if (!cleanConfidence) return undefined;
+    return { preConfidence: cleanConfidence };
+}
+
 /**
  * Shared in-memory state slice accessed by the tracker.
  */
@@ -260,11 +306,6 @@ export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({
                     <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
                 </svg>
                 <span class="fsrs-title-text">{problemTitle ? `AlgoRecall Tracker - ${problemTitle}` : 'AlgoRecall Tracker'}</span>
-                {typeof globalDueCount === 'number' && globalDueCount > 0 ? (
-                    <span class="fsrs-status-badge" aria-label={`${globalDueCount} cards due`}>
-                        {globalDueCount} due
-                    </span>
-                ) : null}
             </div>
             <div class="fsrs-controls">
                 {onToggleBlindMode ? (
@@ -378,7 +419,7 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({
                 class={`fsrs-card-tab-btn fsrs-add-card-btn${activeCardId === '__new__' ? ' is-active' : ''}`}
                 data-card-id="__new__"
                 title="+ Add Card"
-                onClick={onAddCard}
+                onClick={() => onAddCard && onAddCard()}
             >
                 + Add Card
             </button>
@@ -629,19 +670,34 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
         }
     };
 
+    const safeConfidence = sanitizePreConfidence(preConfidence) ?? null;
+    const safeLapseReason = sanitizeLapseReason(selectedLapseReason) ?? null;
+    const disableAgainHard = Boolean(safeConfidence);
+    const disableGoodEasy = Boolean(safeLapseReason);
+
+    const handleSafeRate = (rawRating: number) => {
+        const safeRating = sanitizeRating(rawRating);
+        if (safeRating <= 2 && safeConfidence) {
+            onPreConfidenceChange?.(null);
+        } else if (safeRating >= 3 && safeLapseReason) {
+            onSelectLapseReason?.(null);
+        }
+        onRate?.(safeRating);
+    };
+
     const renderRatingButtons = () => (
         <div class="fsrs-rating-buttons">
             <div class="fsrs-rating-btn-wrapper">
-                <button type="button" class="fsrs-btn-again" data-rating="1" title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" onClick={() => onRate && onRate(1)}>Again</button>
+                <button type="button" class="fsrs-btn-again" data-rating="1" disabled={disableAgainHard} title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" onClick={() => handleSafeRate(1)}>Again</button>
             </div>
             <div class="fsrs-rating-btn-wrapper">
-                <button type="button" class="fsrs-btn-hard" data-rating="2" title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" onClick={() => onRate && onRate(2)}>Hard</button>
+                <button type="button" class="fsrs-btn-hard" data-rating="2" disabled={disableAgainHard} title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" onClick={() => handleSafeRate(2)}>Hard</button>
             </div>
             <div class="fsrs-rating-btn-wrapper">
-                <button type="button" class="fsrs-btn-good" data-rating="3" title="Remembered cleanly (Shortcut: 3)" onClick={() => onRate && onRate(3)}>Good</button>
+                <button type="button" class="fsrs-btn-good" data-rating="3" disabled={disableGoodEasy} title="Remembered cleanly (Shortcut: 3)" onClick={() => handleSafeRate(3)}>Good</button>
             </div>
             <div class="fsrs-rating-btn-wrapper">
-                <button type="button" class="fsrs-btn-easy" data-rating="4" title="Instant recall (Shortcut: 4)" onClick={() => onRate && onRate(4)}>Easy</button>
+                <button type="button" class="fsrs-btn-easy" data-rating="4" disabled={disableGoodEasy} title="Instant recall (Shortcut: 4)" onClick={() => handleSafeRate(4)}>Easy</button>
             </div>
         </div>
     );
@@ -818,6 +874,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             ) : null}
             {isAnswerShown ? (
                 <div id="fsrs-approach-answer" class="fsrs-answer-stack">
+                    <div class="fsrs-answer-content" style={{ display: showLapseReasons ? 'none' : undefined }}>
                     {(!(isCloze && hasClozeBlanks) || card.plainSummary || card.timeComplexity || card.spaceComplexity || card.triggerCue || card.mentalModel) ? (
                         <div class="fsrs-solution-card">
                             {card.plainSummary ? (
@@ -889,19 +946,27 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             <div class="fsrs-disclosure-content">
                                 {card.historyLog && card.historyLog.length > 0 ? (
                                     <ul class="fsrs-history-list">
-                                        {card.historyLog.slice(-5).reverse().map((entry, idx) => {
-                                            const rawTs = (entry as unknown as { review?: string | number | Date; timestamp?: string | number | Date }).review
-                                                ?? (entry as unknown as { timestamp?: string | number | Date }).timestamp
-                                                ?? Date.now();
-                                            const dateStr = new Date(rawTs).toLocaleDateString();
-                                            return (
-                                                <li key={idx} class="fsrs-history-item">
-                                                    <span>{dateStr}</span>
-                                                    <span>Rating {entry.rating}</span>
-                                                    {entry.lapseReason ? <span>· {entry.lapseReason}</span> : null}
-                                                </li>
-                                            );
-                                        })}
+                                        {card.historyLog
+                                            .map((entry, idx) => {
+                                                const rawTs = (entry as unknown as { review?: string | number | Date; timestamp?: string | number | Date }).review
+                                                    ?? (entry as unknown as { timestamp?: string | number | Date }).timestamp
+                                                    ?? 0;
+                                                const parsedTs = new Date(rawTs).getTime();
+                                                const ts = Number.isFinite(parsedTs) ? parsedTs : 0;
+                                                return { entry, idx, ts };
+                                            })
+                                            .sort((a, b) => (b.ts !== a.ts ? b.ts - a.ts : b.idx - a.idx))
+                                            .map(({ entry, idx, ts }) => {
+                                                const dateStr = ts > 0 ? new Date(ts).toLocaleDateString() : new Date().toLocaleDateString();
+                                                return (
+                                                    <li key={idx} class="fsrs-history-item">
+                                                        <span>
+                                                            {dateStr} · Rating {entry.rating}
+                                                            {entry.lapseReason ? ` · ${entry.lapseReason}` : ''}
+                                                        </span>
+                                                    </li>
+                                                );
+                                            })}
                                     </ul>
                                 ) : (
                                     <div class="fsrs-card-type-hint">No logged reviews yet.</div>
@@ -909,6 +974,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             </div>
                         </details>
                     ) : null}
+                    </div>
                     <div class="fsrs-lapse-disclosure">
                         <button
                             type="button"
@@ -1353,6 +1419,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [cardType, setCardType] = useState<CardType>('basic');
     const [actionLabelText, setActionLabelText] = useState('Save & Rate Initial Difficulty for New Card:');
     const [showUpdateBtn, setShowUpdateBtn] = useState(false);
+    const [cuesOpen, setCuesOpen] = useState<boolean>(false);
     const [approachMode, setApproachMode] = useState<'edit' | 'preview'>('edit');
     const [showDeleteBtn, setShowDeleteBtn] = useState(false);
     const [existingCardId, setExistingCardId] = useState<string | undefined>(undefined);
@@ -1588,6 +1655,8 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                     };
                     const rating = ratingMap[e.code];
                     if (rating) {
+                        if (preConfidence && (rating === 1 || rating === 2)) return;
+                        if (selectedLapseReason && (rating === 3 || rating === 4)) return;
                         e.preventDefault();
                         if (tracker.isRatingDebounced) return;
                         tracker.isRatingDebounced = true;
@@ -1769,7 +1838,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         }
     };
 
-    const handleAddCardTab = () => {
+    const handleAddCardTab = (selectedType?: CardType) => {
         try {
             if (tracker._draftSaveTimer) {
                 void tracker.flushPendingDraftSave();
@@ -1780,6 +1849,11 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             tracker.activeCardId = '__new__';
             setRecallGateNudge(false);
             tracker.refreshWidgetState(true);
+            if (selectedType) {
+                setCardType(selectedType);
+                tracker.currentCardType = selectedType;
+                tracker.saveDraft();
+            }
         } catch (tabErr) {
             const errorMessage = tabErr instanceof Error ? tabErr.message : String(tabErr);
             Logger.error('Tracker', `Error adding card tab: ${errorMessage}`, { tabErr });
@@ -1806,22 +1880,45 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         tracker.refreshWidgetState(true);
     };
 
+    const handlePreConfidenceChange = (level: 1 | 2 | 3 | null) => {
+        const clean = sanitizePreConfidence(level) ?? null;
+        safeFlushSync(() => {
+            setPreConfidence(clean);
+            if (clean) {
+                setSelectedLapseReason(null);
+                setLapseNote('');
+            }
+        });
+    };
+
+    const handleSelectLapseReason = (reason: string | null) => {
+        const clean = sanitizeLapseReason(reason) ?? null;
+        safeFlushSync(() => {
+            setSelectedLapseReason(clean);
+            if (clean) {
+                setPreConfidence(null);
+            } else {
+                setLapseNote('');
+            }
+        });
+    };
+
     const handleReviewRate = (card: Card, rating: number) => {
         if (tracker.isRatingDebounced) return;
         tracker.isRatingDebounced = true;
         setTimeout(() => { tracker.isRatingDebounced = false; }, RATING_UI_DEBOUNCE_MS);
 
+        const safeRating = sanitizeRating(rating);
         const timeTaken = tracker.cardStartTime ? Date.now() - tracker.cardStartTime : 0;
-        const hasLapse = Boolean(selectedLapseReason && (rating === 1 || rating === 2));
-        const trimmedLapseNote = lapseNote.trim();
-        if (preConfidence || hasLapse) {
-            tracker.handleRating(card, rating, timeTaken, {
-                ...(preConfidence ? { preConfidence } : {}),
-                ...(hasLapse && selectedLapseReason ? { lapseReason: selectedLapseReason } : {}),
-                ...(hasLapse && trimmedLapseNote ? { lapseNote: trimmedLapseNote } : {})
-            });
+        const cleanMetadata = sanitizeRatingMetadata(safeRating, {
+            preConfidence: preConfidence ?? undefined,
+            lapseReason: selectedLapseReason ?? undefined,
+            lapseNote
+        });
+        if (cleanMetadata) {
+            tracker.handleRating(card, safeRating, timeTaken, cleanMetadata);
         } else {
-            tracker.handleRating(card, rating, timeTaken);
+            tracker.handleRating(card, safeRating, timeTaken);
         }
         setLapseNote('');
         if (recallContext?.kind === 'page-card') {
@@ -1997,34 +2094,70 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         />
                     </div>
 
-                    <div class="fsrs-approach-header">
+                    <div class="fsrs-approach-header" style={{ display: cuesOpen ? 'none' : undefined }}>
                         <div class="fsrs-approach-header-top">
                             <label htmlFor="fsrs-approach">Your Approach</label>
-                            {!existingCardId && hasMeaningfulDraftContent({
-                                approach: approachText,
-                                timeComplexity: timeComplexityText,
-                                spaceComplexity: spaceComplexityText,
-                                triggerCue: triggerCueText,
-                                mentalModel: mentalModelText,
-                                plainSummary: plainSummaryText,
-                                confusableCardIds
-                            }) ? (
-                                <span
-                                    id="fsrs-draft-indicator"
-                                    class="fsrs-draft-indicator"
-                                >
-                                    Saved as draft (included in backups, not yet an FSRS card)
-                                </span>
-                            ) : null}
+                            <div class="fsrs-approach-header-right">
+                                {!existingCardId && hasMeaningfulDraftContent({
+                                    approach: approachText,
+                                    timeComplexity: timeComplexityText,
+                                    spaceComplexity: spaceComplexityText,
+                                    triggerCue: triggerCueText,
+                                    mentalModel: mentalModelText,
+                                    plainSummary: plainSummaryText,
+                                    confusableCardIds
+                                }) ? (
+                                    <span
+                                        id="fsrs-draft-indicator"
+                                        class="fsrs-draft-indicator"
+                                    >
+                                        Saved as draft (included in backups, not yet an FSRS card)
+                                    </span>
+                                ) : null}
+                                {!existingCardId ? (
+                                    <div class="fsrs-type-segmented" role="radiogroup" aria-label="Card Type">
+                                        <button
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={cardType === 'basic'}
+                                            class={`fsrs-type-segment${cardType === 'basic' ? ' is-active' : ''}`}
+                                            data-card-type="basic"
+                                            onClick={() => {
+                                                setCardType('basic');
+                                                tracker.currentCardType = 'basic';
+                                                tracker.saveDraft();
+                                            }}
+                                        >
+                                            Basic
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={cardType === 'cloze'}
+                                            class={`fsrs-type-segment${cardType === 'cloze' ? ' is-active' : ''}`}
+                                            data-card-type="cloze"
+                                            onClick={() => {
+                                                setCardType('cloze');
+                                                tracker.currentCardType = 'cloze';
+                                                tracker.saveDraft();
+                                            }}
+                                        >
+                                            Cloze
+                                        </button>
+                                    </div>
+                                ) : null}
+                            </div>
                         </div>
                     </div>
-                    <div class="fsrs-approach-wrapper">
+                    <div class="fsrs-approach-wrapper" style={{ display: cuesOpen ? 'none' : undefined }}>
                         <textarea
                             ref={approachRef}
                             id="fsrs-approach"
                             class="fsrs-textarea"
                             style={{ display: isApproachPreview ? 'none' : 'block' }}
-                            placeholder="How did you solve this pattern? Jot down your key insights..."
+                            placeholder={cardType === 'cloze'
+                                ? 'Cloze: Wrap key phrases in {{c1::text}} to mask them during review.'
+                                : 'How did you solve this pattern? Jot down your key insights...'}
                             value={approachText}
                             onInput={(e) => {
                                 const val = (e.currentTarget as HTMLTextAreaElement).value;
@@ -2144,45 +2277,13 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         </div>
                     </div>
 
-                    <details class="fsrs-disclosure fsrs-card-type-disclosure" open={cardType === 'cloze'}>
+                    <details
+                        class="fsrs-disclosure fsrs-cues-disclosure"
+                        open={cuesOpen}
+                        onToggle={(e) => setCuesOpen((e.currentTarget as HTMLDetailsElement).open)}
+                    >
                         <summary class="fsrs-disclosure-summary">
-                            Card Type: {cardType === 'cloze' ? 'Cloze Deletion' : 'Basic'}
-                        </summary>
-                        <div class="fsrs-disclosure-content">
-                            <div class="fsrs-card-type-row">
-                                <label htmlFor="fsrs-card-type-select" class="fsrs-field-label">Card Type:</label>
-                                <select
-                                    id="fsrs-card-type-select"
-                                    class="fsrs-select"
-                                    aria-label="Card Type"
-                                    value={cardType}
-                                    disabled={Boolean(existingCardId)}
-                                    title={existingCardId ? 'Card type cannot be changed after creation' : 'Select card type'}
-                                    onChange={(e) => {
-                                        if (existingCardId) return;
-                                        const nextType = ((e.currentTarget as HTMLSelectElement).value || 'basic') as CardType;
-                                        setCardType(nextType);
-                                        tracker.currentCardType = nextType;
-                                        tracker.saveDraft();
-                                    }}
-                                >
-                                    <option value="basic">Basic</option>
-                                    <option value="cloze">Cloze Deletion</option>
-                                </select>
-                            </div>
-                            {cardType === 'cloze' ? (
-                                <div class="fsrs-card-type-hint" role="note">
-                                    {parseClozeText(approachText).hasCloze
-                                        ? 'Cloze: {{c1::...}} blanks will be masked as [...] during review.'
-                                        : 'Cloze: Wrap key phrases in {{c1::text}} to mask them during review.'}
-                                </div>
-                            ) : null}
-                        </div>
-                    </details>
-
-                    <details class="fsrs-disclosure fsrs-cues-disclosure">
-                        <summary class="fsrs-disclosure-summary">
-                            Cognitive Cues &amp; Complexity
+                            Cognitive Cues &amp; Complexity <span class="fsrs-optional-badge">(Optional)</span>
                         </summary>
                         <div class="fsrs-disclosure-content">
                             <div class="fsrs-form-group">
@@ -2337,9 +2438,9 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             recallAttempt={recallAttempt}
                             onRecallAttemptChange={setRecallAttempt}
                             preConfidence={preConfidence}
-                            onPreConfidenceChange={(level) => safeFlushSync(() => setPreConfidence(level))}
+                            onPreConfidenceChange={handlePreConfidenceChange}
                             selectedLapseReason={selectedLapseReason}
-                            onSelectLapseReason={setSelectedLapseReason}
+                            onSelectLapseReason={handleSelectLapseReason}
                             lapseNote={lapseNote}
                             onLapseNoteChange={setLapseNote}
                             hideTagsUntilReveal={hideTagsDuringReview}
@@ -2524,8 +2625,19 @@ export class Tracker {
         try {
             if (this._draftSaveTimer !== null) return true;
             if (this._lastLocalDraftEditAt > 0 && (Date.now() - this._lastLocalDraftEditAt) < 1000) return true;
-            const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-            if (activeEl && (activeEl === this.approachInputRef?.current || activeEl === this.tagsInputRef?.current)) {
+            const activeEl = typeof document !== 'undefined' ? document.activeElement as HTMLElement | null : null;
+            const draftFieldIds = new Set([
+                'fsrs-trigger-cue-input',
+                'fsrs-mental-model-input',
+                'fsrs-plain-summary-input',
+                'fsrs-time-complexity-input',
+                'fsrs-space-complexity-input'
+            ]);
+            if (activeEl && (
+                activeEl === this.approachInputRef?.current ||
+                activeEl === this.tagsInputRef?.current ||
+                draftFieldIds.has(activeEl.id)
+            )) {
                 return true;
             }
         } catch (_) { }
@@ -2830,7 +2942,12 @@ export class Tracker {
                 return;
             }
 
-            if (!forceReset && this._inEditMode && this.isActivelyEditingDraft()) {
+            const draftModeCleanUrl = cleanUrl(window.location.href);
+            const draftModeUrlCards = getCardsForUrl(this.state.cards || [], draftModeCleanUrl);
+            const isSameAuthorOrEditSession =
+                (this._inEditMode && this._currentViewMode === 'edit') ||
+                (this._currentViewMode === 'author' && (draftModeUrlCards.length === 0 || this.activeCardId === '__new__'));
+            if (!forceReset && isSameAuthorOrEditSession && this.isActivelyEditingDraft()) {
                 ensureCardIds(this.state.cards);
                 const targetCleanUrl = cleanUrl(window.location.href);
                 const urlCards = getCardsForUrl(this.state.cards, targetCleanUrl);
@@ -3229,6 +3346,7 @@ export class Tracker {
                     card.spaceComplexity = this.currentSpaceComplexity.trim();
                     card.triggerCue = this.currentTriggerCue.trim();
                     card.mentalModel = this.currentMentalModel.trim();
+                    card.plainSummary = this.currentPlainSummary.trim();
                     card.cardType = this.currentCardType || 'basic';
                     this.saveCards();
                 }
@@ -3286,9 +3404,9 @@ export class Tracker {
                 spaceComplexity: this.currentSpaceComplexity.trim(),
                 triggerCue: this.currentTriggerCue.trim(),
                 mentalModel: this.currentMentalModel.trim(),
+                plainSummary: this.currentPlainSummary.trim(),
                 cardType: this.currentCardType || 'basic'
             };
-            const cachedPlainSummary = this.currentPlainSummary.trim();
             const cachedConfusables = this.currentConfusableCardIds.length > 0 ? [...this.currentConfusableCardIds] : undefined;
 
             return updateApproachDrafts((drafts) => {
@@ -3298,11 +3416,8 @@ export class Tracker {
                     ...(existingObj || {}),
                     ...draftObj
                 };
-                const preservedPlainSummary = typeof existingObj?.plainSummary === 'string' && existingObj.plainSummary.trim()
-                    ? existingObj.plainSummary
-                    : cachedPlainSummary;
-                if (preservedPlainSummary) {
-                    mergedDraft.plainSummary = preservedPlainSummary;
+                if (!draftObj.plainSummary) {
+                    delete mergedDraft.plainSummary;
                 }
                 const preservedConfusables = Array.isArray(existingObj?.confusableCardIds) && existingObj.confusableCardIds.length > 0
                     ? [...existingObj.confusableCardIds]
@@ -3712,11 +3827,14 @@ export class Tracker {
         card: Card,
         rating: number,
         timeTaken: number = 0,
-        metadata?: { lapseReason?: string; preConfidence?: 1 | 2 | 3 }
+        metadata?: { lapseReason?: string; preConfidence?: 1 | 2 | 3; lapseNote?: string }
     ): void {
         try {
             const index = this.state.cards.findIndex((c: Card) => c.id === card.id);
             if (index === -1) return;
+
+            const safeRating = sanitizeRating(rating);
+            const safeMetadata = sanitizeRatingMetadata(safeRating, metadata);
 
             let customWeightsToApply: number[] | null = null;
             if (card.tags && card.tags.length > 0) {
@@ -3732,10 +3850,10 @@ export class Tracker {
 
             const now = Date.now();
 
-            this.state.cards[index] = metadata !== undefined
-                ? this.state.scheduler.reviewCard(card, rating, customWeightsToApply, now, timeTaken, metadata)
-                : this.state.scheduler.reviewCard(card, rating, customWeightsToApply, now, timeTaken);
-            (this.state.cards[index] as Card & { lastRating?: number }).lastRating = rating;
+            this.state.cards[index] = safeMetadata !== undefined
+                ? this.state.scheduler.reviewCard(card, safeRating, customWeightsToApply, now, timeTaken, safeMetadata)
+                : this.state.scheduler.reviewCard(card, safeRating, customWeightsToApply, now, timeTaken);
+            (this.state.cards[index] as Card & { lastRating?: number }).lastRating = safeRating;
 
             // Track consecutive same-tag reviews for massed-practice alert (TASK-012)
             const primaryTag = card.tags && card.tags.length > 0 ? card.tags[0] : null;
@@ -3749,7 +3867,7 @@ export class Tracker {
                 if (this.consecutiveSameTagCount > MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD) {
                     this._appControls.setMassedPracticeWarning(true);
                 }
-                if ((rating === 1 || rating === 2) && !metadata?.lapseReason) {
+                if ((safeRating === 1 || safeRating === 2) && !safeMetadata?.lapseReason) {
                     this._appControls.setPendingLapseCardId(card.id);
                 } else {
                     this._appControls.setPendingLapseCardId(null);
@@ -3758,7 +3876,7 @@ export class Tracker {
 
             this.saveCards();
             this.logReviewActivity();
-            this.showReviewFeedback(rating, metadata?.preConfidence);
+            this.showReviewFeedback(safeRating, safeMetadata?.preConfidence);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to handle card rating: ${errorMessage}`, { cardId: card.id, rating, err });

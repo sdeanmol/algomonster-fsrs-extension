@@ -114,5 +114,37 @@ describe('CoverageTable', () => {
 
       expect(() => component.render('coverage-table-container')).not.toThrow();
     });
+
+    it('truncates to 12 tags initially and toggles Show All / Show Fewer Tags when > 12 tags exist', async () => {
+      const manyStats = Array.from({ length: 15 }, (_, i) => ({
+        tag: `Tag-${i + 1}`,
+        count: 15 - i,
+        due: i % 3,
+        trueRetention: 85,
+        avgStability: 10,
+        lapses: 1
+      }));
+      (mockDataUtils.getStatsByTag as jest.Mock).mockReturnValue(manyStats);
+
+      component.render('coverage-table-container');
+
+      const toggleBtn = document.querySelector('.ana-show-more-wrap button') as HTMLButtonElement;
+      expect(toggleBtn).not.toBeNull();
+      expect(toggleBtn.textContent).toBe('Show All 15 Tags');
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelectorAll('.coverage-table tbody tr').length).toBe(12);
+
+      toggleBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(toggleBtn.textContent).toBe('Show Fewer Tags');
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+      expect(document.querySelectorAll('.coverage-table tbody tr').length).toBe(15);
+
+      toggleBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(toggleBtn.textContent).toBe('Show All 15 Tags');
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelectorAll('.coverage-table tbody tr').length).toBe(12);
+    });
   });
 });

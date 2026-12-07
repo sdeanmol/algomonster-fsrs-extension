@@ -123,4 +123,14 @@ describe('TagsTab', () => {
     const nextActionContainer = document.getElementById('tags-next-action-container')!;
     expect(nextActionContainer.innerHTML).toContain('success');
   });
+
+  it('renders .ana-disclosure collapsed by default with Tag Urgency Color Legend', () => {
+    const tab = new TagsTab(mockDataUtils);
+    tab.render('test-container');
+
+    const disclosure = container.querySelector('.ana-disclosure') as HTMLDetailsElement;
+    expect(disclosure).not.toBeNull();
+    expect(disclosure.open).toBe(false);
+    expect(disclosure.querySelector('summary')?.textContent).toContain('Tag Urgency Color Legend');
+  });
 });

@@ -153,12 +153,12 @@ describe('Tracker Group A Integration (MF-09, MF-10, MF-11)', () => {
 
             render(<TrackerApp tracker={tracker} />, container);
 
-            const select = container.querySelector('#fsrs-card-type-select') as HTMLSelectElement;
-            expect(select).toBeTruthy();
-            expect(select.value).toBe('basic');
+            expect(container.querySelector('#fsrs-card-type-select')).toBeNull();
+            expect(tracker.currentCardType).toBe('basic');
 
-            select.value = 'cloze';
-            select.dispatchEvent(new Event('change', { bubbles: true }));
+            const clozeBtn = container.querySelector('.fsrs-type-segment[data-card-type="cloze"]') as HTMLButtonElement;
+            expect(clozeBtn).toBeTruthy();
+            clozeBtn.click();
             expect(tracker.currentCardType).toBe('cloze');
 
             tracker.currentApproachText = 'Use {{c1::binary search}}.';
@@ -346,11 +346,9 @@ describe('Tracker Group A Integration (MF-09, MF-10, MF-11)', () => {
             tracker._appControls?.setApproachMode('preview');
             tracker._appControls?.setCardType('cloze');
 
-            const select = container.querySelector('#fsrs-card-type-select') as HTMLSelectElement;
-            expect(select).not.toBeNull();
-            expect(select.disabled).toBe(true);
+            expect(container.querySelector('#fsrs-card-type-select')).toBeNull();
             expect(container.querySelector('.fsrs-card-type-locked')).toBeNull();
-            expect(container.querySelector('.fsrs-card-type-hint')?.textContent).toContain('masked as [...]');
+            expect((container.querySelector('#fsrs-approach') as HTMLTextAreaElement)?.placeholder).toContain('Wrap key phrases in {{c1::text}}');
 
             const preview = container.querySelector('#fsrs-approach-preview');
             expect(preview?.querySelector('.fsrs-cloze-preview-box')).not.toBeNull();

@@ -478,7 +478,7 @@ describe('Tracker Cognitive Enhancements', () => {
                 tags: ['Dynamic Programming'],
                 approach: 'Secret DP recurrence solution'
             });
-            setupTrackerEnv([card], {
+            const trackerInstance = setupTrackerEnv([card], {
                 hideTagsDuringReview: true,
                 requireGenerationBeforeReveal: true,
                 interleaveReviewQueue: true
@@ -513,7 +513,7 @@ describe('Tracker Cognitive Enhancements', () => {
 
         it('requireGenerationBeforeReveal blocks empty Space/Enter/Show Approach and focuses #fsrs-recall-attempt, while #fsrs-skip-reveal-btn unlocks', () => {
             const card = makeCard({ id: 'c1', problemUrl });
-            setupTrackerEnv([card], {
+            const trackerInstance = setupTrackerEnv([card], {
                 hideTagsDuringReview: true,
                 requireGenerationBeforeReveal: true,
                 interleaveReviewQueue: true
@@ -627,7 +627,7 @@ describe('Tracker Cognitive Enhancements', () => {
                 reps: 2,
                 stability: 5
             });
-            setupTrackerEnv([card], {
+            const trackerInstance = setupTrackerEnv([card], {
                 hideTagsDuringReview: false,
                 requireGenerationBeforeReveal: false
             });
@@ -642,7 +642,7 @@ describe('Tracker Cognitive Enhancements', () => {
 
         it('omits Unlock & Edit pre-reveal, and post-reveal Edit Notes shows Save & Done / Back to Recall without FSRS rating bar', () => {
             const card = makeCard({ id: 'c1', problemUrl });
-            setupTrackerEnv([card], {
+            const trackerInstance = setupTrackerEnv([card], {
                 hideTagsDuringReview: true,
                 requireGenerationBeforeReveal: true
             });
@@ -664,20 +664,40 @@ describe('Tracker Cognitive Enhancements', () => {
             expect(mediumBtn.disabled).toBe(false);
             expect(lapseBtn.disabled).toBe(false);
 
-            // Selecting Confidence disables Lapse Reason pills
+            // Selecting Confidence disables Lapse Reason pills AND Again/Hard FSRS buttons, and hides .fsrs-answer-content
             mediumBtn.click();
             expect(mediumBtn.getAttribute('aria-pressed')).toBe('true');
             expect(mediumBtn.classList.contains('fsrs-confidence-active')).toBe(true);
             expect(lapseBtn.disabled).toBe(true);
+            expect((container.querySelector('.fsrs-answer-content') as HTMLElement).style.display).toBe('none');
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="1"]') as HTMLButtonElement).disabled).toBe(true);
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="2"]') as HTMLButtonElement).disabled).toBe(true);
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="3"]') as HTMLButtonElement).disabled).toBe(false);
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="4"]') as HTMLButtonElement).disabled).toBe(false);
 
-            // Deselecting Confidence re-enables Lapse Reason pills
+            // Deselecting Confidence re-enables Lapse Reason pills and Again/Hard buttons
             mediumBtn.click();
             expect(mediumBtn.getAttribute('aria-pressed')).toBe('false');
             expect(mediumBtn.classList.contains('fsrs-confidence-active')).toBe(false);
             expect(lapseBtn.disabled).toBe(false);
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="1"]') as HTMLButtonElement).disabled).toBe(false);
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="2"]') as HTMLButtonElement).disabled).toBe(false);
 
-            // Selecting Lapse Reason disables Confidence pills
+            // Selecting Lapse Reason disables Confidence pills AND Good/Easy FSRS buttons
             lapseBtn.click();
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="1"]') as HTMLButtonElement).disabled).toBe(false);
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="2"]') as HTMLButtonElement).disabled).toBe(false);
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="3"]') as HTMLButtonElement).disabled).toBe(true);
+            expect((container.querySelector('.fsrs-rating-buttons button[data-rating="4"]') as HTMLButtonElement).disabled).toBe(true);
+
+            // Code-level sanitization replaces/strips erroneous or conflicting rating + metadata combinations
+            const reviewSpy = jest.spyOn(trackerInstance.state.scheduler, 'reviewCard');
+            trackerInstance.handleRating(card, 99, 500, { preConfidence: 99 as any, lapseReason: 'malicious_value' });
+            expect(reviewSpy).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), 4, null, expect.any(Number), 500);
+            trackerInstance.handleRating(card, 1, 500, { preConfidence: 3, lapseReason: 'wrong_pattern' });
+            expect(reviewSpy).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), 1, null, expect.any(Number), 500, { lapseReason: 'wrong_pattern' });
+            trackerInstance.handleRating(card, 3, 500, { preConfidence: 2, lapseReason: 'wrong_pattern' });
+            expect(reviewSpy).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), 3, null, expect.any(Number), 500, { preConfidence: 2 });
             expect(lapseBtn.getAttribute('aria-pressed')).toBe('true');
             expect(mediumBtn.disabled).toBe(true);
             lapseBtn.click();

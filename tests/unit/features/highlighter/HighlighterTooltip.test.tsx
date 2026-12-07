@@ -371,7 +371,7 @@ describe('Highlighter Preact Tooltip Components', () => {
         });
 
         it('copies highlighted text and announces status in role="status" live region', async () => {
-            const writeText = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+            const writeText = jest.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
             Object.defineProperty(navigator, 'clipboard', {
                 value: { writeText },
                 configurable: true

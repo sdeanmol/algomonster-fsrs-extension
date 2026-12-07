@@ -114,12 +114,14 @@ describe('Tracker Integration', () => {
             
             // Should jump directly to review UI without picker
             const reviewUi = document.getElementById('fsrs-review-ui');
-            expect(reviewUi.style.display).toBe('block');
-            expect(reviewUi.innerHTML).toContain('Open Problem Page');
+            expect(reviewUi).not.toBeNull();
+            expect(reviewUi.style.display).not.toBe('none');
+            expect(reviewUi.innerHTML).toContain('Open Problem');
             
             // Should cleanup when back button clicked
             document.getElementById('fsrs-back-btn').click();
-            expect(reviewUi.style.display).toBe('none');
+            const afterBackReviewUi = document.getElementById('fsrs-review-ui');
+            expect(!afterBackReviewUi || afterBackReviewUi.style.display === 'none').toBe(true);
         });
 
         it('shows tag picker if multiple tags are due', () => {
@@ -149,6 +151,10 @@ describe('Tracker Integration', () => {
         });
 
         it('handles keyboard shortcuts during review', () => {
+            window.AlgoRecall.state.extensionSettings = {
+                ...(window.AlgoRecall.state.extensionSettings || {}),
+                requireGenerationBeforeReveal: false
+            };
             tracker.createUI();
             window.AlgoRecall.state.cards.forEach(c => c.due = Date.now() + 100000); // ensure ALL are future
             window.AlgoRecall.state.cards[0].due = Date.now() - 100000;
@@ -156,14 +162,14 @@ describe('Tracker Integration', () => {
             
             tracker.startReview();
             
-            // Initially approach answer is hidden
-            expect(document.getElementById('fsrs-approach-answer').style.display).toBe('none');
+            // Initially approach answer is unmounted (hidden)
+            expect(document.getElementById('fsrs-approach-answer')).toBeNull();
             
             // Hit Space to reveal answer
             document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
             
-            expect(document.getElementById('fsrs-approach-answer').style.display).toBe('block');
-            expect(document.getElementById('fsrs-show-answer-btn').style.display).toBe('none');
+            expect(document.getElementById('fsrs-approach-answer')).not.toBeNull();
+            expect(document.getElementById('fsrs-show-answer-btn')).toBeNull();
             
             // Spy on handleRating
             jest.spyOn(tracker, 'handleRating').mockImplementation(() => {});
@@ -176,6 +182,10 @@ describe('Tracker Integration', () => {
         });
 
         it('ignores keyboard shortcuts when typing in input', () => {
+            window.AlgoRecall.state.extensionSettings = {
+                ...(window.AlgoRecall.state.extensionSettings || {}),
+                requireGenerationBeforeReveal: false
+            };
             tracker.createUI();
             window.AlgoRecall.state.cards.forEach(c => c.due = Date.now() + 100000); // ensure ALL are future
             window.AlgoRecall.state.cards[0].due = Date.now() - 100000;
@@ -189,10 +199,14 @@ describe('Tracker Integration', () => {
             // Hit Space while focused
             document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
             
-            expect(document.getElementById('fsrs-approach-answer').style.display).toBe('none');
+            expect(document.getElementById('fsrs-approach-answer')).toBeNull();
         });
 
         it('debounces rapid UI rating keypresses within 400ms', () => {
+            window.AlgoRecall.state.extensionSettings = {
+                ...(window.AlgoRecall.state.extensionSettings || {}),
+                requireGenerationBeforeReveal: false
+            };
             tracker.createUI();
             window.AlgoRecall.state.cards.forEach(c => c.due = Date.now() + 100000);
             window.AlgoRecall.state.cards[0].due = Date.now() - 100000;

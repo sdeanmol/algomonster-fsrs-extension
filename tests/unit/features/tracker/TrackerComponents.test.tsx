@@ -338,4 +338,189 @@ describe('Tracker Preact Components', () => {
             );
         });
     });
+
+    describe('M3 + Apple HIG Redesign: Disclosures, ARIA & Layout', () => {
+        it('TrackerHeader omits .fsrs-status-badge even when globalDueCount > 0', () => {
+            render(
+                <TrackerHeader
+                    globalDueCount={4}
+                    onMinimize={jest.fn() as any}
+                    onClose={jest.fn() as any}
+                />,
+                container
+            );
+            expect(container.querySelector('.fsrs-status-badge')).toBeNull();
+            expect(container.textContent).not.toContain('4 due');
+        });
+
+        it('TrackerNavBar exposes tablist/tab ARIA semantics and focusgroup', () => {
+            const cards: Card[] = [
+                { id: 'c1', problemTitle: 'Two Sum', problemUrl: 'https://leetcode.com/problems/two-sum', tags: ['Array'], state: 1 } as any,
+                { id: 'c2', problemTitle: '3Sum', problemUrl: 'https://leetcode.com/problems/3sum', tags: ['Two Pointers'], state: 2 } as any
+            ];
+            render(
+                <TrackerNavBar
+                    cards={cards}
+                    activeCardId="c2"
+                    onSelectCard={jest.fn() as any}
+                    onAddCard={jest.fn() as any}
+                />,
+                container
+            );
+
+            const navBar = container.querySelector('#fsrs-nav-bar') as HTMLElement;
+            expect(navBar.getAttribute('role')).toBe('tablist');
+            expect(navBar.getAttribute('focusgroup')).toBe('tablist horizontal');
+
+            const tab1 = container.querySelector('.fsrs-card-tab-btn[data-card-id="c1"]') as HTMLElement;
+            const tab2 = container.querySelector('.fsrs-card-tab-btn[data-card-id="c2"]') as HTMLElement;
+            expect(tab1.getAttribute('role')).toBe('tab');
+            expect(tab1.getAttribute('aria-selected')).toBe('false');
+            expect(tab2.getAttribute('role')).toBe('tab');
+            expect(tab2.getAttribute('aria-selected')).toBe('true');
+        });
+
+        it('TrackerRatingBar applies .is-selected, .is-dimmed, .is-saved, and aria-pressed classes', () => {
+            render(
+                <TrackerRatingBar
+                    onRate={jest.fn() as any}
+                    lastRating={3}
+                    savedRatingSuccess={3}
+                    existingId="card-1"
+                />,
+                container
+            );
+
+            const goodBtn = container.querySelector('.fsrs-btn-good') as HTMLElement;
+            const againBtn = container.querySelector('.fsrs-btn-again') as HTMLElement;
+            expect(goodBtn.classList.contains('is-selected')).toBe(true);
+            expect(goodBtn.classList.contains('is-saved')).toBe(true);
+            expect(goodBtn.getAttribute('aria-pressed')).toBe('true');
+            expect(goodBtn.textContent).toBe('Saved ✓');
+
+            expect(againBtn.classList.contains('is-dimmed')).toBe(true);
+            expect(againBtn.getAttribute('aria-pressed')).toBeNull();
+        });
+
+        it('TrackerCardReviewView renders progressbar ARIA and collapsed confusable/history disclosures', () => {
+            const card: Card = {
+                id: 'c1',
+                problemTitle: 'Merge Intervals',
+                problemUrl: 'https://leetcode.com/problems/merge-intervals',
+                approach: 'Sort by start time',
+                tags: ['Intervals'],
+                reps: 3,
+                lapses: 1,
+                confusableCardIds: ['c2'],
+                historyLog: [
+                    { rating: 1, review: new Date('2026-01-01T10:00:00Z').getTime() },
+                    { rating: 4, review: new Date('2026-03-15T10:00:00Z').getTime() },
+                    { rating: 3, review: new Date('2026-02-10T10:00:00Z').getTime() }
+                ],
+                state: 2
+            } as any;
+            const counterpart: Card = {
+                id: 'c2',
+                problemTitle: 'Insert Interval',
+                mentalModel: 'Three-phase sweep'
+            } as any;
+
+            render(
+                <TrackerCardReviewView
+                    card={card}
+                    allCards={[card, counterpart]}
+                    index={2}
+                    total={5}
+                    isAnswerShown={true}
+                    onShowAnswer={jest.fn() as any}
+                    onBack={jest.fn() as any}
+                    onRate={jest.fn() as any}
+                />,
+                container
+            );
+
+            const progressBar = container.querySelector('.fsrs-progress-bar') as HTMLElement;
+            expect(progressBar.getAttribute('role')).toBe('progressbar');
+            expect(progressBar.getAttribute('aria-valuenow')).toBe('2');
+            expect(progressBar.getAttribute('aria-valuemin')).toBe('0');
+            expect(progressBar.getAttribute('aria-valuemax')).toBe('5');
+
+            const historyItems = Array.from(container.querySelectorAll('.fsrs-history-item')).map(el => el.textContent || '');
+            expect(historyItems).toHaveLength(3);
+            expect(historyItems[0]).toContain('· Rating 4');
+            expect(historyItems[1]).toContain('· Rating 3');
+            expect(historyItems[2]).toContain('· Rating 1');
+
+            const confusableDetails = container.querySelector('details.fsrs-confusable-disclosure') as HTMLDetailsElement;
+            const historyDetails = container.querySelector('details.fsrs-history-disclosure') as HTMLDetailsElement;
+            expect(confusableDetails).toBeTruthy();
+            expect(confusableDetails.open).toBe(false);
+            expect(confusableDetails.textContent).toContain('Insert Interval');
+
+            expect(historyDetails).toBeTruthy();
+            expect(historyDetails.open).toBe(false);
+            expect(historyDetails.textContent).toContain('3 reps · 1 lapses');
+        });
+
+        it('TrackerApp omits #fsrs-card-type-select, provides 1-click Basic/Cloze segmented control, and marks Cognitive Cues & Complexity (Optional)', () => {
+            const tracker = new Tracker();
+            render(<TrackerApp tracker={tracker} />, container);
+
+            expect(container.querySelector('#fsrs-card-type-select')).toBeNull();
+            expect(container.querySelector('details.fsrs-card-type-disclosure')).toBeNull();
+
+            const cuesDetails = container.querySelector('details.fsrs-cues-disclosure') as HTMLDetailsElement;
+            expect(cuesDetails).toBeTruthy();
+            expect(cuesDetails.open).toBe(false);
+            expect(cuesDetails.querySelector('.fsrs-disclosure-summary')?.textContent).toContain('(Optional)');
+            expect(cuesDetails.querySelector('#fsrs-trigger-cue-input')).toBeTruthy();
+            expect(cuesDetails.querySelector('#fsrs-mental-model-input')).toBeTruthy();
+            expect(cuesDetails.querySelector('#fsrs-plain-summary-input')).toBeTruthy();
+            expect(cuesDetails.querySelector('#fsrs-time-complexity-input')).toBeTruthy();
+            expect(cuesDetails.querySelector('#fsrs-space-complexity-input')).toBeTruthy();
+
+            // Select Cloze directly in 1 click via compact segmented control on the right of Your Approach
+            const allSegmented = container.querySelectorAll('.fsrs-type-segmented');
+            expect(allSegmented.length).toBe(1);
+            const segmented = allSegmented[0] as HTMLElement;
+            const approachHeaderTop = container.querySelector('.fsrs-approach-header-top') as HTMLElement;
+            expect(approachHeaderTop.contains(segmented)).toBe(true);
+            const approachLabel = approachHeaderTop.querySelector('label[for="fsrs-approach"]') as HTMLElement;
+            expect(Boolean(approachLabel.compareDocumentPosition(segmented) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+            const clozeBtn = segmented.querySelector('.fsrs-type-segment[data-card-type="cloze"]') as HTMLButtonElement;
+            expect(clozeBtn).toBeTruthy();
+            clozeBtn.click();
+            expect(tracker.currentCardType).toBe('cloze');
+            expect(clozeBtn.getAttribute('aria-checked')).toBe('true');
+            expect(container.querySelector('.fsrs-approach-wrapper .fsrs-card-type-hint')).toBeNull();
+            const approachTextarea = container.querySelector('#fsrs-approach') as HTMLTextAreaElement;
+            expect(approachTextarea.placeholder).toBe('Cloze: Wrap key phrases in {{c1::text}} to mask them during review.');
+
+            // Opening Cognitive Cues & Complexity hides approach section and keeps FSRS rating buttons visible while typing
+            cuesDetails.open = true;
+            cuesDetails.dispatchEvent(new Event('toggle'));
+            expect((container.querySelector('.fsrs-approach-header') as HTMLElement).style.display).toBe('none');
+            expect((container.querySelector('.fsrs-approach-wrapper') as HTMLElement).style.display).toBe('none');
+
+            const triggerInput = container.querySelector('#fsrs-trigger-cue-input') as HTMLInputElement;
+            triggerInput.value = 'Sorted array';
+            triggerInput.dispatchEvent(new Event('input', { bubbles: true }));
+            expect(cuesDetails.open).toBe(true);
+            const ratingSection = container.querySelector('.fsrs-rating-section') as HTMLElement;
+            expect(ratingSection).toBeTruthy();
+            expect(ratingSection.style.display).not.toBe('none');
+            expect(container.querySelector('#fsrs-save-ratings')).toBeTruthy();
+
+            // Deleting text in cognitive cue inputs keeps them empty and isActivelyEditingDraft() guards focused cue inputs
+            const plainSummaryInput = container.querySelector('#fsrs-plain-summary-input') as HTMLInputElement;
+            plainSummaryInput.value = 'Two pointers';
+            plainSummaryInput.dispatchEvent(new Event('input', { bubbles: true }));
+            expect(tracker.currentPlainSummary).toBe('Two pointers');
+            plainSummaryInput.focus();
+            plainSummaryInput.value = '';
+            plainSummaryInput.dispatchEvent(new Event('input', { bubbles: true }));
+            expect(tracker.currentPlainSummary).toBe('');
+            expect(tracker.isActivelyEditingDraft()).toBe(true);
+        });
+    });
 });

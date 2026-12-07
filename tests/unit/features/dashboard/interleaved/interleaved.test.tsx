@@ -153,4 +153,35 @@ describe('InterleavedQueueApp', () => {
         expect(container.querySelectorAll('.iq-queue-item')).toHaveLength(1);
         expect(container.querySelector('.iq-problem-title')?.textContent).toContain('Future Problem');
     });
+
+    it('renders collapsed .iq-options-disclosure with active mode badges and updates settings on toggle', async () => {
+        const cards = [
+            makeCard({ id: 'c1', problemTitle: 'Two Sum', tags: ['t1'], due: Date.now() - 1000 })
+        ];
+        setupStorage(cards);
+
+        flushSync(() => {
+            render(<InterleavedQueueApp />, container);
+        });
+        await flushEffects();
+
+        const disclosure = container.querySelector('.iq-options-disclosure') as HTMLDetailsElement;
+        expect(disclosure).not.toBeNull();
+        expect(disclosure.open).toBe(false);
+
+        const badges = Array.from(container.querySelectorAll('.iq-options-badge')).map(b => b.textContent);
+        expect(badges).toEqual(['Blind Mode', 'Recall Gate', 'Interleaved']);
+
+        const blindToggle = container.querySelector('#iq-toggle-blind') as HTMLInputElement;
+        expect(blindToggle.checked).toBe(true);
+        flushSync(() => {
+            blindToggle.checked = false;
+            blindToggle.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        await flushEffects();
+
+        expect(container.querySelector('.iq-blind-notice')).toBeNull();
+        const updatedBadges = Array.from(container.querySelectorAll('.iq-options-badge')).map(b => b.textContent);
+        expect(updatedBadges).toEqual(['Recall Gate', 'Interleaved']);
+    });
 });
