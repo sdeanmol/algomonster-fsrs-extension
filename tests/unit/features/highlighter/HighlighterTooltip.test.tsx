@@ -340,6 +340,136 @@ describe('Highlighter Preact Tooltip Components', () => {
             noteToggle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
             expect(container.querySelector('.algo-note-section')).not.toBeNull();
         });
+
+        it('progressively discloses >5 palette swatches behind .algo-swatches-more-btn', () => {
+            const manyColors = ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666', '#777777'];
+            render(
+                <HighlighterSwatches
+                    paletteColors={manyColors}
+                    defaultHighlightColor="#ffff00"
+                    currentColor={null}
+                    onSelectColor={jest.fn()}
+                />,
+                container
+            );
+
+            // Initially 5 inline palette swatches + 1 default swatch = 6
+            expect(container.querySelectorAll('.algo-color-swatch').length).toBe(6);
+            const moreBtn = container.querySelector('.algo-swatches-more-btn') as HTMLButtonElement;
+            expect(moreBtn).not.toBeNull();
+            expect(moreBtn.getAttribute('aria-expanded')).toBe('false');
+            expect(moreBtn.getAttribute('aria-label')).toBe('Show more colors');
+
+            moreBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            expect(container.querySelectorAll('.algo-color-swatch').length).toBe(8);
+            expect(moreBtn.getAttribute('aria-expanded')).toBe('true');
+            expect(moreBtn.getAttribute('aria-label')).toBe('Show fewer colors');
+
+            moreBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            expect(container.querySelectorAll('.algo-color-swatch').length).toBe(6);
+            expect(moreBtn.getAttribute('aria-expanded')).toBe('false');
+        });
+
+        it('copies highlighted text and announces status in role="status" live region', async () => {
+            const writeText = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+            Object.defineProperty(navigator, 'clipboard', {
+                value: { writeText },
+                configurable: true
+            });
+
+            const mark: HighlightMark = {
+                id: 'mark_copy',
+                createdAt: 100,
+                url: 'https://example.com',
+                text: 'binary search invariant',
+                color: '#ff0000'
+            };
+
+            render(
+                <HighlighterTooltipView
+                    existingMarkId="mark_copy"
+                    currentColor="#ff0000"
+                    activeType="highlight"
+                    paletteColors={['#ff0000']}
+                    defaultHighlightColor="#ffff00"
+                    mark={mark}
+                    onSelectType={jest.fn()}
+                    onSelectColor={jest.fn()}
+                    onColorInput={jest.fn()}
+                    onColorChange={jest.fn()}
+                    onColorBlur={jest.fn()}
+                    onCacheSelection={jest.fn()}
+                    onDelete={jest.fn()}
+                    onSaveCategory={jest.fn()}
+                    onSaveNote={jest.fn()}
+                    onLinkCard={jest.fn()}
+                />,
+                container
+            );
+
+            const copyBtn = container.querySelector('.algo-copy-btn') as HTMLButtonElement;
+            expect(copyBtn).not.toBeNull();
+            expect(copyBtn.getAttribute('aria-label')).toBe('Copy highlighted text');
+
+            copyBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(writeText).toHaveBeenCalledWith('binary search invariant');
+            const liveRegion = container.querySelector('[role="status"]') as HTMLElement;
+            expect(liveRegion).not.toBeNull();
+            expect(liveRegion.textContent).toBe('Highlighted text copied');
+
+            // Failure path announces Copy failed
+            writeText.mockRejectedValueOnce(new Error('Clipboard denied'));
+            copyBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(liveRegion.textContent).toBe('Copy failed');
+        });
+
+        it('supports ArrowRight, ArrowLeft, Home, and End keyboard navigation across toolbar items', () => {
+            render(
+                <HighlighterTooltipView
+                    existingMarkId={null}
+                    currentColor={null}
+                    activeType="highlight"
+                    paletteColors={['#ff0000', '#00ff00']}
+                    defaultHighlightColor="#ffff00"
+                    mark={undefined}
+                    onSelectType={jest.fn()}
+                    onSelectColor={jest.fn()}
+                    onColorInput={jest.fn()}
+                    onColorChange={jest.fn()}
+                    onColorBlur={jest.fn()}
+                    onCacheSelection={jest.fn()}
+                    onDelete={jest.fn()}
+                    onSaveCategory={jest.fn()}
+                    onSaveNote={jest.fn()}
+                    onLinkCard={jest.fn()}
+                />,
+                container
+            );
+
+            const bar = container.querySelector('.algo-tooltip-bar') as HTMLElement;
+            const focusables = Array.from(bar.querySelectorAll('button, input')) as HTMLElement[];
+            expect(focusables.length).toBeGreaterThan(2);
+
+            focusables[0].focus();
+            expect(document.activeElement).toBe(focusables[0]);
+
+            bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+            expect(document.activeElement).toBe(focusables[1]);
+
+            bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+            expect(document.activeElement).toBe(focusables[0]);
+
+            bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+            expect(document.activeElement).toBe(focusables[focusables.length - 1]);
+
+            bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+            expect(document.activeElement).toBe(focusables[0]);
+        });
     });
 });
 

@@ -5,6 +5,7 @@
  */
 
 import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import {
     clampOcclusionRect,
@@ -148,6 +149,46 @@ describe('OcclusionBox component', () => {
         expect(box.style.height).toBe('180px');
         expect(fill.style.opacity).toBe('0.75');
         expect(container.querySelector('.algo-occlusion-opacity-value')?.textContent).toBe('75%');
+    });
+
+    it('updates aria-pressed on Peek button when toggling between solid and peek opacity', () => {
+        const onCommit = jest.fn();
+        render(
+            <OcclusionBox
+                settings={{ ...DEFAULT_OCCLUSION_SETTINGS, enabled: true, opacity: 1 }}
+                onCommit={onCommit}
+                onClose={jest.fn()}
+            />,
+            container
+        );
+
+        const peekBtn = container.querySelector('.algo-occlusion-peek-btn') as HTMLButtonElement;
+        expect(peekBtn).not.toBeNull();
+        expect(peekBtn.getAttribute('aria-pressed')).toBe('false');
+        expect(peekBtn.textContent).toBe('Peek');
+
+        act(() => {
+            peekBtn.click();
+        });
+        expect(onCommit).toHaveBeenCalledWith(expect.objectContaining({ opacity: 0.3 }));
+
+        act(() => {
+            render(
+                <OcclusionBox
+                    settings={{ ...DEFAULT_OCCLUSION_SETTINGS, enabled: true, opacity: 0.3 }}
+                    onCommit={onCommit}
+                    onClose={jest.fn()}
+                />,
+                container
+            );
+        });
+        expect(peekBtn.getAttribute('aria-pressed')).toBe('true');
+        expect(peekBtn.textContent).toBe('Solid');
+
+        act(() => {
+            peekBtn.click();
+        });
+        expect(onCommit).toHaveBeenCalledWith(expect.objectContaining({ opacity: 1 }));
     });
 
     it('drags via pointer events with viewport clamping and commits on pointerup', () => {

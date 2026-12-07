@@ -92,6 +92,10 @@ describe('Editor Cognitive Enhancements', () => {
         expect((container.querySelector('#mental-model-input') as HTMLInputElement).value).toBe('Complement Lookup');
         expect((container.querySelector('#plain-summary-input') as HTMLInputElement).value).toBe('Track seen values in a hash map.');
         expect(container.querySelector('#plain-summary-counter')?.textContent).toBe('32/280');
+
+        const disclosure = container.querySelector('.cognitive-disclosure') as HTMLDetailsElement;
+        expect(disclosure).not.toBeNull();
+        expect(disclosure.open).toBe(false);
     });
 
     it('TASK-009: Insert Structured Template populates empty notes and confirms before overwriting existing notes', () => {
