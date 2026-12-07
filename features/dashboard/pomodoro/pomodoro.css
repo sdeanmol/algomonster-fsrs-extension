@@ -53,19 +53,23 @@ body.phase-break,
     gap: 6px;
     margin-bottom: 40px;
     background: var(--md-surface);
-    border: 1px solid var(--md-border);
-    border-radius: 16px;
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-lg, 16px);
     padding: 5px;
+    box-shadow: var(--shadow-1);
 }
 
 .phase-pill {
     padding: 7px 18px;
-    border-radius: 12px;
-    font-size: 12px;
+    min-height: var(--control-height-sm, 30px);
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-md, 12px);
+    font-size: var(--text-xs, 12px);
     font-weight: 700;
     color: var(--md-text-low);
-    cursor: default;
-    transition: all 0.3s ease;
+    cursor: pointer;
+    transition: background-color var(--motion-standard, 220ms) var(--ease-standard, ease), color var(--motion-standard, 220ms) var(--ease-standard, ease);
     letter-spacing: 0.3px;
 }
 

@@ -27,7 +27,7 @@
 .sidebar {
     width: 232px;
     background-color: var(--md-surface);
-    border-right: 1px solid var(--md-border);
+    border-right: var(--hairline, 1px solid var(--md-border-subtle));
     display: flex;
     flex-direction: column;
     padding: 16px 0;
@@ -35,7 +35,7 @@
 
 .sidebar-header {
     padding: 0 18px 16px;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     margin-bottom: 8px;
 }
 
@@ -76,18 +76,19 @@
 
 .nav-btn {
     width: 100%;
+    min-height: var(--control-height-md, 36px);
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 9px 14px;
+    padding: 8px 14px;
     background: transparent;
     border: 1px solid transparent;
     border-radius: var(--radius-sm, 8px);
     color: var(--md-text-med);
-    font-size: 0.9rem;
+    font-size: var(--text-sm, 0.9rem);
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease;
+    transition: background-color var(--motion-fast, 150ms) var(--ease-standard, ease), color var(--motion-fast, 150ms) var(--ease-standard, ease);
     text-align: left;
 }
 
@@ -145,7 +146,7 @@
     gap: 16px;
     margin-bottom: 24px;
     padding-bottom: 16px;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
 }
 
 .main-header-info h1 {
@@ -163,9 +164,9 @@
 
 .kpi-pill {
     background: var(--md-surface);
-    border: 1px solid var(--md-border);
-    border-radius: var(--radius-sm, 8px);
-    padding: 6px 14px;
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-md, 12px);
+    padding: 8px 14px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -174,20 +175,20 @@
 }
 
 .kpi-pill.success {
-    background: rgba(129, 201, 149, 0.12);
-    border-color: rgba(129, 201, 149, 0.3);
+    background: color-mix(in srgb, var(--md-success) 12%, var(--md-surface));
+    border-color: color-mix(in srgb, var(--md-success) 28%, transparent);
 }
 .kpi-pill.success .kpi-val { color: var(--md-success); }
 
 .kpi-pill.warning {
-    background: rgba(253, 226, 147, 0.12);
-    border-color: rgba(253, 226, 147, 0.3);
+    background: color-mix(in srgb, var(--md-warning) 12%, var(--md-surface));
+    border-color: color-mix(in srgb, var(--md-warning) 28%, transparent);
 }
 .kpi-pill.warning .kpi-val { color: var(--md-warning); }
 
 .kpi-pill.danger {
-    background: rgba(242, 139, 130, 0.12);
-    border-color: rgba(242, 139, 130, 0.3);
+    background: color-mix(in srgb, var(--md-danger) 12%, var(--md-surface));
+    border-color: color-mix(in srgb, var(--md-danger) 28%, transparent);
 }
 .kpi-pill.danger .kpi-val { color: var(--md-danger); }
 
@@ -267,8 +268,8 @@
 .readiness-control-card,
 .readiness-section {
     background-color: var(--md-surface);
-    border: 1px solid var(--md-border);
-    border-radius: var(--radius-md, 12px);
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-lg, 16px);
     padding: 20px;
     box-shadow: var(--shadow-1);
     width: 100%;

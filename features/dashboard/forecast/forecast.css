@@ -23,7 +23,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     padding-bottom: 20px;
     margin-bottom: 24px;
     flex-wrap: wrap;
@@ -67,12 +67,12 @@ body {
 
 .summary-card {
     background: var(--md-surface);
-    border: 1px solid var(--md-border);
-    border-radius: var(--radius-md, 12px);
-    padding: 14px 12px;
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-lg, 16px);
+    padding: 16px 14px;
     text-align: center;
     box-shadow: var(--shadow-1);
-    transition: border-color 0.16s ease;
+    transition: border-color var(--motion-fast, 150ms) var(--ease-standard, ease), box-shadow var(--motion-fast, 150ms) var(--ease-standard, ease);
 }
 
 @media (hover: hover) {
@@ -353,20 +353,20 @@ body {
 
 /* Workload forecast bar levels colors matching calendar */
 .cal-bar-level-1 {
-    background: linear-gradient(to top, rgba(46, 204, 113, 0.7), var(--md-success));
+    background: linear-gradient(to top, color-mix(in srgb, var(--md-success) 72%, transparent), var(--md-success));
 }
 
 .cal-bar-level-2 {
-    background: linear-gradient(to top, rgba(249, 171, 0, 0.7), var(--md-warning));
+    background: linear-gradient(to top, color-mix(in srgb, var(--md-warning) 72%, transparent), var(--md-warning));
 }
 
 .cal-bar-level-3 {
-    background: linear-gradient(to top, rgba(242, 139, 130, 0.7), var(--md-danger));
+    background: linear-gradient(to top, color-mix(in srgb, var(--md-danger) 72%, transparent), var(--md-danger));
 }
 
 .cal-bar-level-4 {
-    background: linear-gradient(to top, rgba(231, 76, 60, 0.8), #c0392b);
-    box-shadow: 0 0 6px rgba(231, 76, 60, 0.2);
+    background: linear-gradient(to top, color-mix(in srgb, var(--md-danger) 85%, transparent), var(--md-danger));
+    box-shadow: 0 0 6px color-mix(in srgb, var(--md-danger) 24%, transparent);
 }
 
 /* Tooltips */
