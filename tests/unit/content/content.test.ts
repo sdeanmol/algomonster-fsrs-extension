@@ -470,6 +470,33 @@ describe('AlgoRecallOrchestrator', () => {
       );
       expect(launcher?.style.display).toBe('flex');
     });
+
+    it('syncs cognitive extensionSettings reactively to tracker on storage change', () => {
+      const syncSpy = jest.spyOn(orchestrator.tracker, 'syncExtensionSettings');
+
+      orchestrator.handleStorageChanged(
+        {
+          extensionSettings: {
+            newValue: {
+              hideTagsDuringReview: true,
+              requireGenerationBeforeReveal: false,
+              interleaveReviewQueue: false
+            }
+          }
+        },
+        'local'
+      );
+
+      expect(syncSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hideTagsDuringReview: true,
+          requireGenerationBeforeReveal: false,
+          interleaveReviewQueue: false
+        })
+      );
+      expect(orchestrator.state.extensionSettings.hideTagsDuringReview).toBe(true);
+      expect(orchestrator.state.extensionSettings.requireGenerationBeforeReveal).toBe(false);
+    });
   });
 
   describe('Host SPA Stability, Mutation Filtering & Container Management', () => {

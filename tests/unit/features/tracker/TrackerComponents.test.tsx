@@ -79,6 +79,27 @@ describe('Tracker Preact Components', () => {
             closeBtn.click();
             expect(onClose).toHaveBeenCalledTimes(1);
         });
+
+        it('renders Blind Mode toggle when showBlindToggle is true and calls onToggleBlindMode', () => {
+            const onToggleBlindMode = jest.fn();
+            render(
+                <TrackerHeader
+                    onMinimize={jest.fn() as any}
+                    onClose={jest.fn() as any}
+                    hideTagsDuringReview={true}
+                    onToggleBlindMode={onToggleBlindMode as any}
+                />,
+                container
+            );
+
+            const blindBtn = container.querySelector('#fsrs-header-blind-toggle') as HTMLElement;
+            expect(blindBtn).toBeTruthy();
+            expect(blindBtn.textContent).toContain('Blind: On');
+            expect(blindBtn.getAttribute('aria-pressed')).toBe('true');
+
+            blindBtn.click();
+            expect(onToggleBlindMode).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('TrackerNavBar', () => {
@@ -126,6 +147,37 @@ describe('Tracker Preact Components', () => {
 
             (buttons[2] as HTMLElement).click();
             expect(onAddCard).toHaveBeenCalledTimes(1);
+        });
+
+        it('omits tag names from text, title, and aria-label when isBlindPrompt is true and shows due dot', () => {
+            const dueCards: Card[] = [
+                { ...mockCards[0], due: Date.now() - 1000 },
+                { ...mockCards[1], due: Date.now() + 86400000 }
+            ];
+            render(
+                <TrackerNavBar
+                    cards={dueCards}
+                    activeCardId="card-1"
+                    isBlindPrompt={true}
+                    onSelectCard={jest.fn() as any}
+                    onAddCard={jest.fn() as any}
+                />,
+                container
+            );
+
+            const tab1 = container.querySelector('.fsrs-card-tab-btn[data-card-id="card-1"]') as HTMLElement;
+            const tab2 = container.querySelector('.fsrs-card-tab-btn[data-card-id="card-2"]') as HTMLElement;
+            expect(tab1.textContent).toContain('Card 1');
+            expect(tab1.textContent).not.toContain('Array');
+            expect(tab1.getAttribute('title')).toBe('Card 1');
+            expect(tab1.getAttribute('aria-label')).toBe('Card 1');
+            expect(tab1.querySelector('.fsrs-due-dot')).toBeTruthy();
+
+            expect(tab2.textContent).toContain('Card 2');
+            expect(tab2.textContent).not.toContain('Two Pointers');
+            expect(tab2.getAttribute('title')).toBe('Card 2');
+            expect(tab2.getAttribute('aria-label')).toBe('Card 2');
+            expect(tab2.querySelector('.fsrs-due-dot')).toBeNull();
         });
     });
 

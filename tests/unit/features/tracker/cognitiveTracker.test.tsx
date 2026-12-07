@@ -140,9 +140,8 @@ describe('Tracker Cognitive Enhancements', () => {
         const spaceEvent = new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true });
         recallBox.dispatchEvent(spaceEvent);
 
-        // Answer should still not be shown
-        const answerEl = container.querySelector('#fsrs-approach-answer') as HTMLElement;
-        expect(answerEl.style.display).toBe('none');
+        // Answer should still not be shown (omitted from DOM during prompt phase)
+        expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
     });
 
     it('TASK-003: getDueCards interleaves across primary tags by default and respects interleaveReviewQueue=false', () => {
@@ -434,5 +433,265 @@ describe('Tracker Cognitive Enhancements', () => {
         );
         expect(container.querySelector('.fsrs-blind-tags-hidden')).toBeFalsy();
         expect(container.querySelector('.fsrs-review-tags')?.textContent).toContain('Dynamic Programming');
+    });
+
+    describe('Recall-First Overhaul Flows', () => {
+        const problemUrl = 'https://leetcode.com/problems/two-sum';
+
+        function setupTrackerEnv(cards: Card[], extensionSettings: Record<string, any>) {
+            (global as any).__setTestUrl(problemUrl);
+            const tracker = new Tracker();
+            (window as any).AlgoRecall = {
+                state: {
+                    cards,
+                    topicWeights: {},
+                    scheduler: new FsrsScheduler(),
+                    extensionSettings
+                },
+                Utils: {
+                    getAutoTags: () => [],
+                    getExtractedProblemTitle: () => 'Two Sum',
+                    normalizeUrl: (u: string) => u.split('?')[0].replace(/\/$/, '')
+                }
+            };
+            render(<TrackerApp tracker={tracker} />, container);
+            return tracker;
+        }
+
+        it('launcher click on tracked URL with all 3 cognitive flags opens spoiler-free recall mode', () => {
+            const card = makeCard({
+                id: 'c1',
+                problemUrl,
+                tags: ['Dynamic Programming'],
+                approach: 'Secret DP recurrence solution'
+            });
+            setupTrackerEnv([card], {
+                hideTagsDuringReview: true,
+                requireGenerationBeforeReveal: true,
+                interleaveReviewQueue: true
+            });
+
+            const launcher = container.querySelector('#algo-fsrs-launcher') as HTMLElement;
+            launcher.click();
+
+            // Enters recall prompt phase
+            expect(container.querySelector('#fsrs-show-answer-btn')).toBeTruthy();
+            expect(container.querySelector('#fsrs-recall-attempt')).toBeTruthy();
+
+            // NavBar omits tag names in Blind Mode
+            const tabBtn = container.querySelector('.fsrs-card-tab-btn[data-card-id="c1"]') as HTMLElement;
+            expect(tabBtn).toBeTruthy();
+            expect(tabBtn.textContent).toContain('Card 1');
+            expect(tabBtn.textContent).not.toContain('Dynamic Programming');
+            expect(tabBtn.getAttribute('title') || '').not.toContain('Dynamic Programming');
+            expect(tabBtn.getAttribute('aria-label') || '').not.toContain('Dynamic Programming');
+            expect(container.querySelector('.fsrs-blind-tags-hidden')).toBeTruthy();
+
+            // Approach/spoilers and rating buttons are omitted from DOM
+            expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
+            expect(container.querySelector('#fsrs-body')).toBeNull();
+            expect(container.textContent).not.toContain('Secret DP recurrence solution');
+            expect(container.querySelector('button[data-rating="3"]')).toBeNull();
+
+            // Pressing Digit3 pre-reveal does not rate the card
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit3', bubbles: true }));
+            expect(card.reps).toBe(1);
+        });
+
+        it('requireGenerationBeforeReveal blocks empty Space/Enter/Show Approach and focuses #fsrs-recall-attempt, while #fsrs-skip-reveal-btn unlocks', () => {
+            const card = makeCard({ id: 'c1', problemUrl });
+            setupTrackerEnv([card], {
+                hideTagsDuringReview: true,
+                requireGenerationBeforeReveal: true,
+                interleaveReviewQueue: true
+            });
+
+            (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
+            const recallBox = container.querySelector('#fsrs-recall-attempt') as HTMLTextAreaElement;
+            const showAnswerBtn = container.querySelector('#fsrs-show-answer-btn') as HTMLElement;
+
+            // Clicking Show Approach with empty recall attempt is blocked
+            showAnswerBtn.click();
+            expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
+            expect(container.querySelector('.fsrs-recall-nudge-msg')).toBeTruthy();
+            expect(document.activeElement).toBe(recallBox);
+
+            // Blur and test Space & Enter keyboard shortcuts while empty
+            recallBox.blur();
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true }));
+            expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
+            expect(document.activeElement).toBe(recallBox);
+
+            recallBox.blur();
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', bubbles: true, cancelable: true }));
+            expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
+            expect(document.activeElement).toBe(recallBox);
+
+            // Skip recall & reveal unlocks the answer
+            const skipBtn = container.querySelector('#fsrs-skip-reveal-btn') as HTMLElement;
+            expect(skipBtn).toBeTruthy();
+            skipBtn.click();
+            expect(container.querySelector('#fsrs-approach-answer')).toBeTruthy();
+        });
+
+        it('multi-card tab switching resets revealPhase to prompt without leaking tags/approach and + Add Card enters author cleanly', () => {
+            const card1 = makeCard({
+                id: 'c1',
+                problemUrl,
+                tags: ['Array'],
+                approach: 'First card approach'
+            });
+            const card2 = makeCard({
+                id: 'c2',
+                problemUrl,
+                tags: ['Graph'],
+                approach: 'Second card secret approach'
+            });
+            setupTrackerEnv([card1, card2], {
+                hideTagsDuringReview: true,
+                requireGenerationBeforeReveal: true
+            });
+
+            (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
+            // Reveal Card 1
+            (container.querySelector('#fsrs-skip-reveal-btn') as HTMLElement).click();
+            expect(container.querySelector('#fsrs-approach-answer')).toBeTruthy();
+
+            // Switch to Card 2 tab
+            const tab2Btn = container.querySelector('.fsrs-card-tab-btn[data-card-id="c2"]') as HTMLElement;
+            expect(tab2Btn).toBeTruthy();
+            tab2Btn.click();
+
+            // Resets to prompt without leaking Card 2's tags or approach
+            expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
+            expect(container.textContent).not.toContain('Graph');
+            expect(container.textContent).not.toContain('Second card secret approach');
+
+            // Click + Add Card tab -> enters author mode cleanly
+            const addTab = container.querySelector('.fsrs-add-card-btn') as HTMLElement;
+            expect(addTab).toBeTruthy();
+            addTab.click();
+            expect(container.querySelector('#fsrs-body')).toBeTruthy();
+            expect(container.querySelector('#fsrs-approach')).toBeTruthy();
+            expect(container.querySelector('#fsrs-save-ratings')).toBeTruthy();
+            expect((container.querySelector('#fsrs-approach') as HTMLTextAreaElement).value).toBe('');
+        });
+
+        it('Interleaved Queue CTA enters interleaved-queue and hides URL-scoped TrackerNavBar', () => {
+            const card1 = makeCard({ id: 'c1', problemUrl, tags: ['Array'], due: Date.now() - 2000 });
+            const card2 = makeCard({
+                id: 'c2',
+                problemUrl: 'https://leetcode.com/problems/3sum',
+                problemTitle: '3Sum',
+                tags: ['Two Pointers'],
+                due: Date.now() - 1000
+            });
+            setupTrackerEnv([card1, card2], {
+                hideTagsDuringReview: true,
+                requireGenerationBeforeReveal: true,
+                interleaveReviewQueue: true
+            });
+
+            (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
+            expect(container.querySelector('#fsrs-nav-bar')).toBeTruthy();
+
+            const cta = container.querySelector('#fsrs-interleaved-queue-cta') as HTMLElement;
+            expect(cta).toBeTruthy();
+            expect(cta.textContent).toContain('Interleaved Queue (2 due)');
+
+            cta.click();
+            // URL-scoped TrackerNavBar is hidden in tag-picker / interleaved-queue
+            expect(container.querySelector('#fsrs-nav-bar')).toBeNull();
+            const startFilteredBtn = container.querySelector('#fsrs-start-filtered-btn') as HTMLElement | null;
+            if (startFilteredBtn) startFilteredBtn.click();
+            expect(container.querySelector('#fsrs-nav-bar')).toBeNull();
+            expect(container.querySelector('.fsrs-progress-text')?.textContent).toContain('1 of 2');
+        });
+
+        it('non-due early review post-reveal offers Done (Practice Only) without mutating FSRS schedule alongside Log Early FSRS Review', () => {
+            const futureDue = Date.now() + 7 * 86400000;
+            const card = makeCard({
+                id: 'c1',
+                problemUrl,
+                due: futureDue,
+                reps: 2,
+                stability: 5
+            });
+            setupTrackerEnv([card], {
+                hideTagsDuringReview: false,
+                requireGenerationBeforeReveal: false
+            });
+
+            (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
+            (container.querySelector('#fsrs-show-answer-btn') as HTMLElement).click();
+
+            const practiceDoneBtn = container.querySelector('#fsrs-practice-done-btn') as HTMLElement;
+            expect(practiceDoneBtn).toBeTruthy();
+            expect(practiceDoneBtn.textContent).toContain('Done (Practice Only)');
+            expect(container.querySelector('.fsrs-early-rating-label')?.textContent).toContain('Log Early FSRS Review');
+            expect(container.querySelector('button[data-rating="3"]')).toBeTruthy();
+
+            practiceDoneBtn.click();
+            // Returns to prompt phase without mutating FSRS schedule
+            expect(container.querySelector('#fsrs-approach-answer')).toBeNull();
+            expect(card.reps).toBe(2);
+            expect(card.stability).toBe(5);
+            expect(card.due).toBe(futureDue);
+        });
+
+        it('edit mode for existing card shows Save & Done / Back to Recall without FSRS rating bar, and Unlock & Edit prompts confirmation', () => {
+            const card = makeCard({ id: 'c1', problemUrl });
+            setupTrackerEnv([card], {
+                hideTagsDuringReview: true,
+                requireGenerationBeforeReveal: true
+            });
+
+            (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
+            const unlockBtn = container.querySelector('#fsrs-unlock-edit-btn') as HTMLElement;
+            expect(unlockBtn).toBeTruthy();
+
+            // Canceling confirmation keeps user in recall prompt
+            const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValueOnce(false);
+            unlockBtn.click();
+            expect(confirmSpy).toHaveBeenCalledTimes(1);
+            expect(container.querySelector('#fsrs-body')).toBeNull();
+            expect(container.querySelector('#fsrs-show-answer-btn')).toBeTruthy();
+
+            // Confirming enters edit mode without FSRS rating bar
+            confirmSpy.mockReturnValueOnce(true);
+            unlockBtn.click();
+            expect(container.querySelector('#fsrs-body')).toBeTruthy();
+            expect(container.querySelector('#fsrs-save-edit-btn')?.textContent).toContain('Save & Done');
+            expect(container.querySelector('#fsrs-cancel-edit-btn')?.textContent).toContain('Back to Recall');
+            expect(container.querySelector('#fsrs-save-ratings')).toBeNull();
+            expect(container.querySelector('button[data-rating="3"]')).toBeNull();
+
+            // Clicking Back to Recall returns to recall prompt
+            (container.querySelector('#fsrs-cancel-edit-btn') as HTMLElement).click();
+            expect(container.querySelector('#fsrs-body')).toBeNull();
+            expect(container.querySelector('#fsrs-show-answer-btn')).toBeTruthy();
+        });
+
+        it('syncExtensionSettings reactively updates Blind Mode and Recall Gate in TrackerApp', () => {
+            const card = makeCard({ id: 'c1', problemUrl, tags: ['Greedy'] });
+            const tracker = setupTrackerEnv([card], {
+                hideTagsDuringReview: false,
+                requireGenerationBeforeReveal: true
+            });
+
+            (container.querySelector('#algo-fsrs-launcher') as HTMLElement).click();
+            expect(container.querySelector('.fsrs-blind-tags-hidden')).toBeNull();
+            expect(container.querySelector('.fsrs-review-tags')?.textContent).toContain('Greedy');
+            expect(container.querySelector('#fsrs-recall-attempt')).toBeTruthy();
+
+            tracker.syncExtensionSettings({
+                hideTagsDuringReview: true,
+                requireGenerationBeforeReveal: false
+            });
+
+            expect(container.querySelector('.fsrs-blind-tags-hidden')).toBeTruthy();
+            expect(container.querySelector('.fsrs-review-tags')).toBeNull();
+            expect(container.querySelector('#fsrs-recall-attempt')).toBeNull();
+        });
     });
 });

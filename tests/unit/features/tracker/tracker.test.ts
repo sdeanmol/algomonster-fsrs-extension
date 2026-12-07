@@ -149,6 +149,12 @@ describe('Tracker Floating Widget', () => {
     ];
 
     tracker.refreshWidgetState();
+    // Existing cards open in spoiler-free recall mode by default
+    expect(document.getElementById('fsrs-approach')).toBeNull();
+    expect(document.getElementById('fsrs-show-answer-btn')).not.toBeNull();
+
+    // Entering explicit edit mode exposes the approach textarea
+    tracker.enterEditModeForCard('c1', true);
     const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
     expect(approachTextarea.value).toBe('Use hash map');
   });
@@ -180,19 +186,29 @@ describe('Tracker Floating Widget', () => {
     ];
 
     tracker.refreshWidgetState();
-
+    tracker.enterEditModeForCard('c1', true);
     const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
     const previewEl = document.getElementById('fsrs-approach-preview') as HTMLElement;
     const toggleBtn = document.getElementById('fsrs-update-text-btn') as HTMLElement;
 
-    // Req 1 & 4: Non-empty approach loads in Preview mode by default, showing Edit button
-    expect(previewEl).not.toBeNull();
-    expect(previewEl.innerHTML).toContain('<strong>approach</strong>');
-    expect(approachTextarea.style.display).toBe('none');
+    // Entering explicit Edit mode for an existing card opens directly in Edit mode with Preview button
+    expect(previewEl).toBeNull();
+    expect(approachTextarea.style.display).toBe('block');
+    expect(approachTextarea.value).toBe('Old **approach**');
     expect(toggleBtn.style.display).toBe('inline-flex');
+    expect(toggleBtn.textContent).toContain('Preview');
+
+    // Clicking Preview persists latest text, switches to Preview mode, and shows Edit button
+    (chrome.storage.local.set as jest.Mock).mockClear();
+    toggleBtn.click();
+    expect(chrome.storage.local.set).toHaveBeenCalled();
+    expect(approachTextarea.style.display).toBe('none');
+    const initialPreview = document.getElementById('fsrs-approach-preview') as HTMLElement;
+    expect(initialPreview).not.toBeNull();
+    expect(initialPreview.innerHTML).toContain('<strong>approach</strong>');
     expect(toggleBtn.textContent).toContain('Edit');
 
-    // Req 2 & 3: Clicking Edit switches to Edit mode, focuses textarea, preserves text, and shows Preview button
+    // Clicking Edit switches to Edit mode, focuses textarea, preserves text, and shows Preview button
     (chrome.storage.local.set as jest.Mock).mockClear();
     toggleBtn.click();
     expect(chrome.storage.local.set).not.toHaveBeenCalled();
@@ -249,7 +265,7 @@ describe('Tracker Floating Widget', () => {
     ];
 
     tracker.refreshWidgetState();
-
+    tracker.enterEditModeForCard('c1', true);
     const approachTextarea = document.getElementById('fsrs-approach') as HTMLTextAreaElement;
     const toggleBtn = document.getElementById('fsrs-update-text-btn') as HTMLElement;
 
@@ -378,6 +394,7 @@ describe('Tracker Floating Widget', () => {
     } as unknown as Card;
 
     tracker.state.cards = [testCard];
+    tracker.syncExtensionSettings({ requireGenerationBeforeReveal: false });
     tracker.startReview();
 
     const showAnswerBtn = document.getElementById('fsrs-show-answer-btn') as HTMLElement;
@@ -385,7 +402,7 @@ describe('Tracker Floating Widget', () => {
 
     showAnswerBtn.click();
     const answerDiv = document.getElementById('fsrs-approach-answer');
-    expect(answerDiv?.style.display).toBe('block');
+    expect(answerDiv).not.toBeNull();
 
     const ratingBtn = answerDiv?.querySelector('button[data-rating="3"]') as HTMLElement;
     ratingBtn.click();
@@ -426,6 +443,7 @@ describe('Tracker Floating Widget', () => {
     } as unknown as Card;
 
     tracker.state.cards = [testCard];
+    tracker.syncExtensionSettings({ requireGenerationBeforeReveal: false });
     tracker.startReview();
 
     const spaceEvent = new KeyboardEvent('keydown', { code: 'Space' });
@@ -433,7 +451,7 @@ describe('Tracker Floating Widget', () => {
     document.dispatchEvent(spaceEvent);
 
     const answerDiv = document.getElementById('fsrs-approach-answer');
-    expect(answerDiv?.style.display).toBe('block');
+    expect(answerDiv).not.toBeNull();
 
     const digit3Event = new KeyboardEvent('keydown', { code: 'Digit3' });
     Object.defineProperty(digit3Event, 'code', { value: 'Digit3' });
@@ -472,7 +490,7 @@ describe('Tracker Floating Widget', () => {
     document.dispatchEvent(spaceEvent);
 
     const answerDiv = document.getElementById('fsrs-approach-answer');
-    expect(answerDiv?.style.display).not.toBe('block');
+    expect(answerDiv).toBeNull();
   });
 
   it('handles fullscreen editor button click for existing card', () => {
@@ -497,6 +515,7 @@ describe('Tracker Floating Widget', () => {
     ];
 
     tracker.refreshWidgetState();
+    tracker.enterEditModeForCard('c1', true);
     const fsBtn = document.getElementById('fsrs-fullscreen-btn') as HTMLElement;
     fsBtn.click();
 
@@ -1410,8 +1429,13 @@ describe('Tracker Floating Widget', () => {
       const startBtn = document.getElementById('fsrs-start-filtered-btn') as HTMLElement | null;
       if (startBtn) startBtn.click();
 
-      const showAnswerBtn = document.getElementById('fsrs-show-answer-btn') as HTMLElement;
-      showAnswerBtn.click();
+      const skipRevealBtn = document.getElementById('fsrs-skip-reveal-btn') as HTMLElement | null;
+      if (skipRevealBtn) {
+        skipRevealBtn.click();
+      } else {
+        const showAnswerBtn = document.getElementById('fsrs-show-answer-btn') as HTMLElement;
+        showAnswerBtn.click();
+      }
 
       const toggleBtn = document.querySelector('.fsrs-lapse-toggle-btn') as HTMLButtonElement;
       expect(toggleBtn).not.toBeNull();
