@@ -43,8 +43,8 @@ html, body {
     align-items: center;
     justify-content: space-between;
     padding: 14px 32px;
-    background-color: var(--md-surface);
-    border-bottom: 1px solid var(--md-border);
+    background-color: var(--md-surface-1, var(--md-surface));
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     position: sticky;
     top: 0;
     z-index: 100;
@@ -136,19 +136,25 @@ html, body {
 
 .nav-tab {
     width: 100%;
+    min-height: var(--hit-target-min, 36px);
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 11px 14px;
+    padding: 10px 14px;
     border: none;
     background: transparent;
     color: var(--md-text-med);
-    font-size: 0.9rem;
+    font-size: var(--text-base, 0.9rem);
     font-weight: 500;
     border-radius: var(--radius-md, 12px);
     cursor: pointer;
     text-align: left;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color var(--motion-fast, 0.15s) var(--ease-standard, ease), color var(--motion-fast, 0.15s) var(--ease-standard, ease);
+}
+
+.nav-tab:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
 .nav-tab svg {
@@ -260,8 +266,8 @@ html, body {
 }
 
 .settings-card.highlight-card {
-    border-color: var(--md-primary);
-    background-color: var(--md-surface);
+    border-color: var(--md-border-strong, var(--md-border));
+    background-color: var(--md-surface-1, var(--md-surface));
 }
 
 .card-section-title {
@@ -308,7 +314,7 @@ html, body {
     align-items: center;
     justify-content: space-between;
     padding: 14px 0;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     gap: 20px;
     position: relative;
 }
@@ -471,24 +477,27 @@ html, body {
    Buttons & Action Styles
    ========================================================================== */
 .btn-sm {
+    min-height: var(--control-height-sm, 30px);
     padding: 6px 14px;
     font-size: 0.82rem;
 }
 
 .btn-success {
-    background: linear-gradient(135deg, #1e8e3e, #137333);
-    color: #ffffff;
-    border: none;
+    background-color: var(--md-success-container);
+    color: var(--md-on-success-container, var(--md-success));
+    border: 1px solid transparent;
 }
 
-.btn-success:hover {
-    background: linear-gradient(135deg, #2b9e4d, #168039);
-    box-shadow: 0 4px 12px rgba(30, 142, 62, 0.35);
+@media (hover: hover) {
+    .btn-success:hover {
+        filter: brightness(1.06);
+        box-shadow: var(--shadow-1);
+    }
 }
 
 .btn-danger {
     background-color: var(--md-danger-container);
-    color: var(--md-danger);
+    color: var(--md-on-danger-container, var(--md-danger));
     border: 1px solid transparent;
 }
 
@@ -500,16 +509,23 @@ html, body {
 }
 
 .icon-btn {
-    background: var(--md-surface-variant);
-    border: 1px solid var(--md-border);
+    background: var(--md-surface-2, var(--md-surface-variant));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
     color: var(--md-text-med);
+    width: var(--hit-target-min, 36px);
+    height: var(--hit-target-min, 36px);
     padding: 6px;
     border-radius: 50%;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    transition: background-color var(--motion-fast, 0.15s) var(--ease-standard, ease), border-color var(--motion-fast, 0.15s) var(--ease-standard, ease), color var(--motion-fast, 0.15s) var(--ease-standard, ease);
+}
+
+.icon-btn:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
 }
 
 @media (hover: hover) {
@@ -702,9 +718,9 @@ html, body {
 }
 
 .dev-box {
-    background-color: var(--md-surface-variant);
-    border: 1px solid var(--md-border);
-    border-radius: 8px;
+    background-color: var(--md-surface-2, var(--md-surface-variant));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-sm, 8px);
     padding: 14px 18px;
 }
 
@@ -751,5 +767,14 @@ html, body {
     .data-action-box {
         flex-direction: column;
         align-items: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }

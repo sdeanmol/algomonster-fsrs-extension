@@ -32,7 +32,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     padding-bottom: 20px;
     margin-bottom: 24px;
     flex-wrap: wrap;
@@ -86,8 +86,8 @@ body {
 
 /* Filters Panel */
 .filters-panel {
-    background-color: var(--md-surface);
-    border: 1px solid var(--md-border);
+    background-color: var(--md-surface-1, var(--md-surface));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
     border-radius: var(--radius-lg, 16px);
     padding: 20px;
     margin-bottom: 20px;
@@ -98,22 +98,23 @@ body {
 }
 
 .select-field {
-    background-color: var(--md-surface-variant);
+    background-color: var(--md-surface-2, var(--md-surface-variant));
     cursor: pointer;
+    min-height: var(--control-height-md, 36px);
     padding: 8px 12px;
     border-radius: var(--radius-sm, 8px);
-    font-size: 13px;
+    font-size: var(--text-sm, 13px);
     min-width: 120px;
     flex: 1;
-    border: 1px solid var(--md-border);
+    border: var(--hairline, 1px solid var(--md-border-subtle));
     color: var(--md-text-high);
     outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--motion-fast, 0.15s) var(--ease-standard, ease), box-shadow var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 .select-field:focus-visible {
     border-color: var(--md-primary);
-    box-shadow: 0 0 0 3px var(--md-primary-container);
+    box-shadow: 0 0 0 3px var(--md-focus-ring);
 }
 
 .select-field option {
@@ -345,15 +346,15 @@ td a:hover {
 }
 
 .badge-due {
-    background-color: rgba(242, 139, 130, 0.12);
-    color: var(--md-danger);
-    border: 1px solid rgba(242, 139, 130, 0.25);
+    background-color: var(--md-danger-container);
+    color: var(--md-on-danger-container, var(--md-danger));
+    border: 1px solid transparent;
 }
 
 .badge-safe {
-    background-color: rgba(129, 201, 149, 0.12);
-    color: var(--md-success);
-    border: 1px solid rgba(129, 201, 149, 0.25);
+    background-color: var(--md-success-container);
+    color: var(--md-on-success-container, var(--md-success));
+    border: 1px solid transparent;
 }
 
 /* R2.6: FSRS State Badges */
@@ -366,27 +367,27 @@ td a:hover {
 }
 
 .state-0 {
-    background: rgba(168, 199, 250, 0.12);
-    color: var(--md-primary);
-    border: 1px solid rgba(168, 199, 250, 0.25);
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container, var(--md-primary));
+    border: 1px solid transparent;
 }
 
 .state-1 {
-    background: rgba(253, 226, 147, 0.12);
-    color: var(--md-warning);
-    border: 1px solid rgba(253, 226, 147, 0.25);
+    background: var(--md-warning-container);
+    color: var(--md-on-warning-container, var(--md-warning));
+    border: 1px solid transparent;
 }
 
 .state-2 {
-    background: rgba(129, 201, 149, 0.12);
-    color: var(--md-success);
-    border: 1px solid rgba(129, 201, 149, 0.25);
+    background: var(--md-success-container);
+    color: var(--md-on-success-container, var(--md-success));
+    border: 1px solid transparent;
 }
 
 .state-3 {
-    background: rgba(242, 139, 130, 0.12);
-    color: var(--md-danger);
-    border: 1px solid rgba(242, 139, 130, 0.25);
+    background: var(--md-danger-container);
+    color: var(--md-on-danger-container, var(--md-danger));
+    border: 1px solid transparent;
 }
 
 .btn-icon,
@@ -396,14 +397,14 @@ td a:hover {
     border: 1px solid transparent;
     cursor: pointer;
     padding: 0;
-    width: 30px;
-    height: 30px;
+    width: var(--hit-target-min, 36px);
+    height: var(--hit-target-min, 36px);
     border-radius: 50%;
     color: var(--md-text-low);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--motion-fast, 0.15s) var(--ease-standard, ease), color var(--motion-fast, 0.15s) var(--ease-standard, ease), border-color var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 .btn-icon:focus-visible,
@@ -838,10 +839,10 @@ td a:hover {
 
 .tag-bar-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--md-primary), #3498db);
+    background: var(--md-primary);
     border-radius: 4px;
     width: 0%;
-    transition: width 0.4s ease;
+    transition: width var(--motion-standard, 0.22s) var(--ease-standard, ease);
 }
 
 .tag-bar-value {
