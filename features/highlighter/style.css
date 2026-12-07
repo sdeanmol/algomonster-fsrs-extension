@@ -1971,3 +1971,180 @@ input.algo-tag-inline-input::placeholder,
     color: inherit;
     font-weight: 600;
 }
+
+/* Tracker Overhaul: Blind toggle, due dot, queue CTA, recall gate nudge, early review & edit actions */
+#algo-fsrs-container .fsrs-header-blind-btn {
+    background: transparent;
+    color: var(--w-text-med);
+    border: 1px solid var(--w-border);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1.4;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#algo-fsrs-container .fsrs-header-blind-btn:hover {
+    background: var(--w-surface-hover);
+    color: var(--w-text-high);
+}
+
+#algo-fsrs-container .fsrs-header-blind-btn.is-active {
+    background: var(--w-primary-container);
+    color: var(--w-on-primary-container);
+    border-color: var(--w-primary);
+}
+
+#algo-fsrs-container .fsrs-card-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+#algo-fsrs-container .fsrs-due-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--w-primary, #8ab4f8);
+    flex-shrink: 0;
+}
+
+#algo-fsrs-container .fsrs-queue-cta-banner {
+    margin-bottom: 6px;
+}
+
+#algo-fsrs-container .fsrs-queue-cta-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--w-primary);
+    background: var(--w-primary-container);
+    color: var(--w-on-primary-container);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.15s ease;
+}
+
+#algo-fsrs-container .fsrs-queue-cta-btn:hover {
+    filter: brightness(1.06);
+}
+
+#algo-fsrs-container .fsrs-recall-status-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+#algo-fsrs-container .fsrs-due-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    border: 1px solid var(--w-border);
+    background: var(--w-surface);
+    color: var(--w-text-med);
+}
+
+#algo-fsrs-container .fsrs-due-status-pill.is-due {
+    border-color: var(--w-primary);
+    background: var(--w-primary-container);
+    color: var(--w-on-primary-container);
+}
+
+#algo-fsrs-container .fsrs-unlock-edit-btn {
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    font-size: 11px;
+    color: var(--w-text-low);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+#algo-fsrs-container .fsrs-unlock-edit-btn:hover {
+    color: var(--w-text-high);
+}
+
+#algo-fsrs-container .fsrs-recall-gate.is-nudge .fsrs-recall-textarea {
+    border-color: #f28b82;
+    box-shadow: 0 0 0 2px rgba(242, 139, 130, 0.25);
+}
+
+#algo-fsrs-container .fsrs-recall-nudge-msg {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #f28b82;
+}
+
+#algo-fsrs-container .fsrs-reveal-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+#algo-fsrs-container .fsrs-skip-reveal-btn {
+    background: transparent;
+    border: none;
+    padding: 4px 6px;
+    font-size: 11px;
+    color: var(--w-text-low);
+    cursor: pointer;
+    text-align: center;
+    text-decoration: underline;
+}
+
+#algo-fsrs-container .fsrs-skip-reveal-btn:hover {
+    color: var(--w-text-high);
+}
+
+#algo-fsrs-container .fsrs-early-practice-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--w-border);
+}
+
+#algo-fsrs-container .fsrs-practice-done-btn {
+    width: 100%;
+    justify-content: center;
+}
+
+#algo-fsrs-container .fsrs-early-rating-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+#algo-fsrs-container .fsrs-early-rating-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--w-text-low);
+}
+
+#algo-fsrs-container .fsrs-post-reveal-actions,
+#algo-fsrs-container .fsrs-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+#algo-fsrs-container .fsrs-edit-actions .fsrs-primary-btn {
+    flex: 1;
+    justify-content: center;
+}

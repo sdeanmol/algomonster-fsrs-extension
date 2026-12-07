@@ -145,6 +145,13 @@ function getRenderMarkdown(): ((text: string) => string) | undefined {
 
 export const LAPSE_REASONS: ReadonlyArray<{ id: string; label: string }> = LAPSE_REASON_OPTIONS;
 
+export type TrackerViewMode = 'recall' | 'author' | 'edit' | 'tag-picker';
+export type RevealPhase = 'prompt' | 'revealed';
+export type RecallContext =
+    | { kind: 'page-card'; cardId: string; isDue: boolean }
+    | { kind: 'interleaved-queue'; filterTag: string | null }
+    | { kind: 'practice-single'; cardId: string };
+
 export const SOLVE_IT_TEMPLATE = [
     '## Problem Signal',
     '',
@@ -230,11 +237,19 @@ export const TrackerFloatingLauncher: FunctionalComponent<TrackerFloatingLaunche
 
 export interface TrackerHeaderProps {
     problemTitle?: string;
+    hideTagsDuringReview?: boolean;
+    onToggleBlindMode?: () => void;
     onMinimize?: () => void;
     onClose?: () => void;
 }
 
-export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({ problemTitle, onMinimize, onClose }) => {
+export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({
+    problemTitle,
+    hideTagsDuringReview = false,
+    onToggleBlindMode,
+    onMinimize,
+    onClose
+}) => {
     return (
         <div id="fsrs-header">
             <div class="fsrs-title">
@@ -245,19 +260,18 @@ export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({ problem
                 <span>{problemTitle ? `AlgoRecall Tracker - ${problemTitle}` : 'AlgoRecall Tracker'}</span>
             </div>
             <div class="fsrs-controls">
-                {/* <button
-                    id="fsrs-min-btn"
-                    class="fsrs-icon-btn"
-                    aria-label="Minimize"
-                    aria-expanded="true"
-                    aria-controls="algo-fsrs-container"
-                    title="Minimize"
-                    onClick={onMinimize}
-                >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                </button> */}
+                {onToggleBlindMode ? (
+                    <button
+                        id="fsrs-header-blind-toggle"
+                        type="button"
+                        class={`fsrs-header-blind-btn${hideTagsDuringReview ? ' is-active' : ''}`}
+                        aria-pressed={Boolean(hideTagsDuringReview)}
+                        title="Toggle Blind Mode (hide topic tags until reveal)"
+                        onClick={onToggleBlindMode}
+                    >
+                        {hideTagsDuringReview ? 'Blind: On' : 'Blind: Off'}
+                    </button>
+                ) : null}
                 <button
                     id="fsrs-close-btn"
                     class="fsrs-icon-btn"
@@ -279,18 +293,31 @@ export interface TrackerNavBarProps {
     cards: Card[];
     activeCardId: string | null;
     tagRegistry?: TagEntry[];
+    isBlindPrompt?: boolean;
     onSelectCard?: (cardId: string) => void;
     onAddCard?: () => void;
     onDeleteCard?: (cardId: string) => void;
 }
 
-export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({ cards, activeCardId, tagRegistry = [], onSelectCard, onAddCard, onDeleteCard }) => {
+export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({
+    cards,
+    activeCardId,
+    tagRegistry = [],
+    isBlindPrompt = false,
+    onSelectCard,
+    onAddCard,
+    onDeleteCard
+}) => {
+    const now = Date.now();
     return (
         <div id="fsrs-nav-bar" class="fsrs-nav-bar">
             {cards.map((c, idx) => {
                 const isActive = (c.id === activeCardId);
-                const tagNames = tagRegistry.length > 0 ? TagRegistry.hydrate(c.tags || [], tagRegistry) : (c.tags || []);
-                const tagLabel = tagNames.length > 0 ? ` (${tagNames.join(', ')})` : '';
+                const isDue = typeof c.due === 'number' && c.due <= now;
+                const tagNames = !isBlindPrompt
+                    ? (tagRegistry.length > 0 ? TagRegistry.hydrate(c.tags || [], tagRegistry) : (c.tags || []))
+                    : [];
+                const tagLabel = !isBlindPrompt && tagNames.length > 0 ? ` (${tagNames.join(', ')})` : '';
                 const cardTitleText = `Card ${idx + 1}${tagLabel}`;
                 return (
                     <div
@@ -302,9 +329,11 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({ cards, 
                             class="fsrs-card-tab-btn"
                             data-card-id={c.id}
                             title={cardTitleText}
+                            aria-label={cardTitleText}
                             onClick={() => onSelectCard && onSelectCard(c.id)}
                         >
-                            {cardTitleText}
+                            {isDue ? <span class="fsrs-due-dot" aria-hidden="true" /> : null}
+                            <span>{cardTitleText}</span>
                         </button>
                         <button
                             id={isActive ? 'fsrs-delete-card-btn' : undefined}
@@ -393,6 +422,7 @@ export interface TrackerCardReviewViewProps {
     tagRegistry?: TagEntry[];
     isAnswerShown?: boolean;
     onShowAnswer?: () => void;
+    onSkipReveal?: () => void;
     onBack?: () => void;
     onRate?: (rating: number) => void;
     requireGeneration?: boolean;
@@ -410,6 +440,16 @@ export interface TrackerCardReviewViewProps {
     massedPracticeWarning?: boolean;
     onDismissMassedWarning?: () => void;
     onSwitchToInterleaved?: () => void;
+    recallContext?: RecallContext | null;
+    globalDueCount?: number;
+    onStartInterleavedQueue?: () => void;
+    onEditNotes?: () => void;
+    onUnlockEdit?: () => void;
+    onPracticeDone?: () => void;
+    onFullscreen?: () => void;
+    recallGateNudge?: boolean;
+    onClearRecallGateNudge?: () => void;
+    recallAttemptRef?: RefObject<HTMLTextAreaElement | null>;
 }
 
 export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewProps> = ({
@@ -420,6 +460,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     tagRegistry = [],
     isAnswerShown = false,
     onShowAnswer,
+    onSkipReveal,
     onBack,
     onRate,
     requireGeneration = true,
@@ -436,14 +477,28 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     allCards = [],
     massedPracticeWarning = false,
     onDismissMassedWarning,
-    onSwitchToInterleaved
+    onSwitchToInterleaved,
+    recallContext = null,
+    globalDueCount = 0,
+    onStartInterleavedQueue,
+    onEditNotes,
+    onUnlockEdit,
+    onPracticeDone,
+    onFullscreen,
+    recallGateNudge = false,
+    onClearRecallGateNudge,
+    recallAttemptRef
 }) => {
     const [showTriggerHint, setShowTriggerHint] = useState(false);
     const [showLapseReasons, setShowLapseReasons] = useState(Boolean(selectedLapseReason));
+    const [localNudge, setLocalNudge] = useState(false);
+    const internalRecallRef = useRef<HTMLTextAreaElement>(null);
+    const effectiveRecallRef = recallAttemptRef || internalRecallRef;
 
     useEffect(() => {
         setShowTriggerHint(false);
         setShowLapseReasons(Boolean(selectedLapseReason));
+        setLocalNudge(false);
     }, [card.id]);
 
     useEffect(() => {
@@ -457,6 +512,17 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     const isCloze = cardType === 'cloze';
     const clozeParsed = isCloze ? parseClozeText(card.approach || '') : null;
     const hasClozeBlanks = Boolean(clozeParsed?.hasCloze);
+    const needsRecallGate = Boolean(requireGeneration && !(isCloze && hasClozeBlanks));
+    const isNudgeActive = Boolean(recallGateNudge || localNudge);
+
+    const now = Date.now();
+    const isDueNow = typeof card.due !== 'number' || card.due <= now;
+    const msRemaining = typeof card.due === 'number' ? Math.max(0, card.due - now) : 0;
+    const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+    const earlyStatusLabel = daysRemaining <= 1
+        ? 'Not Due Yet (<1d)'
+        : `Not Due Yet (Next in ${daysRemaining}d)`;
+
     const renderFn = getRenderMarkdown();
     const approachHtml = typeof renderFn === 'function'
         ? renderFn(card.approach || '')
@@ -467,7 +533,9 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     const hydratedTags = card.tags && card.tags.length > 0
         ? (tagRegistry.length > 0 ? TagRegistry.hydrate(card.tags, tagRegistry) : card.tags)
         : [];
-    const sessionLabel = !activeFilter && isInterleaved !== false ? 'Interleaved Session' : 'Focused Topic Session';
+    const sessionLabel = recallContext?.kind === 'page-card'
+        ? (isDueNow ? 'Problem Recall (Due)' : 'Problem Recall (Early)')
+        : (!activeFilter && isInterleaved !== false ? 'Interleaved Session' : 'Focused Topic Session');
 
     const confusableCards = (card.confusableCardIds || [])
         .map(cid => allCards.find(c => c.id === cid))
@@ -481,8 +549,66 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
 
     const headerTitle = card.problemTitle;
 
+    const handleAttemptReveal = () => {
+        if (needsRecallGate && recallAttempt.trim().length === 0) {
+            setLocalNudge(true);
+            effectiveRecallRef.current?.focus();
+            return;
+        }
+        setLocalNudge(false);
+        onClearRecallGateNudge?.();
+        onShowAnswer?.();
+    };
+
+    const handleSkipAndReveal = () => {
+        setLocalNudge(false);
+        onClearRecallGateNudge?.();
+        if (onSkipReveal) {
+            onSkipReveal();
+        } else {
+            onShowAnswer?.();
+        }
+    };
+
+    const renderRatingButtons = () => (
+        <div class="fsrs-rating-buttons">
+            <div class="fsrs-rating-btn-wrapper">
+                <button type="button" class="fsrs-btn-again" data-rating="1" title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" onClick={() => onRate && onRate(1)}>Again</button>
+                <kbd class="fsrs-kbd-hint">1</kbd>
+            </div>
+            <div class="fsrs-rating-btn-wrapper">
+                <button type="button" class="fsrs-btn-hard" data-rating="2" title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" onClick={() => onRate && onRate(2)}>Hard</button>
+                <kbd class="fsrs-kbd-hint">2</kbd>
+            </div>
+            <div class="fsrs-rating-btn-wrapper">
+                <button type="button" class="fsrs-btn-good" data-rating="3" title="Remembered cleanly (Shortcut: 3)" onClick={() => onRate && onRate(3)}>Good</button>
+                <kbd class="fsrs-kbd-hint">3</kbd>
+            </div>
+            <div class="fsrs-rating-btn-wrapper">
+                <button type="button" class="fsrs-btn-easy" data-rating="4" title="Instant recall (Shortcut: 4)" onClick={() => onRate && onRate(4)}>Easy</button>
+                <kbd class="fsrs-kbd-hint">4</kbd>
+            </div>
+        </div>
+    );
+
     return (
         <Fragment>
+            {recallContext?.kind === 'page-card' && globalDueCount > 0 && onStartInterleavedQueue ? (
+                <div class="fsrs-queue-cta-banner">
+                    <button
+                        id="fsrs-interleaved-queue-cta"
+                        type="button"
+                        class="fsrs-queue-cta-btn"
+                        onClick={onStartInterleavedQueue}
+                    >
+                        <span>
+                            {isInterleaved !== false
+                                ? `Interleaved Queue (${globalDueCount} due) →`
+                                : `Review Due Queue (${globalDueCount} due) →`}
+                        </span>
+                    </button>
+                </div>
+            ) : null}
             <div class="fsrs-review-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
                     <h4 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{headerTitle}</h4>
@@ -495,30 +621,52 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         </div>
                     ) : null}
                 </div>
-                <button
-                    id="fsrs-back-btn"
-                    type="button"
-                    class="fsrs-back-btn"
-                    title="Go Back"
-                    aria-label="Go Back"
-                    onClick={onBack}
-                >
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
-                        <line x1="19" y1="12" x2="5" y2="12" />
-                        <polyline points="12 19 5 12 12 5" />
-                    </svg>
-                    Back
-                </button>
+                {onBack ? (
+                    <button
+                        id="fsrs-back-btn"
+                        type="button"
+                        class="fsrs-back-btn"
+                        title="Go Back"
+                        aria-label="Go Back"
+                        onClick={onBack}
+                    >
+                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                            <line x1="19" y1="12" x2="5" y2="12" />
+                            <polyline points="12 19 5 12 12 5" />
+                        </svg>
+                        Back
+                    </button>
+                ) : null}
             </div>
-            <div class="fsrs-progress-bar">
-                <div class="fsrs-progress-fill" style={{ width: `${progressPct}%` }} />
-            </div>
-            <div class="fsrs-review-meta">
-                <span class="fsrs-progress-text">{index} of {total}</span>
-                <span class="fsrs-session-badge">
-                    {sessionLabel}
+            <div class="fsrs-recall-status-strip">
+                <span class={`fsrs-due-status-pill${isDueNow ? ' is-due' : ' is-early'}`}>
+                    {isDueNow ? 'Due Now' : earlyStatusLabel}
                 </span>
+                {!isAnswerShown && onUnlockEdit ? (
+                    <button
+                        id="fsrs-unlock-edit-btn"
+                        type="button"
+                        class="fsrs-unlock-edit-btn"
+                        title="Unlock & Edit Notes"
+                        onClick={onUnlockEdit}
+                    >
+                        Unlock &amp; Edit
+                    </button>
+                ) : null}
             </div>
+            {recallContext?.kind !== 'page-card' ? (
+                <Fragment>
+                    <div class="fsrs-progress-bar">
+                        <div class="fsrs-progress-fill" style={{ width: `${progressPct}%` }} />
+                    </div>
+                    <div class="fsrs-review-meta">
+                        <span class="fsrs-progress-text">{index} of {total}</span>
+                        <span class="fsrs-session-badge">
+                            {sessionLabel}
+                        </span>
+                    </div>
+                </Fragment>
+            ) : null}
             {massedPracticeWarning ? (
                 <div
                     class="fsrs-massed-practice-banner"
@@ -577,7 +725,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         text={card.approach || ''}
                         activeIndex={card.clozeIndex ?? 1}
                         revealed={isAnswerShown}
-                        onRevealClick={onShowAnswer}
+                        onRevealClick={handleAttemptReveal}
                     />
                 </div>
             ) : null}
@@ -624,154 +772,208 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             );
                         })}
                     </div>
-                    {requireGeneration && !(isCloze && hasClozeBlanks) ? (
-                        <div class="fsrs-recall-gate">
+                    {needsRecallGate ? (
+                        <div class={`fsrs-recall-gate${isNudgeActive ? ' is-nudge' : ''}`}>
                             <label htmlFor="fsrs-recall-attempt" class="fsrs-field-label">
                                 Your Recall Attempt:
                             </label>
                             <textarea
+                                ref={effectiveRecallRef}
                                 id="fsrs-recall-attempt"
                                 class="fsrs-textarea fsrs-recall-textarea"
                                 placeholder="Outline your approach, key invariant, and Big-O before revealing..."
                                 value={recallAttempt}
-                                onInput={(e) => onRecallAttemptChange && onRecallAttemptChange((e.currentTarget as HTMLTextAreaElement).value)}
+                                onInput={(e) => {
+                                    setLocalNudge(false);
+                                    onClearRecallGateNudge?.();
+                                    onRecallAttemptChange?.((e.currentTarget as HTMLTextAreaElement).value);
+                                }}
                             />
-                        </div>
-                    ) : null}
-                </div>
-            ) : null}
-            <div id="fsrs-approach-answer" style={{ display: isAnswerShown ? 'block' : 'none' }}>
-                {card.plainSummary ? (
-                    <div class="fsrs-plain-summary-box">
-                        <strong>Core Idea:</strong> {card.plainSummary}
-                    </div>
-                ) : null}
-                {(card.timeComplexity || card.spaceComplexity) ? (
-                    <div class="fsrs-complexity-badges">
-                        {card.timeComplexity ? (
-                            <span class="fsrs-complexity-badge">
-                                Time: {card.timeComplexity}
-                            </span>
-                        ) : null}
-                        {card.spaceComplexity ? (
-                            <span class="fsrs-complexity-badge">
-                                Space: {card.spaceComplexity}
-                            </span>
-                        ) : null}
-                    </div>
-                ) : null}
-                {(card.triggerCue || card.mentalModel) ? (
-                    <div class="fsrs-mental-model-box">
-                        {card.triggerCue ? <div><strong>Trigger:</strong> {card.triggerCue}</div> : null}
-                        {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
-                    </div>
-                ) : null}
-                {(isCloze && hasClozeBlanks) ? null : (requireGeneration && recallAttempt.trim() ? (
-                    <div class="fsrs-recall-comparison">
-                        <div class="fsrs-recall-attempt-box">
-                            <strong>Your Recall Attempt:</strong>
-                            <div class="fsrs-recall-attempt-text">{recallAttempt}</div>
-                        </div>
-                        <div class="fsrs-markdown fsrs-recall-approach-box">
-                            <strong>Your Approach:</strong>
-                            <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
-                        </div>
-                    </div>
-                ) : (
-                    <div class="fsrs-markdown">
-                        <strong>Your Approach:</strong>
-                        <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
-                    </div>
-                ))}
-                {confusableCards.length > 0 ? (
-                    <div class="fsrs-confusable-comparison">
-                        <strong>Compare with Counterpart (Why this instead?):</strong>
-                        <ul class="fsrs-confusable-list">
-                            {confusableCards.map(cc => (
-                                <li key={cc.id}>
-                                    <strong>{cc.problemTitle}</strong>
-                                    {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                ) : null}
-                <div class="fsrs-lapse-disclosure">
-                    <button
-                        type="button"
-                        class="fsrs-lapse-toggle-btn"
-                        aria-expanded={showLapseReasons}
-                        onClick={() => setShowLapseReasons(prev => !prev)}
-                    >
-                        <span>Lapse reason (if Again/Hard){selectedLapseReason ? ` · ${LAPSE_REASONS.find(r => r.id === selectedLapseReason)?.label || selectedLapseReason}` : ''}</span>
-                        <span aria-hidden="true">{showLapseReasons ? '▾' : '▸'}</span>
-                    </button>
-                    {showLapseReasons ? (
-                        <div class="fsrs-lapse-reasons-wrap">
-                            <div class="fsrs-lapse-reasons">
-                                {LAPSE_REASONS.map(reason => {
-                                    const active = selectedLapseReason === reason.id;
-                                    return (
-                                        <button
-                                            key={reason.id}
-                                            type="button"
-                                            data-lapse-reason={reason.id}
-                                            class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-lapse-chip-active' : ''}`}
-                                            aria-pressed={active}
-                                            onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
-                                        >
-                                            {reason.label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            {selectedLapseReason ? (
-                                <input
-                                    id="fsrs-lapse-note-input"
-                                    type="text"
-                                    class="fsrs-input fsrs-lapse-note-input"
-                                    maxLength={MAX_LAPSE_NOTE_LENGTH}
-                                    placeholder="Optional diagnostic note (e.g. missed empty array case)..."
-                                    aria-label="Optional lapse diagnostic note"
-                                    value={lapseNote}
-                                    onInput={(e) => onLapseNoteChange?.((e.currentTarget as HTMLInputElement).value)}
-                                    onKeyDown={(e) => e.stopPropagation()}
-                                />
+                            {isNudgeActive ? (
+                                <div class="fsrs-recall-nudge-msg" role="alert">
+                                    Write a brief recall attempt first, or click &quot;Skip recall &amp; reveal&quot; below.
+                                </div>
                             ) : null}
                         </div>
                     ) : null}
                 </div>
-                <div class="fsrs-rating-buttons">
-                    <div class="fsrs-rating-btn-wrapper">
-                        <button type="button" class="fsrs-btn-again" data-rating="1" title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" onClick={() => onRate && onRate(1)}>Again</button>
-                        <kbd class="fsrs-kbd-hint">1</kbd>
+            ) : null}
+            {isAnswerShown ? (
+                <div id="fsrs-approach-answer">
+                    {card.plainSummary ? (
+                        <div class="fsrs-plain-summary-box">
+                            <strong>Core Idea:</strong> {card.plainSummary}
+                        </div>
+                    ) : null}
+                    {(card.timeComplexity || card.spaceComplexity) ? (
+                        <div class="fsrs-complexity-badges">
+                            {card.timeComplexity ? (
+                                <span class="fsrs-complexity-badge">
+                                    Time: {card.timeComplexity}
+                                </span>
+                            ) : null}
+                            {card.spaceComplexity ? (
+                                <span class="fsrs-complexity-badge">
+                                    Space: {card.spaceComplexity}
+                                </span>
+                            ) : null}
+                        </div>
+                    ) : null}
+                    {(card.triggerCue || card.mentalModel) ? (
+                        <div class="fsrs-mental-model-box">
+                            {card.triggerCue ? <div><strong>Trigger:</strong> {card.triggerCue}</div> : null}
+                            {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
+                        </div>
+                    ) : null}
+                    {(isCloze && hasClozeBlanks) ? null : (requireGeneration && recallAttempt.trim() ? (
+                        <div class="fsrs-recall-comparison">
+                            <div class="fsrs-recall-attempt-box">
+                                <strong>Your Recall Attempt:</strong>
+                                <div class="fsrs-recall-attempt-text">{recallAttempt}</div>
+                            </div>
+                            <div class="fsrs-markdown fsrs-recall-approach-box">
+                                <strong>Your Approach:</strong>
+                                <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                            </div>
+                        </div>
+                    ) : (
+                        <div class="fsrs-markdown">
+                            <strong>Your Approach:</strong>
+                            <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                        </div>
+                    ))}
+                    {confusableCards.length > 0 ? (
+                        <div class="fsrs-confusable-comparison">
+                            <strong>Compare with Counterpart (Why this instead?):</strong>
+                            <ul class="fsrs-confusable-list">
+                                {confusableCards.map(cc => (
+                                    <li key={cc.id}>
+                                        <strong>{cc.problemTitle}</strong>
+                                        {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    ) : null}
+                    <div class="fsrs-lapse-disclosure">
+                        <button
+                            type="button"
+                            class="fsrs-lapse-toggle-btn"
+                            aria-expanded={showLapseReasons}
+                            onClick={() => setShowLapseReasons(prev => !prev)}
+                        >
+                            <span>Lapse reason (if Again/Hard){selectedLapseReason ? ` · ${LAPSE_REASONS.find(r => r.id === selectedLapseReason)?.label || selectedLapseReason}` : ''}</span>
+                            <span aria-hidden="true">{showLapseReasons ? '▾' : '▸'}</span>
+                        </button>
+                        {showLapseReasons ? (
+                            <div class="fsrs-lapse-reasons-wrap">
+                                <div class="fsrs-lapse-reasons">
+                                    {LAPSE_REASONS.map(reason => {
+                                        const active = selectedLapseReason === reason.id;
+                                        return (
+                                            <button
+                                                key={reason.id}
+                                                type="button"
+                                                data-lapse-reason={reason.id}
+                                                class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-lapse-chip-active' : ''}`}
+                                                aria-pressed={active}
+                                                onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
+                                            >
+                                                {reason.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                {selectedLapseReason ? (
+                                    <input
+                                        id="fsrs-lapse-note-input"
+                                        type="text"
+                                        class="fsrs-input fsrs-lapse-note-input"
+                                        maxLength={MAX_LAPSE_NOTE_LENGTH}
+                                        placeholder="Optional diagnostic note (e.g. missed empty array case)..."
+                                        aria-label="Optional lapse diagnostic note"
+                                        value={lapseNote}
+                                        onInput={(e) => onLapseNoteChange?.((e.currentTarget as HTMLInputElement).value)}
+                                        onKeyDown={(e) => e.stopPropagation()}
+                                    />
+                                ) : null}
+                            </div>
+                        ) : null}
                     </div>
-                    <div class="fsrs-rating-btn-wrapper">
-                        <button type="button" class="fsrs-btn-hard" data-rating="2" title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" onClick={() => onRate && onRate(2)}>Hard</button>
-                        <kbd class="fsrs-kbd-hint">2</kbd>
-                    </div>
-                    <div class="fsrs-rating-btn-wrapper">
-                        <button type="button" class="fsrs-btn-good" data-rating="3" title="Remembered cleanly (Shortcut: 3)" onClick={() => onRate && onRate(3)}>Good</button>
-                        <kbd class="fsrs-kbd-hint">3</kbd>
-                    </div>
-                    <div class="fsrs-rating-btn-wrapper">
-                        <button type="button" class="fsrs-btn-easy" data-rating="4" title="Instant recall (Shortcut: 4)" onClick={() => onRate && onRate(4)}>Easy</button>
-                        <kbd class="fsrs-kbd-hint">4</kbd>
-                    </div>
+                    {!isDueNow ? (
+                        <div class="fsrs-early-practice-bar">
+                            {onPracticeDone ? (
+                                <button
+                                    id="fsrs-practice-done-btn"
+                                    type="button"
+                                    class="fsrs-secondary-btn fsrs-practice-done-btn"
+                                    onClick={onPracticeDone}
+                                >
+                                    Done (Practice Only)
+                                </button>
+                            ) : null}
+                            <div class="fsrs-early-rating-group">
+                                <span class="fsrs-early-rating-label">Log Early FSRS Review:</span>
+                                {renderRatingButtons()}
+                            </div>
+                        </div>
+                    ) : (
+                        renderRatingButtons()
+                    )}
+                    {(onEditNotes || onFullscreen) ? (
+                        <div class="fsrs-post-reveal-actions">
+                            {onEditNotes ? (
+                                <button
+                                    id="fsrs-edit-notes-btn"
+                                    type="button"
+                                    class="fsrs-secondary-btn"
+                                    onClick={onEditNotes}
+                                >
+                                    Edit Notes
+                                </button>
+                            ) : null}
+                            {onFullscreen ? (
+                                <button
+                                    id="fsrs-review-fullscreen-btn"
+                                    type="button"
+                                    class="fsrs-secondary-btn"
+                                    onClick={onFullscreen}
+                                >
+                                    Fullscreen
+                                </button>
+                            ) : null}
+                        </div>
+                    ) : null}
                 </div>
-            </div>
-            <button
-                id="fsrs-show-answer-btn"
-                class="fsrs-primary-btn"
-                style={{ display: isAnswerShown ? 'none' : 'inline-flex' }}
-                onClick={onShowAnswer}
-            >
-                <span>Show Approach</span>
-                <kbd class="fsrs-kbd-hint" style={{ marginLeft: '8px' }}>Space</kbd>
-            </button>
+            ) : null}
+            {!isAnswerShown ? (
+                <div class="fsrs-reveal-actions">
+                    <button
+                        id="fsrs-show-answer-btn"
+                        type="button"
+                        class="fsrs-primary-btn"
+                        onClick={handleAttemptReveal}
+                    >
+                        <span>Show Approach</span>
+                        <kbd class="fsrs-kbd-hint" style={{ marginLeft: '8px' }}>Space</kbd>
+                    </button>
+                    {needsRecallGate ? (
+                        <button
+                            id="fsrs-skip-reveal-btn"
+                            type="button"
+                            class="fsrs-skip-reveal-btn"
+                            onClick={handleSkipAndReveal}
+                        >
+                            Skip recall &amp; reveal
+                        </button>
+                    ) : null}
+                </div>
+            ) : null}
         </Fragment>
     );
 };
+
+export const TrackerCardRecallView = TrackerCardReviewView;
 
 export interface TrackerTagPickerProps {
     uniqueTags: string[];
@@ -1029,7 +1231,12 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
 interface TrackerAppControls {
     setIsOpen: (open: boolean) => void;
     setShowLauncherSetting: (show: boolean) => void;
-    setViewMode: (mode: 'edit' | 'tag-picker' | 'review') => void;
+    setViewMode: (mode: TrackerViewMode) => void;
+    setRevealPhase: (phase: RevealPhase) => void;
+    setRecallContext: (ctx: RecallContext | null) => void;
+    setGlobalDueCount: (count: number) => void;
+    setRequireGenerationSetting: (req: boolean) => void;
+    setInterleaveQueueSetting: (interleave: boolean) => void;
     setUrlCards: (cards: Card[]) => void;
     setActiveCardId: (id: string | null) => void;
     setApproachText: (text: string) => void;
@@ -1084,10 +1291,20 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [isDragging, setIsDragging] = useState(false);
     const [launcherPos, setLauncherPos] = useState({ x: 0, y: 0, isCustom: false });
 
-    // 2. View Mode: 'edit' | 'tag-picker' | 'review'
-    const [viewMode, setViewMode] = useState<'edit' | 'tag-picker' | 'review'>('edit');
+    // 2. View Mode & Cognitive State Machine: 'recall' | 'author' | 'edit' | 'tag-picker'
+    const [viewMode, setViewMode] = useState<TrackerViewMode>('author');
+    const [revealPhase, setRevealPhase] = useState<RevealPhase>('prompt');
+    const [recallContext, setRecallContext] = useState<RecallContext | null>(null);
+    const [globalDueCount, setGlobalDueCount] = useState<number>(0);
+    const [requireGenerationSetting, setRequireGenerationSetting] = useState<boolean>(
+        tracker.state?.extensionSettings?.requireGenerationBeforeReveal !== false
+    );
+    const [interleaveQueueSetting, setInterleaveQueueSetting] = useState<boolean>(
+        tracker.state?.extensionSettings?.interleaveReviewQueue !== false
+    );
+    const [recallGateNudge, setRecallGateNudge] = useState(false);
 
-    // 3. Edit view state
+    // 3. Author / Edit view state
     const [urlCards, setUrlCards] = useState<Card[]>([]);
     const [activeCardId, setActiveCardId] = useState<string | null>(tracker.activeCardId);
     const [approachText, setApproachText] = useState('');
@@ -1117,11 +1334,12 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         Boolean(tracker.state?.extensionSettings?.hideTagsDuringReview)
     );
 
-    // 5. Review mode state
+    // 5. Recall / Review mode state
     const [reviewCard, setReviewCard] = useState<Card | null>(null);
     const [reviewIndex, setReviewIndex] = useState(0);
     const [totalToReview, setTotalToReview] = useState(0);
-    const [isAnswerShown, setIsAnswerShown] = useState(false);
+    const isAnswerShown = revealPhase === 'revealed';
+    const setIsAnswerShown = (shown: boolean) => setRevealPhase(shown ? 'revealed' : 'prompt');
     const [recallAttempt, setRecallAttempt] = useState('');
     const [preConfidence, setPreConfidence] = useState<1 | 2 | 3 | null>(null);
     const [selectedLapseReason, setSelectedLapseReason] = useState<string | null>(null);
@@ -1137,6 +1355,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const launcherRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const approachRef = useRef<HTMLTextAreaElement>(null);
+    const recallAttemptRef = useRef<HTMLTextAreaElement>(null);
     const shouldFocusApproachRef = useRef(false);
     const tagsRef = useRef<HTMLInputElement>(null);
     const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -1151,6 +1370,11 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             setIsOpen,
             setShowLauncherSetting,
             setViewMode,
+            setRevealPhase,
+            setRecallContext,
+            setGlobalDueCount,
+            setRequireGenerationSetting,
+            setInterleaveQueueSetting,
             setUrlCards,
             setActiveCardId,
             setApproachText,
@@ -1206,14 +1430,14 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
     // Tag autocomplete attachment
     useEffect(() => {
-        if (tagsRef.current) {
+        if ((viewMode === 'author' || viewMode === 'edit') && tagsRef.current) {
             try {
                 TagInputControl.attach(tagsRef.current, {
                     getSuggestions: () => tracker.getDatabaseTags()
                 });
             } catch (_) { }
         }
-    }, [tracker]);
+    }, [tracker, viewMode]);
 
     // Global drag mouse/pointer listeners
     useEffect(() => {
@@ -1281,7 +1505,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
     // Review keyboard shortcuts listener
     useEffect(() => {
-        if (viewMode !== 'review' || !reviewCard) return;
+        if (viewMode !== 'recall' || !reviewCard) return;
 
         const handleKeyDown = (e: KeyboardEvent) => {
             try {
@@ -1305,15 +1529,24 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                     return;
                 }
 
-                // Space or Enter to show answer
-                if ((e.code === 'Space' || e.code === 'Enter') && !isAnswerShown) {
+                // Space or Enter to show answer (enforcing Guided Recall Gate)
+                if ((e.code === 'Space' || e.code === 'Enter') && revealPhase === 'prompt') {
                     e.preventDefault();
-                    setIsAnswerShown(true);
+                    const isClozeCard = (reviewCard.cardType || 'basic') === 'cloze';
+                    const hasClozeBlanks = isClozeCard && parseClozeText(reviewCard.approach || '').hasCloze;
+                    const needsGate = requireGenerationSetting && !hasClozeBlanks;
+                    if (needsGate && recallAttempt.trim().length === 0) {
+                        setRecallGateNudge(true);
+                        recallAttemptRef.current?.focus();
+                        return;
+                    }
+                    setRecallGateNudge(false);
+                    setRevealPhase('revealed');
                     return;
                 }
 
-                // 1-4 for ratings (only when answer is visible)
-                if (isAnswerShown) {
+                // 1-4 for ratings (only when answer is revealed)
+                if (revealPhase === 'revealed') {
                     const ratingMap: Record<string, number> = {
                         Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4,
                         Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4
@@ -1335,7 +1568,11 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         } else {
                             tracker.handleRating(reviewCard, rating, timeTaken);
                         }
-                        tracker.showCard();
+                        if (recallContext?.kind === 'page-card') {
+                            tracker.refreshWidgetState(true);
+                        } else {
+                            tracker.showCard();
+                        }
                     }
                 }
             } catch (err) {
@@ -1350,7 +1587,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             window.removeEventListener('keydown', handleKeyDown, true);
             tracker._reviewKeyHandler = null;
         };
-    }, [viewMode, reviewCard, isAnswerShown, preConfidence, selectedLapseReason, tracker]);
+    }, [viewMode, revealPhase, reviewCard, recallAttempt, requireGenerationSetting, preConfidence, selectedLapseReason, recallContext, tracker]);
 
     const handlePointerDown = (e: PointerEvent | MouseEvent) => {
         try {
@@ -1386,7 +1623,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             });
             previouslyFocused.current = document.activeElement as HTMLElement;
             tracker._resetApproachMode();
-            tracker.refreshWidgetState();
+            tracker.refreshWidgetState(true);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Error on launcher click: ${errorMessage}`, { err });
@@ -1401,7 +1638,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                     setIsOpen(true);
                 });
                 tracker._resetApproachMode();
-                tracker.refreshWidgetState();
+                tracker.refreshWidgetState(true);
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1487,8 +1724,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             }
             tracker._lastLocalDraftEditAt = 0;
             tracker._resetApproachMode();
+            tracker._inEditMode = false;
             tracker.activeCardId = cid;
-            tracker.refreshWidgetState();
+            setRecallGateNudge(false);
+            tracker.refreshWidgetState(true);
         } catch (tabErr) {
             const errorMessage = tabErr instanceof Error ? tabErr.message : String(tabErr);
             Logger.error('Tracker', `Error switching card tab: ${errorMessage}`, { tabErr });
@@ -1502,8 +1741,10 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             }
             tracker._lastLocalDraftEditAt = 0;
             tracker._resetApproachMode();
+            tracker._inEditMode = false;
             tracker.activeCardId = '__new__';
-            tracker.refreshWidgetState();
+            setRecallGateNudge(false);
+            tracker.refreshWidgetState(true);
         } catch (tabErr) {
             const errorMessage = tabErr instanceof Error ? tabErr.message : String(tabErr);
             Logger.error('Tracker', `Error adding card tab: ${errorMessage}`, { tabErr });
@@ -1512,8 +1753,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
     const handlePickerBack = () => {
         tracker._resetApproachMode();
-        setViewMode('edit');
-        tracker.refreshWidgetState();
+        tracker.refreshWidgetState(true);
     };
 
     const handlePickerStart = () => {
@@ -1527,7 +1767,6 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
         tracker._practiceCardId = null;
         tracker._cleanupReviewKeyboard();
         tracker._resetApproachMode();
-        setViewMode('edit');
         tracker.activeReviewFilter = null;
         tracker.refreshWidgetState(true);
     };
@@ -1550,7 +1789,11 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             tracker.handleRating(card, rating, timeTaken);
         }
         setLapseNote('');
-        tracker.showCard();
+        if (recallContext?.kind === 'page-card') {
+            tracker.refreshWidgetState(true);
+        } else {
+            tracker.showCard();
+        }
     };
 
     const handleInsertTemplate = () => {
@@ -1608,6 +1851,12 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const utilsAny = tracker.utils as any;
     const problem = utilsAny && typeof utilsAny.extractProblemDetails === 'function' ? utilsAny.extractProblemDetails() : null;
 
+    const showNavBar =
+        viewMode !== 'tag-picker' &&
+        !(viewMode === 'recall' && recallContext?.kind === 'interleaved-queue');
+    const isBlindPrompt =
+        viewMode === 'recall' && revealPhase === 'prompt' && hideTagsDuringReview;
+
     return (
         <Fragment>
             <TrackerFloatingLauncher
@@ -1633,22 +1882,27 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             >
                 <TrackerHeader
                     problemTitle={problem?.title}
+                    hideTagsDuringReview={hideTagsDuringReview}
+                    onToggleBlindMode={() => handleToggleBlindMode(!hideTagsDuringReview)}
                     onMinimize={handleMinimize}
                     onClose={handleClose}
                 />
-                <TrackerNavBar
-                    cards={urlCards}
-                    activeCardId={activeCardId}
-                    tagRegistry={tracker.state.tagRegistry}
-                    onSelectCard={handleSelectCardTab}
-                    onAddCard={handleAddCardTab}
-                    onDeleteCard={(cardId) => tracker.handleDeleteCard(cardId)}
-                />
+                {showNavBar ? (
+                    <TrackerNavBar
+                        cards={urlCards}
+                        activeCardId={activeCardId}
+                        tagRegistry={tracker.state.tagRegistry}
+                        isBlindPrompt={isBlindPrompt}
+                        onSelectCard={handleSelectCardTab}
+                        onAddCard={handleAddCardTab}
+                        onDeleteCard={(cardId) => tracker.handleDeleteCard(cardId)}
+                    />
+                ) : null}
                 <div
                     id="fsrs-empty-url-hint"
                     class="fsrs-empty-url-hint"
                     style={{
-                        display: urlCards.length === 0 ? 'block' : 'none'
+                        display: urlCards.length === 0 && viewMode === 'author' ? 'block' : 'none'
                     }}
                 >
                     No cards tracked for this problem yet. Add your initial approach notes below to start!
@@ -1679,7 +1933,8 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         </div>
                     ) : null}
                 </div>
-                <div id="fsrs-body" style={{ display: viewMode === 'edit' ? 'block' : 'none' }}>
+                {(viewMode === 'author' || viewMode === 'edit') ? (
+                <div id="fsrs-body">
                     <div class="fsrs-tags-container">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2">
                             <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
@@ -1889,18 +2144,41 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         </div>
                     </div>
 
-                    <div class="fsrs-rating-section">
-                        <p id="fsrs-action-label" class="fsrs-rating-label">{actionLabelText}</p>
-                        <TrackerRatingBar
-                            onRate={(r) => tracker.handleRatingBarClick(r)}
-                            lastRating={lastRating}
-                            existingId={existingCardId}
-                            savedRatingSuccess={savedRatingNum}
-                        />
-                    </div>
+                    {viewMode === 'edit' && existingCardId ? (
+                        <div class="fsrs-edit-actions">
+                            <button
+                                id="fsrs-save-edit-btn"
+                                type="button"
+                                class="fsrs-primary-btn"
+                                onClick={() => tracker.exitEditModeToRecall(true)}
+                            >
+                                Save &amp; Done
+                            </button>
+                            <button
+                                id="fsrs-cancel-edit-btn"
+                                type="button"
+                                class="fsrs-secondary-btn"
+                                onClick={() => tracker.exitEditModeToRecall(false)}
+                            >
+                                Back to Recall
+                            </button>
+                        </div>
+                    ) : (
+                        <div class="fsrs-rating-section">
+                            <p id="fsrs-action-label" class="fsrs-rating-label">{actionLabelText}</p>
+                            <TrackerRatingBar
+                                onRate={(r) => tracker.handleRatingBarClick(r)}
+                                lastRating={lastRating}
+                                existingId={existingCardId}
+                                savedRatingSuccess={savedRatingNum}
+                            />
+                        </div>
+                    )}
                 </div>
+                ) : null}
 
-                <div id="fsrs-review-ui" style={{ display: viewMode === 'edit' ? 'none' : 'block' }}>
+                {(viewMode === 'tag-picker' || viewMode === 'recall') ? (
+                <div id="fsrs-review-ui">
                     {viewMode === 'tag-picker' && (
                         <TrackerTagPicker
                             uniqueTags={uniqueTags}
@@ -1921,7 +2199,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         />
                     )}
 
-                    {viewMode === 'review' && reviewCard && (
+                    {viewMode === 'recall' && reviewCard && (
                         <TrackerCardReviewView
                             card={reviewCard}
                             index={reviewIndex}
@@ -1929,7 +2207,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             activeFilter={tracker.activeReviewFilter}
                             tagRegistry={tracker.state.tagRegistry}
                             isAnswerShown={isAnswerShown}
-                            requireGeneration={tracker.state?.extensionSettings?.requireGenerationBeforeReveal !== false}
+                            requireGeneration={requireGenerationSetting}
                             recallAttempt={recallAttempt}
                             onRecallAttemptChange={setRecallAttempt}
                             preConfidence={preConfidence}
@@ -1939,7 +2217,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             lapseNote={lapseNote}
                             onLapseNoteChange={setLapseNote}
                             hideTagsUntilReveal={hideTagsDuringReview}
-                            isInterleaved={tracker.state?.extensionSettings?.interleaveReviewQueue !== false}
+                            isInterleaved={interleaveQueueSetting}
                             allCards={tracker.state?.cards || []}
                             massedPracticeWarning={massedPracticeWarning}
                             onDismissMassedWarning={() => setMassedPracticeWarning(false)}
@@ -1949,16 +2227,34 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 tracker.consecutiveSameTagCount = 0;
                                 tracker._startReviewSession();
                             }}
+                            recallContext={recallContext}
+                            globalDueCount={globalDueCount}
+                            onStartInterleavedQueue={() => tracker.startReview()}
+                            onEditNotes={() => tracker.enterEditModeForCard(reviewCard.id, true)}
+                            onUnlockEdit={() => tracker.enterEditModeForCard(reviewCard.id, false)}
+                            onPracticeDone={() => tracker.handlePageCardPracticeDone()}
+                            onFullscreen={() => tracker.openQuickEditForCard(reviewCard)}
+                            recallGateNudge={recallGateNudge}
+                            onClearRecallGateNudge={() => setRecallGateNudge(false)}
+                            recallAttemptRef={recallAttemptRef}
                             onShowAnswer={() => {
+                                setRecallGateNudge(false);
                                 safeFlushSync(() => {
-                                    setIsAnswerShown(true);
+                                    setRevealPhase('revealed');
                                 });
                             }}
-                            onBack={handleReviewBack}
+                            onSkipReveal={() => {
+                                setRecallGateNudge(false);
+                                safeFlushSync(() => {
+                                    setRevealPhase('revealed');
+                                });
+                            }}
+                            onBack={recallContext?.kind !== 'page-card' ? handleReviewBack : undefined}
                             onRate={(r) => handleReviewRate(reviewCard, r)}
                         />
                     )}
                 </div>
+                ) : null}
             </div>
         </Fragment>
     );
@@ -1986,6 +2282,8 @@ export class Tracker {
     _isPracticeSession: boolean = false;
     /** True while a review session is actively displayed so background storage syncs don't kick back to edit. */
     _inReviewSession: boolean = false;
+    /** True when the user explicitly unlocked Edit mode for an existing card. */
+    _inEditMode: boolean = false;
     /** Document keydown event handler for review hotkeys (1-4, Space, Enter). */
     _reviewKeyHandler: ((e: KeyboardEvent) => void) | null;
     /** Flag tracking whether event listeners are registered. */
@@ -2253,13 +2551,112 @@ export class Tracker {
     }
 
     /**
+     * Pushes updated extension settings reactively into TrackerApp without
+     * clobbering active typing or resetting in-progress review/edit state.
+     */
+    syncExtensionSettings(settings: ExtensionSettings): void {
+        try {
+            this.state.extensionSettings = {
+                ...(this.state.extensionSettings || {}),
+                ...settings
+            };
+            const merged = this.state.extensionSettings;
+            safeFlushSync(() => {
+                if (this._appControls) {
+                    this._appControls.setShowLauncherSetting(merged.showLauncher !== false);
+                    this._appControls.setHideTagsDuringReview(Boolean(merged.hideTagsDuringReview));
+                    this._appControls.setRequireGenerationSetting(merged.requireGenerationBeforeReveal !== false);
+                    this._appControls.setInterleaveQueueSetting(merged.interleaveReviewQueue !== false);
+                }
+            });
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to sync extension settings: ${errorMessage}`, { err });
+        }
+    }
+
+    /**
+     * Enters explicit Edit mode for an existing card, guarding with a confirmation
+     * prompt when any cognitive gate (Blind Mode or Recall Gate) is active.
+     */
+    enterEditModeForCard(cardId: string, skipConfirm = false): void {
+        try {
+            const blindOn = Boolean(this.state.extensionSettings?.hideTagsDuringReview);
+            const recallGateOn = this.state.extensionSettings?.requireGenerationBeforeReveal !== false;
+            if (!skipConfirm && (blindOn || recallGateOn)) {
+                if (!confirm('Editing reveals tags and approach without recording recall. Continue?')) {
+                    return;
+                }
+            }
+            this._inEditMode = true;
+            this._inReviewSession = false;
+            this.activeCardId = cardId;
+            this._resetApproachMode();
+            this.refreshWidgetState(false);
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to enter edit mode: ${errorMessage}`, { cardId, err });
+        }
+    }
+
+    /**
+     * Exits Edit mode back to spoiler-free Recall mode, optionally saving edits first.
+     */
+    exitEditModeToRecall(saveChanges: boolean): void {
+        try {
+            if (saveChanges) {
+                this.handleUpdateText();
+            }
+            this._inEditMode = false;
+            this._resetApproachMode();
+            this.refreshWidgetState(true);
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to exit edit mode: ${errorMessage}`, { err });
+        }
+    }
+
+    /**
+     * Completes an early-review practice pass on a page card without mutating FSRS state.
+     */
+    handlePageCardPracticeDone(): void {
+        try {
+            safeFlushSync(() => {
+                if (this._appControls) {
+                    this._appControls.setRevealPhase('prompt');
+                    this._appControls.setRecallAttempt('');
+                    this._appControls.setPreConfidence(null);
+                    this._appControls.setSelectedLapseReason(null);
+                    this._appControls.setFeedbackMsg('Practice completed (schedule unchanged)');
+                    this._appControls.setFeedbackVisible(true);
+                }
+            });
+            if (this._feedbackTimeout) {
+                clearTimeout(this._feedbackTimeout);
+            }
+            this._feedbackTimeout = setTimeout(() => {
+                try {
+                    safeFlushSync(() => {
+                        this._appControls?.setFeedbackVisible(false);
+                    });
+                } catch { }
+            }, 2500);
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to finish practice pass: ${errorMessage}`, { err });
+        }
+    }
+
+    /**
      * Synchronizes the floating widget UI status to align with the current problem page.
-     * Identifies existing cards matching the canonical URL, updates active navigation tabs,
-     * fills previous approach notes and tags, or loads uncommitted drafts if no card exists.
+     * Routes deterministically:
+     * - Existing cards on URL -> 'recall' (prompt phase, earliest-due card selected)
+     * - Zero cards on URL or '__new__' -> 'author' (hydrating approachDrafts)
+     * - Explicit edit mode -> 'edit'
      * 
      * @returns {void}
      */
-    refreshWidgetState(forceResetToEdit = false): void {
+    refreshWidgetState(forceReset = false): void {
         try {
             if (!isExtensionContextValid()) {
                 if (!this.staleContextNotified) {
@@ -2277,37 +2674,71 @@ export class Tracker {
             }
             this.staleContextNotified = false;
 
-            if (!forceResetToEdit && this._inReviewSession) {
+            const globalDueCount = this.getDueCards().length;
+
+            if (!forceReset && this._inReviewSession) {
                 ensureCardIds(this.state.cards);
                 const targetCleanUrl = cleanUrl(window.location.href);
                 const urlCards = getCardsForUrl(this.state.cards, targetCleanUrl);
                 safeFlushSync(() => {
                     if (this._appControls) {
                         this._appControls.setUrlCards(urlCards);
+                        this._appControls.setGlobalDueCount(globalDueCount);
                         this._appControls.setHideTagsDuringReview(Boolean(this.state.extensionSettings?.hideTagsDuringReview));
+                        this._appControls.setRequireGenerationSetting(this.state.extensionSettings?.requireGenerationBeforeReveal !== false);
+                        this._appControls.setInterleaveQueueSetting(this.state.extensionSettings?.interleaveReviewQueue !== false);
                     }
                 });
                 return;
             }
 
-            // Reset to default edit view on SPA navigation
-            this._inReviewSession = false;
-            this._cleanupReviewKeyboard();
-            this.activeReviewFilter = null;
+            if (!forceReset && this._inEditMode && this.isActivelyEditingDraft()) {
+                ensureCardIds(this.state.cards);
+                const targetCleanUrl = cleanUrl(window.location.href);
+                const urlCards = getCardsForUrl(this.state.cards, targetCleanUrl);
+                safeFlushSync(() => {
+                    if (this._appControls) {
+                        this._appControls.setUrlCards(urlCards);
+                        this._appControls.setGlobalDueCount(globalDueCount);
+                    }
+                });
+                return;
+            }
+
+            if (forceReset) {
+                this._inReviewSession = false;
+                this._inEditMode = false;
+                this._isPracticeSession = false;
+                this._practiceCardId = null;
+                this._cleanupReviewKeyboard();
+                this.activeReviewFilter = null;
+            }
 
             ensureCardIds(this.state.cards);
             const targetCleanUrl = cleanUrl(window.location.href);
             const urlCards = getCardsForUrl(this.state.cards, targetCleanUrl);
+            const now = Date.now();
+
+            const pickDefaultUrlCard = (): string | null => {
+                if (urlCards.length === 0) return null;
+                const dueOnUrl = urlCards
+                    .filter(c => typeof c.due === 'number' && c.due <= now)
+                    .sort((a, b) => a.due - b.due);
+                return dueOnUrl.length > 0 ? dueOnUrl[0].id : urlCards[0].id;
+            };
 
             if (this.activeCardId === '__new__') {
-                // Keep on new card
+                // Keep on new card author slot
+                this._inEditMode = false;
             } else if (this.activeCardId) {
                 const exists = urlCards.find(c => c.id === this.activeCardId);
                 if (!exists) {
-                    this.activeCardId = urlCards.length > 0 ? urlCards[0].id : null;
+                    this.activeCardId = pickDefaultUrlCard();
+                    this._inEditMode = false;
                 }
             } else {
-                this.activeCardId = urlCards.length > 0 ? urlCards[0].id : null;
+                this.activeCardId = pickDefaultUrlCard();
+                this._inEditMode = false;
             }
 
             const activeCard = (this.activeCardId && this.activeCardId !== '__new__')
@@ -2318,12 +2749,12 @@ export class Tracker {
 
             safeFlushSync(() => {
                 if (this._appControls) {
-                    this._appControls.setViewMode('edit');
-                    this._appControls.setIsAnswerShown(false);
                     this._appControls.setUrlCards(urlCards);
                     this._appControls.setActiveCardId(this.activeCardId);
-
+                    this._appControls.setGlobalDueCount(globalDueCount);
                     this._appControls.setHideTagsDuringReview(Boolean(this.state.extensionSettings?.hideTagsDuringReview));
+                    this._appControls.setRequireGenerationSetting(this.state.extensionSettings?.requireGenerationBeforeReveal !== false);
+                    this._appControls.setInterleaveQueueSetting(this.state.extensionSettings?.interleaveReviewQueue !== false);
 
                     if (activeCard) {
                         this.currentApproachText = activeCard.approach || '';
@@ -2336,32 +2767,61 @@ export class Tracker {
                         this.currentPlainSummary = activeCard.plainSummary || '';
                         this.currentConfusableCardIds = Array.isArray(activeCard.confusableCardIds) ? [...activeCard.confusableCardIds] : [];
                         this.currentCardType = activeCard.cardType || 'basic';
-                        this._appControls.setApproachText(this.currentApproachText);
-                        this._appControls.setTagsText(this.currentTagsText);
-                        this._appControls.setTimeComplexityText(this.currentTimeComplexity);
-                        this._appControls.setSpaceComplexityText(this.currentSpaceComplexity);
-                        this._appControls.setTriggerCueText(this.currentTriggerCue);
-                        this._appControls.setMentalModelText(this.currentMentalModel);
-                        this._appControls.setPlainSummaryText(this.currentPlainSummary);
-                        this._appControls.setConfusableCardIds(this.currentConfusableCardIds);
-                        this._appControls.setCardType(this.currentCardType);
-                        if (this.approachInputRef?.current && this.approachInputRef.current.value !== this.currentApproachText) {
-                            this.approachInputRef.current.value = this.currentApproachText;
-                        }
-                        if (this.tagsInputRef?.current && this.tagsInputRef.current.value !== this.currentTagsText) {
-                            this.tagsInputRef.current.value = this.currentTagsText;
-                        }
-                        if (shouldSyncDefaultMode) {
-                            this._lastApproachModeKey = modeKey;
-                            this._appControls.setApproachMode(this.currentApproachText.trim().length > 0 ? 'preview' : 'edit');
-                        }
-                        this._appControls.setActionLabelText(`Card ${urlCards.indexOf(activeCard) + 1} Exists. Review Early or Update Notes:`);
-                        this._appControls.setShowUpdateBtn(true);
-                        this._appControls.setShowDeleteBtn(true);
+
                         this._appControls.setExistingCardId(activeCard.id);
                         this._appControls.setLastRating((activeCard as any).lastRating);
+
+                        if (this._inEditMode) {
+                            this._appControls.setViewMode('edit');
+                            this._appControls.setRecallContext(null);
+                            this._appControls.setReviewCard(null);
+                            this._appControls.setApproachText(this.currentApproachText);
+                            this._appControls.setTagsText(this.currentTagsText);
+                            this._appControls.setTimeComplexityText(this.currentTimeComplexity);
+                            this._appControls.setSpaceComplexityText(this.currentSpaceComplexity);
+                            this._appControls.setTriggerCueText(this.currentTriggerCue);
+                            this._appControls.setMentalModelText(this.currentMentalModel);
+                            this._appControls.setPlainSummaryText(this.currentPlainSummary);
+                            this._appControls.setConfusableCardIds(this.currentConfusableCardIds);
+                            this._appControls.setCardType(this.currentCardType);
+                            if (this.approachInputRef?.current && this.approachInputRef.current.value !== this.currentApproachText) {
+                                this.approachInputRef.current.value = this.currentApproachText;
+                            }
+                            if (this.tagsInputRef?.current && this.tagsInputRef.current.value !== this.currentTagsText) {
+                                this.tagsInputRef.current.value = this.currentTagsText;
+                            }
+                            if (shouldSyncDefaultMode) {
+                                this._lastApproachModeKey = modeKey;
+                                this._appControls.setApproachMode('edit');
+                            }
+                            this._appControls.setActionLabelText(`Editing Card ${urlCards.indexOf(activeCard) + 1}:`);
+                            this._appControls.setShowUpdateBtn(true);
+                            this._appControls.setShowDeleteBtn(true);
+                        } else {
+                            // Default existing-card entry: spoiler-free Recall mode (prompt phase)
+                            const isDue = typeof activeCard.due !== 'number' || activeCard.due <= now;
+                            this.cardStartTime = now;
+                            this._appControls.setViewMode('recall');
+                            this._appControls.setRevealPhase('prompt');
+                            this._appControls.setRecallContext({
+                                kind: 'page-card',
+                                cardId: activeCard.id,
+                                isDue
+                            });
+                            this._appControls.setReviewCard(activeCard);
+                            this._appControls.setReviewIndex(urlCards.indexOf(activeCard) + 1);
+                            this._appControls.setTotalToReview(urlCards.length);
+                            this._appControls.setRecallAttempt('');
+                            this._appControls.setPreConfidence(null);
+                            this._appControls.setSelectedLapseReason(null);
+                        }
                     } else {
-                        this._appControls.setActionLabelText("Save & Rate Initial Difficulty for New Card:");
+                        // Zero cards on URL or '+ Add Card' -> Author mode
+                        this._appControls.setViewMode('author');
+                        this._appControls.setRevealPhase('prompt');
+                        this._appControls.setRecallContext(null);
+                        this._appControls.setReviewCard(null);
+                        this._appControls.setActionLabelText('Save & Rate Initial Difficulty for New Card:');
                         this._appControls.setShowUpdateBtn(false);
                         this._appControls.setShowDeleteBtn(false);
                         this._appControls.setExistingCardId(undefined);
@@ -2906,9 +3366,9 @@ export class Tracker {
                 this.activeReviewFilter = null;
                 safeFlushSync(() => {
                     if (this._appControls) {
-                        this._appControls.setViewMode('edit');
                         this._appControls.setReviewCard(null);
-                        this._appControls.setIsAnswerShown(false);
+                        this._appControls.setRevealPhase('prompt');
+                        this._appControls.setRecallContext(null);
                     }
                 });
                 this.refreshWidgetState(true);
@@ -2922,11 +3382,16 @@ export class Tracker {
 
             safeFlushSync(() => {
                 if (this._appControls) {
-                    this._appControls.setViewMode('review');
+                    this._appControls.setViewMode('recall');
+                    this._appControls.setRevealPhase('prompt');
+                    this._appControls.setRecallContext(
+                        this._isPracticeSession
+                            ? { kind: 'practice-single', cardId: currentCard.id }
+                            : { kind: 'interleaved-queue', filterTag: this.activeReviewFilter }
+                    );
                     this._appControls.setReviewCard(currentCard);
                     this._appControls.setReviewIndex(this.reviewIndex);
                     this._appControls.setTotalToReview(this.totalToReview);
-                    this._appControls.setIsAnswerShown(false);
                     this._appControls.setRecallAttempt('');
                     this._appControls.setPreConfidence(null);
                     this._appControls.setSelectedLapseReason(null);
@@ -3483,6 +3948,7 @@ if (typeof module !== 'undefined' && module.exports) {
     (module.exports as any).TrackerNavBar = TrackerNavBar;
     (module.exports as any).TrackerRatingBar = TrackerRatingBar;
     (module.exports as any).TrackerCardReviewView = TrackerCardReviewView;
+    (module.exports as any).TrackerCardRecallView = TrackerCardRecallView;
     (module.exports as any).TrackerTagPicker = TrackerTagPicker;
     (module.exports as any).TrackerOverlay = TrackerOverlay;
     (module.exports as any).TrackerApp = TrackerApp;
