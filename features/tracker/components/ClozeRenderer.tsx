@@ -136,6 +136,7 @@ export function ClozeRenderer({
                             role={canToggleBack ? 'button' : undefined}
                             tabIndex={canToggleBack ? 0 : undefined}
                             title={canToggleBack ? 'Click to hide' : undefined}
+                            aria-label={canToggleBack ? `Cloze revealed: ${display.displayText}. Click to hide` : undefined}
                             onClick={canToggleBack ? () => toggleLocalToken(idx) : undefined}
                             onKeyDown={canToggleBack ? (e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {

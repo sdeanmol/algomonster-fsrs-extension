@@ -226,7 +226,7 @@ export const TrackerFloatingLauncher: FunctionalComponent<TrackerFloatingLaunche
             onKeyDown={onKeyDown}
             onContextMenu={onContextMenu}
         >
-            <svg class="algo-launcher-svg" viewBox="0 0 24 24" style={{ width: '22px', height: '22px', stroke: 'currentColor', fill: 'none', strokeWidth: 2 }}>
+            <svg class="algo-launcher-svg" width="22" height="22" viewBox="0 0 24 24">
                 <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-2.5 2.5C6 22 4 19.5 4 17c0-1.5 1-2.5 1-3.5 0-1-1-2-1-3.5 0-2.5 2-5 5.5-6z"></path>
                 <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 2.5 2.5C18 22 20 19.5 20 17c0-1.5-1-2.5-1-3.5 0-1 1-2 1-3.5 0-2.5-2-5-5.5-6z"></path>
                 <path d="M12 8h2M12 12h3M12 16h2M10 8h2M9 12h3M10 16h2"></path>
@@ -237,6 +237,7 @@ export const TrackerFloatingLauncher: FunctionalComponent<TrackerFloatingLaunche
 
 export interface TrackerHeaderProps {
     problemTitle?: string;
+    globalDueCount?: number;
     hideTagsDuringReview?: boolean;
     onToggleBlindMode?: () => void;
     onMinimize?: () => void;
@@ -245,6 +246,7 @@ export interface TrackerHeaderProps {
 
 export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({
     problemTitle,
+    globalDueCount,
     hideTagsDuringReview = false,
     onToggleBlindMode,
     onMinimize,
@@ -253,11 +255,16 @@ export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({
     return (
         <div id="fsrs-header">
             <div class="fsrs-title">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg class="svg-icon fsrs-inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
                     <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
                 </svg>
-                <span>{problemTitle ? `AlgoRecall Tracker - ${problemTitle}` : 'AlgoRecall Tracker'}</span>
+                <span class="fsrs-title-text">{problemTitle ? `AlgoRecall Tracker - ${problemTitle}` : 'AlgoRecall Tracker'}</span>
+                {typeof globalDueCount === 'number' && globalDueCount > 0 ? (
+                    <span class="fsrs-status-badge" aria-label={`${globalDueCount} cards due`}>
+                        {globalDueCount} due
+                    </span>
+                ) : null}
             </div>
             <div class="fsrs-controls">
                 {onToggleBlindMode ? (
@@ -274,12 +281,13 @@ export const TrackerHeader: FunctionalComponent<TrackerHeaderProps> = ({
                 ) : null}
                 <button
                     id="fsrs-close-btn"
+                    type="button"
                     class="fsrs-icon-btn"
                     aria-label="Close"
-                    title="Close"
+                    title="Close (Esc)"
                     onClick={onClose}
                 >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="svg-icon fsrs-inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="18" y1="6" x2="6" y2="18" />
                         <line x1="6" y1="6" x2="18" y2="18" />
                     </svg>
@@ -310,7 +318,13 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({
 }) => {
     const now = Date.now();
     return (
-        <div id="fsrs-nav-bar" class="fsrs-nav-bar">
+        <div
+            id="fsrs-nav-bar"
+            class="fsrs-nav-bar"
+            role="tablist"
+            aria-label="Problem cards"
+            {...({ focusgroup: 'tablist horizontal' } as Record<string, string>)}
+        >
             {cards.map((c, idx) => {
                 const isActive = (c.id === activeCardId);
                 const isDue = typeof c.due === 'number' && c.due <= now;
@@ -326,6 +340,8 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({
                     >
                         <button
                             type="button"
+                            role="tab"
+                            aria-selected={isActive}
                             class="fsrs-card-tab-btn"
                             data-card-id={c.id}
                             title={cardTitleText}
@@ -347,7 +363,7 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({
                                 onDeleteCard && onDeleteCard(c.id);
                             }}
                         >
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px', stroke: 'currentColor' }}>
+                            <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24">
                                 <polyline points="3 6 5 6 21 6" />
                                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                             </svg>
@@ -357,6 +373,8 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({
             })}
             <button
                 type="button"
+                role="tab"
+                aria-selected={activeCardId === '__new__'}
                 class={`fsrs-card-tab-btn fsrs-add-card-btn${activeCardId === '__new__' ? ' is-active' : ''}`}
                 data-card-id="__new__"
                 title="+ Add Card"
@@ -393,17 +411,17 @@ export const TrackerRatingBar: FunctionalComponent<TrackerRatingBarProps> = ({
             {ratings.map(r => {
                 const isSelected = lastRating === r.rating;
                 const isSaved = savedRatingSuccess === r.rating;
+                const stateClass = isSelected ? ' is-selected' : lastRating ? ' is-dimmed' : '';
+                const savedClass = isSaved ? ' is-saved' : '';
                 return (
                     <button
                         key={r.rating}
+                        type="button"
                         data-rating={String(r.rating)}
-                        class={r.className}
+                        class={`${r.className}${stateClass}${savedClass}`}
                         title={r.title}
                         aria-label={r.title}
-                        style={{
-                            opacity: isSelected ? '1' : lastRating ? '0.4' : '1',
-                            boxShadow: isSelected ? '0 0 0 2px #fff inset' : 'none'
-                        }}
+                        aria-pressed={isSelected || undefined}
                         onClick={() => onRate && onRate(r.rating)}
                     >
                         {isSaved ? 'Saved ✓' : r.label}
@@ -555,7 +573,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                     aria-label="Edit Notes"
                     onClick={onEditNotes}
                 >
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px' }}>
+                    <svg class="svg-icon fsrs-inline-icon" width="13" height="13" viewBox="0 0 24 24">
                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                     </svg>
@@ -570,7 +588,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                     aria-label="Open in Fullscreen Editor"
                     onClick={onFullscreen}
                 >
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px' }}>
+                    <svg class="svg-icon fsrs-inline-icon" width="13" height="13" viewBox="0 0 24 24">
                         <polyline points="15 3 21 3 21 9" />
                         <polyline points="9 21 3 21 3 15" />
                         <line x1="21" y1="3" x2="14" y2="10" />
@@ -632,11 +650,11 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
         <Fragment>
             <div class="fsrs-problem-hero">
                 <div class="fsrs-review-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
-                        <h4 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{headerTitle}</h4>
+                    <div class="fsrs-review-title-wrap">
+                        <h4 class="fsrs-problem-title">{headerTitle}</h4>
                         {activeFilter ? (
                             <div class="fsrs-filter-badge">
-                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                                     <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
                                 </svg>
                                 {filterLabel}
@@ -652,7 +670,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             aria-label="Go Back"
                             onClick={onBack}
                         >
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                            <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24">
                                 <line x1="19" y1="12" x2="5" y2="12" />
                                 <polyline points="12 19 5 12 12 5" />
                             </svg>
@@ -665,7 +683,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         {isDueNow ? 'Due Now' : earlyStatusLabel}
                     </span>
                     <a href={card.problemUrl} target="_blank" rel="noopener noreferrer" class="fsrs-problem-link">
-                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                        <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                         </svg>
@@ -679,7 +697,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         </div>
                     ) : (
                         <div class="fsrs-review-tags">
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                            <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24">
                                 <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                                 <line x1="7" y1="7" x2="7.01" y2="7" />
                             </svg>
@@ -690,7 +708,14 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             </div>
             {recallContext?.kind !== 'page-card' && recallContext?.kind !== 'practice-single' ? (
                 <Fragment>
-                    <div class="fsrs-progress-bar">
+                    <div
+                        class="fsrs-progress-bar"
+                        role="progressbar"
+                        aria-label="Review progress"
+                        aria-valuenow={index}
+                        aria-valuemin={0}
+                        aria-valuemax={total}
+                    >
                         <div class="fsrs-progress-fill" style={{ width: `${progressPct}%` }} />
                     </div>
                     <div class="fsrs-review-meta">
@@ -840,17 +865,49 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         </div>
                     ) : null}
                     {confusableCards.length > 0 ? (
-                        <div class="fsrs-confusable-comparison">
-                            <strong>Compare with Counterpart (Why this instead?):</strong>
-                            <ul class="fsrs-confusable-list">
-                                {confusableCards.map(cc => (
-                                    <li key={cc.id}>
-                                        <strong>{cc.problemTitle}</strong>
-                                        {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
+                        <details class="fsrs-disclosure fsrs-confusable-disclosure">
+                            <summary class="fsrs-disclosure-summary">
+                                Compare with Counterpart ({confusableCards.length})
+                            </summary>
+                            <div class="fsrs-disclosure-content fsrs-confusable-comparison">
+                                <ul class="fsrs-confusable-list">
+                                    {confusableCards.map(cc => (
+                                        <li key={cc.id}>
+                                            <strong>{cc.problemTitle}</strong>
+                                            {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </details>
+                    ) : null}
+                    {(card.reps > 0 || card.lapses > 0 || (card.historyLog && card.historyLog.length > 0)) ? (
+                        <details class="fsrs-disclosure fsrs-history-disclosure">
+                            <summary class="fsrs-disclosure-summary">
+                                Card Stats &amp; Lapse History ({card.reps || 0} reps · {card.lapses || 0} lapses)
+                            </summary>
+                            <div class="fsrs-disclosure-content">
+                                {card.historyLog && card.historyLog.length > 0 ? (
+                                    <ul class="fsrs-history-list">
+                                        {card.historyLog.slice(-5).reverse().map((entry, idx) => {
+                                            const rawTs = (entry as unknown as { review?: string | number | Date; timestamp?: string | number | Date }).review
+                                                ?? (entry as unknown as { timestamp?: string | number | Date }).timestamp
+                                                ?? Date.now();
+                                            const dateStr = new Date(rawTs).toLocaleDateString();
+                                            return (
+                                                <li key={idx} class="fsrs-history-item">
+                                                    <span>{dateStr}</span>
+                                                    <span>Rating {entry.rating}</span>
+                                                    {entry.lapseReason ? <span>· {entry.lapseReason}</span> : null}
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                ) : (
+                                    <div class="fsrs-card-type-hint">No logged reviews yet.</div>
+                                )}
+                            </div>
+                        </details>
                     ) : null}
                     <div class="fsrs-lapse-disclosure">
                         <button
@@ -946,7 +1003,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         onClick={handleAttemptReveal}
                     >
                         <span>Show Approach</span>
-                        <kbd class="fsrs-kbd-hint" style={{ marginLeft: '8px' }}>Space</kbd>
+                        <kbd class="fsrs-kbd-hint">Space</kbd>
                     </button>
                     {needsRecallGate ? (
                         <button
@@ -998,17 +1055,19 @@ export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
             <div class="fsrs-tag-picker-header">
                 <h4>Select Topics to Review</h4>
                 <button id="fsrs-picker-back-btn" type="button" class="fsrs-back-btn" title="Go Back" aria-label="Go Back" onClick={onBack}>
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                    <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24">
                         <line x1="19" y1="12" x2="5" y2="12" />
                         <polyline points="12 19 5 12 12 5" />
                     </svg>
                     Back
                 </button>
             </div>
-            <div class="fsrs-tag-chips-container">
+            <div class="fsrs-tag-chips-container" role="group" aria-label="Filter review queue by topic">
                 <button
+                    type="button"
                     class={`fsrs-tag-chip ${activeTagChip === '__all__' ? 'fsrs-tag-chip-active' : ''}`}
                     data-tag="__all__"
+                    aria-pressed={activeTagChip === '__all__'}
                     onClick={() => onSelectTagChip('__all__')}
                 >
                     All Topics <span class="fsrs-tag-count">{allDueCount}</span>
@@ -1018,8 +1077,10 @@ export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
                     return (
                         <button
                             key={tag}
+                            type="button"
                             class={`fsrs-tag-chip ${activeTagChip === tag ? 'fsrs-tag-chip-active' : ''}`}
                             data-tag={tag}
+                            aria-pressed={activeTagChip === tag}
                             onClick={() => onSelectTagChip(tag)}
                         >
                             {displayName} <span class="fsrs-tag-count">{tagCounts[tag] || 0}</span>
@@ -1035,10 +1096,7 @@ export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
                     Tip: Single-topic drills feel smoother but build weaker pattern discrimination. Consider &quot;All Topics&quot; for interleaved practice.
                 </div>
             ) : null}
-            <label
-                class="fsrs-blind-mode-toggle"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '10px', fontSize: '12px', cursor: 'pointer' }}
-            >
+            <label class="fsrs-blind-mode-toggle">
                 <input
                     id="fsrs-blind-mode-checkbox"
                     type="checkbox"
@@ -1047,8 +1105,8 @@ export const TrackerTagPicker: FunctionalComponent<TrackerTagPickerProps> = ({
                 />
                 <span>Blind Mode (Hide tags until reveal)</span>
             </label>
-            <button id="fsrs-start-filtered-btn" class="fsrs-primary-btn" style={{ marginTop: '14px' }} onClick={onStartReview}>
-                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', stroke: 'currentColor' }}>
+            <button id="fsrs-start-filtered-btn" type="button" class="fsrs-primary-btn fsrs-start-filtered-btn" onClick={onStartReview}>
+                <svg class="svg-icon fsrs-inline-icon" width="14" height="14" viewBox="0 0 24 24">
                     <polygon points="5 3 19 12 5 21 5 3" />
                 </svg>
                 Start Review
@@ -1118,7 +1176,7 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
             </div>
             <div id="fsrs-body">
                 <div class="fsrs-tags-container">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2">
+                    <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                         <line x1="7" y1="7" x2="7.01" y2="7" />
                     </svg>
@@ -1155,7 +1213,7 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
                             aria-label="Insert Structured Template"
                             onClick={onInsertTemplate}
                         >
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                            <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                 <polyline points="14 2 14 8 20 8" />
                                 <line x1="16" y1="13" x2="8" y2="13" />
@@ -1172,7 +1230,7 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
                             aria-label="Edit approach notes"
                             onClick={onUpdateText}
                         >
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                            <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
@@ -1186,7 +1244,7 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
                             aria-label="Open in fullscreen new tab"
                             onClick={onFullscreen}
                         >
-                            <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                            <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                                 <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                                 <polyline points="15 3 21 3 21 9" />
                                 <line x1="10" y1="14" x2="21" y2="3" />
@@ -1864,6 +1922,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             >
                 <TrackerHeader
                     problemTitle={problem?.title}
+                    globalDueCount={globalDueCount}
                     hideTagsDuringReview={hideTagsDuringReview}
                     onToggleBlindMode={viewMode === 'recall' && revealPhase === 'revealed' ? undefined : () => handleToggleBlindMode(!hideTagsDuringReview)}
                     onMinimize={handleMinimize}
@@ -1898,15 +1957,14 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 >
                     <div>{feedbackMsg}</div>
                     {pendingLapseCardId ? (
-                        <div class="fsrs-post-lapse-chips" style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
-                            <span style={{ fontSize: '10px', opacity: 0.85 }}>Tag why it lapsed:</span>
+                        <div class="fsrs-post-lapse-chips">
+                            <span class="fsrs-post-lapse-label">Tag why it lapsed:</span>
                             {LAPSE_REASONS.map(r => (
                                 <button
                                     key={r.id}
                                     type="button"
-                                    class="fsrs-secondary-btn"
+                                    class="fsrs-secondary-btn fsrs-post-lapse-chip"
                                     data-post-lapse-reason={r.id}
-                                    style={{ fontSize: '10px', padding: '2px 6px' }}
                                     onClick={() => tracker.recordLapseReasonForCard(pendingLapseCardId, r.id)}
                                 >
                                     {r.label}
@@ -1918,7 +1976,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 {(viewMode === 'author' || viewMode === 'edit') ? (
                 <div id="fsrs-body">
                     <div class="fsrs-tags-container">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2">
+                        <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                             <line x1="7" y1="7" x2="7.01" y2="7" />
                         </svg>
@@ -1939,38 +1997,9 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         />
                     </div>
 
-                    <div class="fsrs-card-type-row">
-                        <label htmlFor="fsrs-card-type-select" class="fsrs-field-label">Card Type:</label>
-                        <select
-                            id="fsrs-card-type-select"
-                            class="fsrs-select"
-                            aria-label="Card Type"
-                            value={cardType}
-                            disabled={Boolean(existingCardId)}
-                            title={existingCardId ? 'Card type cannot be changed after creation' : 'Select card type'}
-                            onChange={(e) => {
-                                if (existingCardId) return;
-                                const nextType = ((e.currentTarget as HTMLSelectElement).value || 'basic') as CardType;
-                                setCardType(nextType);
-                                tracker.currentCardType = nextType;
-                                tracker.saveDraft();
-                            }}
-                        >
-                            <option value="basic">Basic</option>
-                            <option value="cloze">Cloze Deletion</option>
-                        </select>
-                    </div>
-                    {cardType === 'cloze' ? (
-                        <div class="fsrs-card-type-hint" role="note">
-                            {parseClozeText(approachText).hasCloze
-                                ? 'Cloze: {{c1::...}} blanks will be masked as [...] during review.'
-                                : 'Cloze: Wrap key phrases in {{c1::text}} to mask them during review.'}
-                        </div>
-                    ) : null}
-
                     <div class="fsrs-approach-header">
                         <div class="fsrs-approach-header-top">
-                            <label>Your Approach</label>
+                            <label htmlFor="fsrs-approach">Your Approach</label>
                             {!existingCardId && hasMeaningfulDraftContent({
                                 approach: approachText,
                                 timeComplexity: timeComplexityText,
@@ -2031,7 +2060,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 aria-label="Insert Structured Template"
                                 onClick={handleInsertTemplate}
                             >
-                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                     <polyline points="14 2 14 8 20 8" />
                                     <line x1="16" y1="13" x2="8" y2="13" />
@@ -2050,7 +2079,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             >
                                 {isApproachPreview ? (
                                     <Fragment>
-                                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                        <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                                         </svg>
@@ -2058,7 +2087,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                     </Fragment>
                                 ) : (
                                     <Fragment>
-                                        <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                        <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                                             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                                             <circle cx="12" cy="12" r="3" />
                                         </svg>
@@ -2105,7 +2134,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 aria-label="Open in fullscreen new tab"
                                 onClick={() => tracker.handleFullscreen()}
                             >
-                                <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
                                     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                                     <polyline points="15 3 21 3 21 9" />
                                     <line x1="10" y1="14" x2="21" y2="3" />
@@ -2114,6 +2143,132 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             </button>
                         </div>
                     </div>
+
+                    <details class="fsrs-disclosure fsrs-card-type-disclosure" open={cardType === 'cloze'}>
+                        <summary class="fsrs-disclosure-summary">
+                            Card Type: {cardType === 'cloze' ? 'Cloze Deletion' : 'Basic'}
+                        </summary>
+                        <div class="fsrs-disclosure-content">
+                            <div class="fsrs-card-type-row">
+                                <label htmlFor="fsrs-card-type-select" class="fsrs-field-label">Card Type:</label>
+                                <select
+                                    id="fsrs-card-type-select"
+                                    class="fsrs-select"
+                                    aria-label="Card Type"
+                                    value={cardType}
+                                    disabled={Boolean(existingCardId)}
+                                    title={existingCardId ? 'Card type cannot be changed after creation' : 'Select card type'}
+                                    onChange={(e) => {
+                                        if (existingCardId) return;
+                                        const nextType = ((e.currentTarget as HTMLSelectElement).value || 'basic') as CardType;
+                                        setCardType(nextType);
+                                        tracker.currentCardType = nextType;
+                                        tracker.saveDraft();
+                                    }}
+                                >
+                                    <option value="basic">Basic</option>
+                                    <option value="cloze">Cloze Deletion</option>
+                                </select>
+                            </div>
+                            {cardType === 'cloze' ? (
+                                <div class="fsrs-card-type-hint" role="note">
+                                    {parseClozeText(approachText).hasCloze
+                                        ? 'Cloze: {{c1::...}} blanks will be masked as [...] during review.'
+                                        : 'Cloze: Wrap key phrases in {{c1::text}} to mask them during review.'}
+                                </div>
+                            ) : null}
+                        </div>
+                    </details>
+
+                    <details class="fsrs-disclosure fsrs-cues-disclosure">
+                        <summary class="fsrs-disclosure-summary">
+                            Cognitive Cues &amp; Complexity
+                        </summary>
+                        <div class="fsrs-disclosure-content">
+                            <div class="fsrs-form-group">
+                                <label htmlFor="fsrs-trigger-cue-input" class="fsrs-field-label">Trigger Cue</label>
+                                <input
+                                    id="fsrs-trigger-cue-input"
+                                    type="text"
+                                    class="fsrs-input"
+                                    placeholder="What signal in the prompt points to this pattern?"
+                                    value={triggerCueText}
+                                    onInput={(e) => {
+                                        const val = (e.currentTarget as HTMLInputElement).value;
+                                        setTriggerCueText(val);
+                                        tracker.currentTriggerCue = val;
+                                        tracker.saveDraft();
+                                    }}
+                                />
+                            </div>
+                            <div class="fsrs-form-group">
+                                <label htmlFor="fsrs-mental-model-input" class="fsrs-field-label">Mental Model</label>
+                                <input
+                                    id="fsrs-mental-model-input"
+                                    type="text"
+                                    class="fsrs-input"
+                                    placeholder="Core invariant or analogy..."
+                                    value={mentalModelText}
+                                    onInput={(e) => {
+                                        const val = (e.currentTarget as HTMLInputElement).value;
+                                        setMentalModelText(val);
+                                        tracker.currentMentalModel = val;
+                                        tracker.saveDraft();
+                                    }}
+                                />
+                            </div>
+                            <div class="fsrs-form-group">
+                                <label htmlFor="fsrs-plain-summary-input" class="fsrs-field-label">Core Idea (Plain Summary)</label>
+                                <input
+                                    id="fsrs-plain-summary-input"
+                                    type="text"
+                                    class="fsrs-input"
+                                    placeholder="One-line plain English summary..."
+                                    value={plainSummaryText}
+                                    onInput={(e) => {
+                                        const val = (e.currentTarget as HTMLInputElement).value;
+                                        setPlainSummaryText(val);
+                                        tracker.currentPlainSummary = val;
+                                        tracker.saveDraft();
+                                    }}
+                                />
+                            </div>
+                            <div class="fsrs-form-grid">
+                                <div class="fsrs-form-group">
+                                    <label htmlFor="fsrs-time-complexity-input" class="fsrs-field-label">Time</label>
+                                    <input
+                                        id="fsrs-time-complexity-input"
+                                        type="text"
+                                        class="fsrs-input"
+                                        placeholder="e.g. O(n log n)"
+                                        value={timeComplexityText}
+                                        onInput={(e) => {
+                                            const val = (e.currentTarget as HTMLInputElement).value;
+                                            setTimeComplexityText(val);
+                                            tracker.currentTimeComplexity = val;
+                                            tracker.saveDraft();
+                                        }}
+                                    />
+                                </div>
+                                <div class="fsrs-form-group">
+                                    <label htmlFor="fsrs-space-complexity-input" class="fsrs-field-label">Space</label>
+                                    <input
+                                        id="fsrs-space-complexity-input"
+                                        type="text"
+                                        class="fsrs-input"
+                                        placeholder="e.g. O(n)"
+                                        value={spaceComplexityText}
+                                        onInput={(e) => {
+                                            const val = (e.currentTarget as HTMLInputElement).value;
+                                            setSpaceComplexityText(val);
+                                            tracker.currentSpaceComplexity = val;
+                                            tracker.saveDraft();
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </details>
 
                     {viewMode === 'edit' && existingCardId ? (
                         <div class="fsrs-edit-actions">
