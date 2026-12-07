@@ -8,16 +8,8 @@ import { h, render, options } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { ClozeRenderer } from '../../../../features/tracker/components/ClozeRenderer';
-import { ImageOcclusionEditor } from '../../../../features/tracker/components/ImageOcclusionEditor';
-import { ImageOcclusionViewer } from '../../../../features/tracker/components/ImageOcclusionViewer';
 
-const SAMPLE_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-
-function flushPromises(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
-describe('MF-09 & MF-11 Preact Card Type Components', () => {
+describe('MF-09 Preact Card Type Components', () => {
     let container: HTMLDivElement;
     let origRaf: typeof options.requestAnimationFrame;
 
@@ -70,107 +62,6 @@ describe('MF-09 & MF-11 Preact Card Type Components', () => {
             const masked = container.querySelector('[data-cloze-state="masked"]') as HTMLElement;
             masked.click();
             expect(onRevealClick).toHaveBeenCalledTimes(1);
-        });
-    });
-
-    describe('ImageOcclusionEditor', () => {
-        it('draws normalized mask rectangles and deletes a mask', () => {
-            const onChange = jest.fn();
-            render(
-                <ImageOcclusionEditor
-                    value={{ imageDataUrl: SAMPLE_PNG_DATA_URL, masks: [] }}
-                    onChange={onChange}
-                />,
-                container
-            );
-
-            const stage = container.querySelector('[data-testid="occlusion-canvas-stage"]') as HTMLElement;
-            jest.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
-                left: 0,
-                top: 0,
-                width: 200,
-                height: 100,
-                right: 200,
-                bottom: 100,
-                x: 0,
-                y: 0,
-                toJSON: () => ({})
-            });
-
-            act(() => {
-                stage.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 20, clientY: 10, button: 0 }));
-            });
-            act(() => {
-                stage.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 100, clientY: 60 }));
-            });
-            act(() => {
-                stage.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 100, clientY: 60 }));
-            });
-
-            expect(onChange).toHaveBeenCalledTimes(1);
-            const updated = onChange.mock.calls[0][0] as { imageDataUrl: string; masks: any[] };
-            expect(updated.masks).toHaveLength(1);
-            expect(updated.masks[0]).toMatchObject({ x: 10, y: 10, w: 40, h: 50 });
-
-            // Re-render with the new mask and delete it
-            render(<ImageOcclusionEditor value={updated} onChange={onChange} />, container);
-            const deleteBtn = container.querySelector('.occlusion-mask-delete') as HTMLButtonElement;
-            deleteBtn.click();
-            expect(onChange).toHaveBeenCalledTimes(2);
-            expect((onChange.mock.calls[1][0] as any).masks).toEqual([]);
-        });
-
-        it('displays an error banner when an invalid image file is uploaded', async () => {
-            const onChange = jest.fn();
-            render(<ImageOcclusionEditor value={null} onChange={onChange} />, container);
-
-            const fileInput = container.querySelector('.occlusion-file-input') as HTMLInputElement;
-            const badBlob = new Blob(['<svg></svg>'], { type: 'image/svg+xml' });
-            Object.defineProperty(fileInput, 'files', { value: [badBlob], configurable: true });
-            await act(async () => {
-                fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-                await flushPromises();
-            });
-
-            const alert = container.querySelector('[role="alert"]');
-            expect(alert).not.toBeNull();
-            expect(alert?.textContent).toContain('Unsupported image format');
-        });
-    });
-
-    describe('ImageOcclusionViewer', () => {
-        it('toggles individual mask reveal state on click and supports Reveal All', () => {
-            const onMaskToggle = jest.fn();
-            render(
-                <ImageOcclusionViewer
-                    data={{
-                        imageDataUrl: SAMPLE_PNG_DATA_URL,
-                        masks: [
-                            { id: 'm1', x: 10, y: 10, w: 20, h: 20, label: 'Node A' },
-                            { id: 'm2', x: 50, y: 50, w: 25, h: 25 }
-                        ]
-                    }}
-                    onMaskToggle={onMaskToggle}
-                />,
-                container
-            );
-
-            const mask1 = container.querySelector('[data-mask-id="m1"]') as HTMLButtonElement;
-            expect(mask1.getAttribute('data-revealed')).toBe('false');
-            expect(mask1.textContent).toContain('Node A');
-
-            act(() => {
-                mask1.click();
-            });
-            expect(onMaskToggle).toHaveBeenCalledWith('m1', true);
-            expect(mask1.getAttribute('data-revealed')).toBe('true');
-
-            const revealAllBtn = container.querySelector('.occlusion-reveal-all-btn') as HTMLButtonElement;
-            act(() => {
-                revealAllBtn.click();
-            });
-            const mask2 = container.querySelector('[data-mask-id="m2"]') as HTMLButtonElement;
-            expect(mask2.getAttribute('data-revealed')).toBe('true');
         });
     });
 });

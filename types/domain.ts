@@ -8,7 +8,6 @@
 
 import { Rating, State } from 'ts-fsrs';
 import type { CardType } from '../features/tracker/utils/clozeParser';
-import type { ImageOcclusionData } from '../features/tracker/utils/imageOcclusion';
 
 /**
  * Re-exported core FSRS review rating enum directly from ts-fsrs.
@@ -149,8 +148,6 @@ export interface Card extends FSRSCardState {
     cardType?: CardType;
     /** 1-based active cloze deletion index for cloze cards */
     clozeIndex?: number;
-    /** Card-embedded diagram with normalized `[x%, y%, w%, h%]` occlusion masks */
-    imageOcclusions?: ImageOcclusionData;
     /** Extensible metadata key-value store */
     [key: string]: unknown;
 }
@@ -352,14 +349,6 @@ export interface ExtensionSettings {
     interleaveReviewQueue?: boolean;
     /** Whether to hide topic tags until the approach is revealed (Blind Mode) */
     hideTagsDuringReview?: boolean;
-    /** Local hour of day (0-23, default 4) when a new study day begins */
-    dayRolloverHour?: number;
-    /** Maximum new cards (`State.New`) allowed per study day (`null` = unlimited) */
-    dailyNewLimit?: number | null;
-    /** Maximum review/relearning cards allowed per study day (`null` = unlimited) */
-    dailyReviewLimit?: number | null;
-    /** Whether to defer sibling cards from the same problem until the next study day */
-    burySiblings?: boolean;
 }
 
 /**

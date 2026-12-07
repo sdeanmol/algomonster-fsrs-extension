@@ -36,12 +36,6 @@ import { Card, StorageData, Achievement, PersonalRecords, FSRSParameters } from 
 import AbstractScheduler from '../../tracker/scheduler/scheduler';
 import FsrsScheduler from '@tracker/scheduler/fsrsScheduler';
 import { evaluateAchievements, renderAchievementsModalContent } from './achievements';
-import {
-    DEFAULT_DAY_ROLLOVER_HOUR,
-    getStudyDayBounds,
-    getStudyDayKey,
-    normalizeRolloverHour
-} from '../../tracker/utils/reviewUndo';
 
 /**
  * Result structure representing consecutive study day streaks.
@@ -389,7 +383,6 @@ export interface DailyFocusCardProps {
     activity?: Record<string, number>;
     achievements?: Achievement[];
     studyPlanDaysLeft?: number | null;
-    rolloverHour?: number;
     onSaveGoal?: (newGoal: number) => void;
     onOpenAchievements?: () => void;
 }
@@ -405,17 +398,14 @@ export function DailyFocusCard({
     activity = {},
     achievements = [],
     studyPlanDaysLeft = null,
-    rolloverHour = DEFAULT_DAY_ROLLOVER_HOUR,
     onSaveGoal,
     onOpenAchievements
 }: DailyFocusCardProps = {}): VNode {
     const isGoalMet = dailyGoal > 0 && completedToday >= dailyGoal;
     const progress = dailyGoal > 0 ? completedToday / dailyGoal : 0;
 
-    // Generate 7-day rolling momentum array anchored to the rollover-aware study day
-    const studyDayKey = getStudyDayKey(Date.now(), rolloverHour);
-    const [sy, sm, sd] = studyDayKey.split('-').map((p) => parseInt(p, 10));
-    const today = new Date(sy, sm - 1, sd);
+    // Generate 7-day rolling momentum array
+    const today = new Date();
     const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     const momentumDays: Array<{ day: string; count: number; goalMet: boolean; isToday: boolean; dateKey: string }> = [];
     let activeDaysCount = 0;
@@ -423,7 +413,7 @@ export function DailyFocusCard({
     for (let i = 6; i >= 0; i--) {
         const d = new Date(today);
         d.setDate(d.getDate() - i);
-        const dateKey = formatDateKey(d);
+        const dateKey = new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
         const count = activity[dateKey] || 0;
         const isToday = i === 0;
         const goalMet = count >= dailyGoal && dailyGoal > 0;
@@ -540,18 +530,14 @@ export function DailyFocusCard({
 /**
  * Computes consecutive study day streaks from daily review counts.
  */
-export function calculateStreaks(
-    activity: Record<string, number>,
-    rolloverHour: number = DEFAULT_DAY_ROLLOVER_HOUR
-): StreakResult {
+export function calculateStreaks(activity: Record<string, number>): StreakResult {
     try {
         const sortedDates = Object.keys(activity).filter(k => activity[k] > 0).sort();
         if (sortedDates.length === 0) return { current: 0, longest: 0 };
 
         let currentStreak = 0;
-        const studyDayKey = getStudyDayKey(Date.now(), rolloverHour);
-        const [sy, sm, sd] = studyDayKey.split('-').map((p) => parseInt(p, 10));
-        const checkDate = new Date(sy, sm - 1, sd);
+        const today = new Date();
+        const checkDate = new Date(today);
 
         for (let i = 0; i < 365; i++) {
             const dateStr = formatDateKey(checkDate);
@@ -732,7 +718,6 @@ export interface StatsDashboardProps {
     onSaveGoal?: (newGoal: number) => void;
     coordinator?: DashboardCoordinator;
     fsrsGlobalParams?: Partial<FSRSParameters> | null;
-    dayRolloverHour?: number;
 }
 
 export function StatsDashboardApp({
@@ -745,8 +730,7 @@ export function StatsDashboardApp({
     cachedRecords = null,
     onSaveGoal,
     coordinator,
-    fsrsGlobalParams = null,
-    dayRolloverHour = DEFAULT_DAY_ROLLOVER_HOUR
+    fsrsGlobalParams = null
 }: StatsDashboardProps): VNode {
     const [toast, setToast] = useState<{ message: string; show: boolean }>({ message: '', show: false });
     const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
@@ -842,14 +826,16 @@ export function StatsDashboardApp({
     const reviewsToNext = Math.ceil(nextLevelReviews - totalActivityReviews);
     const badgeTitle = `${levelTitle} (${totalActivityReviews} Total Reviews) - ${reviewsToNext} until Lv. ${level + 1}`;
 
-    const streakData = calculateStreaks(activity, dayRolloverHour);
+    const streakData = calculateStreaks(activity);
 
-    const { dayKey: currentStudyDayKey, endMs: todayEndTime } = getStudyDayBounds(now, dayRolloverHour);
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const todayEndTime = todayEnd.getTime();
 
     let completedToday = 0;
     cards.forEach((card: Card) => {
         const lastReview = getLastReviewDate(card);
-        const isReviewedToday = lastReview ? getStudyDayKey(lastReview, dayRolloverHour) === currentStudyDayKey : false;
+        const isReviewedToday = lastReview ? new Date(lastReview).toDateString() === new Date().toDateString() : false;
         const wasDueTodayOrEarlier = !card.previousDue || card.previousDue <= todayEndTime;
 
         if (isReviewedToday && wasDueTodayOrEarlier) {
@@ -1036,7 +1022,6 @@ export class StatsComponent extends DashboardComponent {
     cards: Card[] = [];
     studyPlanSettings?: { isActive?: boolean; examDate?: string } | null = null;
     fsrsGlobalParams: Partial<FSRSParameters> | null = null;
-    dayRolloverHour: number = DEFAULT_DAY_ROLLOVER_HOUR;
 
     public static updateToast: ((toast: { message: string; show: boolean }) => void) | null = null;
     public static updateAchievements: ((achievements: Achievement[], records: PersonalRecords | null) => void) | null = null;
@@ -1069,7 +1054,6 @@ export class StatsComponent extends DashboardComponent {
                             }}
                             coordinator={this.coordinator}
                             fsrsGlobalParams={this.fsrsGlobalParams}
-                            dayRolloverHour={this.dayRolloverHour}
                         />,
                         root
                     );
@@ -1088,39 +1072,37 @@ export class StatsComponent extends DashboardComponent {
                 'lastCelebratedMilestone',
                 'unlockedAchievements',
                 'studyPlanSettings',
-                'fsrsGlobalParams',
-                'extensionSettings'
+                'fsrsGlobalParams'
             ])) as StorageData & {
                 lastCelebratedMilestone?: number;
                 unlockedAchievements?: string[];
                 studyPlanSettings?: { isActive?: boolean; examDate?: string };
                 fsrsGlobalParams?: FSRSParameters;
-                extensionSettings?: { dayRolloverHour?: number };
             };
 
             this.cards = result.fsrsCards || [];
             this.cachedActivity = result.fsrsActivity || {};
             this.fsrsGlobalParams = result.fsrsGlobalParams || null;
-            this.dayRolloverHour = normalizeRolloverHour(result.extensionSettings?.dayRolloverHour);
             this.dailyGoalTarget = typeof result.dailyGoalTarget === 'number' ? result.dailyGoalTarget : DEFAULT_DAILY_GOAL;
             const storedLongestStreak = typeof result.longestStreak === 'number' ? result.longestStreak : 0;
             const lastCelebratedMilestone = typeof result.lastCelebratedMilestone === 'number' ? result.lastCelebratedMilestone : 0;
             this.studyPlanSettings = result.studyPlanSettings || null;
 
-            const streakData = this.calculateStreaks(this.cachedActivity, this.dayRolloverHour);
+            const streakData = this.calculateStreaks(this.cachedActivity);
             this.longestStreak = Math.max(streakData.longest, storedLongestStreak);
 
             if (this.longestStreak > storedLongestStreak) {
                 await chrome.storage.local.set({ longestStreak: this.longestStreak });
             }
 
-            const nowMs = Date.now();
-            const { dayKey: currentStudyDayKey, endMs: todayEndTime } = getStudyDayBounds(nowMs, this.dayRolloverHour);
+            const todayEnd = new Date();
+            todayEnd.setHours(23, 59, 59, 999);
+            const todayEndTime = todayEnd.getTime();
 
             let completedToday = 0;
             this.cards.forEach((card: Card) => {
                 const lastReview = getLastReviewDate(card);
-                const isReviewedToday = lastReview ? getStudyDayKey(lastReview, this.dayRolloverHour) === currentStudyDayKey : false;
+                const isReviewedToday = lastReview ? new Date(lastReview).toDateString() === new Date().toDateString() : false;
                 const wasDueTodayOrEarlier = !card.previousDue || card.previousDue <= todayEndTime;
 
                 if (isReviewedToday && wasDueTodayOrEarlier) {
@@ -1191,8 +1173,8 @@ export class StatsComponent extends DashboardComponent {
         }
     }
 
-    calculateStreaks(activity: Record<string, number>, rolloverHour: number = this.dayRolloverHour): StreakResult {
-        return calculateStreaks(activity, rolloverHour);
+    calculateStreaks(activity: Record<string, number>): StreakResult {
+        return calculateStreaks(activity);
     }
 
     formatDateKey(date: Date): string {

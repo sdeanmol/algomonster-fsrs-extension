@@ -36,10 +36,6 @@ export interface FullNotificationSettings extends NotificationSettings {
  */
 export interface FullExtensionSettings extends ExtensionSettings {
     showDailyFocus?: boolean;
-    dayRolloverHour?: number;
-    dailyNewLimit?: number | null;
-    dailyReviewLimit?: number | null;
-    burySiblings?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -928,16 +924,6 @@ export function DeveloperPanel({
     const isRequireGeneration = settings.requireGenerationBeforeReveal !== false;
     const isInterleaveQueue = settings.interleaveReviewQueue !== false;
     const isHideTags = settings.hideTagsDuringReview === true;
-    const isBurySiblings = settings.burySiblings === true;
-    const dayRolloverHour = typeof settings.dayRolloverHour === 'number' && Number.isFinite(settings.dayRolloverHour)
-        ? Math.max(0, Math.min(23, Math.floor(settings.dayRolloverHour)))
-        : 4;
-    const dailyNewLimitValue = typeof settings.dailyNewLimit === 'number' && Number.isFinite(settings.dailyNewLimit)
-        ? String(settings.dailyNewLimit)
-        : '';
-    const dailyReviewLimitValue = typeof settings.dailyReviewLimit === 'number' && Number.isFinite(settings.dailyReviewLimit)
-        ? String(settings.dailyReviewLimit)
-        : '';
     const isDev = settings.developerMode ?? false;
 
     return (
@@ -1033,111 +1019,6 @@ export function DeveloperPanel({
                         description="Hide topic tags during recall so you identify the pattern from the problem alone."
                         onChange={(checked) => onUpdate?.({ hideTagsDuringReview: checked })}
                     />
-                </div>
-
-                <div className="setting-item">
-                    <Toggle
-                        id="toggle-bury-siblings"
-                        checked={isBurySiblings}
-                        label="Bury Sibling Cards Until Next Day"
-                        description="Defer other due cards from the same problem URL until the next study day."
-                        onChange={(checked) => onUpdate?.({ burySiblings: checked })}
-                    />
-                </div>
-
-                <div className="setting-item">
-                    <div className="setting-text">
-                        <label htmlFor="select-day-rollover-hour" className="setting-title">Study Day Rollover Hour</label>
-                        <p className="setting-subtitle">
-                            Local hour (0–23) when a new study day begins for streaks, due counts, and daily limits (default 4:00 AM).
-                        </p>
-                    </div>
-                    <div className="control-wrapper">
-                        <select
-                            id="select-day-rollover-hour"
-                            className="modern-select"
-                            value={String(dayRolloverHour)}
-                            onChange={(e) => {
-                                const parsed = parseInt((e.target as HTMLSelectElement).value, 10);
-                                if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 23) {
-                                    onUpdate?.({ dayRolloverHour: parsed });
-                                }
-                            }}
-                        >
-                            {Array.from({ length: 24 }, (_, hr) => {
-                                const suffix = hr < 12 ? 'AM' : 'PM';
-                                const displayHour = hr % 12 === 0 ? 12 : hr % 12;
-                                const label = `${displayHour}:00 ${suffix}${hr === 4 ? ' (Default)' : ''}`;
-                                return (
-                                    <option key={hr} value={String(hr)}>
-                                        {label}
-                                    </option>
-                                );
-                            })}
-                        </select>
-                    </div>
-                </div>
-
-                <div className="setting-item">
-                    <div className="setting-text">
-                        <label htmlFor="input-daily-new-limit" className="setting-title">Daily New Cards Limit</label>
-                        <p className="setting-subtitle">
-                            Maximum unreviewed (New) cards shown per study day. Leave blank for unlimited.
-                        </p>
-                    </div>
-                    <div className="control-wrapper">
-                        <input
-                            type="number"
-                            id="input-daily-new-limit"
-                            className="modern-input short-input"
-                            min="0"
-                            max="999"
-                            placeholder="Unlimited"
-                            value={dailyNewLimitValue}
-                            onChange={(e) => {
-                                const raw = (e.target as HTMLInputElement).value.trim();
-                                if (raw === '') {
-                                    onUpdate?.({ dailyNewLimit: null });
-                                    return;
-                                }
-                                const parsed = parseInt(raw, 10);
-                                if (Number.isFinite(parsed) && parsed >= 0) {
-                                    onUpdate?.({ dailyNewLimit: Math.min(999, parsed) });
-                                }
-                            }}
-                        />
-                    </div>
-                </div>
-
-                <div className="setting-item">
-                    <div className="setting-text">
-                        <label htmlFor="input-daily-review-limit" className="setting-title">Daily Review Cards Limit</label>
-                        <p className="setting-subtitle">
-                            Maximum scheduled review cards shown per study day. Leave blank for unlimited.
-                        </p>
-                    </div>
-                    <div className="control-wrapper">
-                        <input
-                            type="number"
-                            id="input-daily-review-limit"
-                            className="modern-input short-input"
-                            min="0"
-                            max="9999"
-                            placeholder="Unlimited"
-                            value={dailyReviewLimitValue}
-                            onChange={(e) => {
-                                const raw = (e.target as HTMLInputElement).value.trim();
-                                if (raw === '') {
-                                    onUpdate?.({ dailyReviewLimit: null });
-                                    return;
-                                }
-                                const parsed = parseInt(raw, 10);
-                                if (Number.isFinite(parsed) && parsed >= 0) {
-                                    onUpdate?.({ dailyReviewLimit: Math.min(9999, parsed) });
-                                }
-                            }}
-                        />
-                    </div>
                 </div>
             </div>
 
@@ -1477,22 +1358,6 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
                     showToast(`Interleaved review queue ${updates.interleaveReviewQueue ? 'enabled' : 'disabled'}`);
                 } else if (updates.hideTagsDuringReview !== undefined) {
                     showToast(`Blind mode (hide tags) ${updates.hideTagsDuringReview ? 'enabled' : 'disabled'}`);
-                } else if (updates.burySiblings !== undefined) {
-                    showToast(`Sibling burying ${updates.burySiblings ? 'enabled' : 'disabled'}`);
-                } else if (updates.dayRolloverHour !== undefined) {
-                    showToast(`Study day rollover set to ${updates.dayRolloverHour}:00`);
-                } else if (updates.dailyNewLimit !== undefined) {
-                    showToast(
-                        updates.dailyNewLimit === null
-                            ? 'Daily new card limit removed'
-                            : `Daily new card limit set to ${updates.dailyNewLimit}`
-                    );
-                } else if (updates.dailyReviewLimit !== undefined) {
-                    showToast(
-                        updates.dailyReviewLimit === null
-                            ? 'Daily review card limit removed'
-                            : `Daily review card limit set to ${updates.dailyReviewLimit}`
-                    );
                 } else if (updates.developerMode !== undefined) {
                     showToast(`Developer mode ${updates.developerMode ? 'enabled' : 'disabled'}`);
                 } else {

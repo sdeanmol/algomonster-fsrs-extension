@@ -79,10 +79,6 @@ describe('Editor MF-09 & MF-11 Integration', () => {
             problemUrl: 'https://leetcode.com/problems/lru-cache/',
             approach: 'Use {{c1::doubly linked list}} + hash map',
             cardType: 'cloze',
-            imageOcclusions: {
-                imageDataUrl: SAMPLE_PNG_DATA_URL,
-                masks: [{ id: 'm1', x: 10, y: 15, w: 30, h: 20 }]
-            },
             due: Date.now(),
             stability: 1,
             difficulty: 5,
@@ -109,7 +105,6 @@ describe('Editor MF-09 & MF-11 Integration', () => {
         const select = container.querySelector('#card-type-select') as HTMLSelectElement;
         expect(select.value).toBe('cloze');
         expect(select.disabled).toBe(true);
-        expect(container.querySelectorAll('.occlusion-editor-mask')).toHaveLength(1);
 
         // Attempting to change cardType on an existing card is blocked
         select.value = 'basic';
@@ -122,7 +117,6 @@ describe('Editor MF-09 & MF-11 Integration', () => {
         const setCalls = (chrome.storage.local.set as jest.Mock).mock.calls;
         const lastSaved = setCalls[setCalls.length - 1][0] as { fsrsCards: any[] };
         expect(lastSaved.fsrsCards[0].cardType).toBe('cloze');
-        expect(lastSaved.fsrsCards[0].imageOcclusions.masks).toHaveLength(1);
     });
 
     it('allows selecting cardType for a new draft via EditorApp', () => {

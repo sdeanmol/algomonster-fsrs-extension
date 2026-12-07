@@ -20,16 +20,9 @@ import { Card, StorageData, ExtensionSettings, TagEntry } from '../../types/doma
 import { TagRegistry } from '@common/tags/tagRegistry';
 import { RATING_UI_DEBOUNCE_MS, MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD, LAPSE_REASON_OPTIONS, MAX_LAPSE_NOTE_LENGTH } from '@common/constants';
 import FsrsScheduler from './scheduler/fsrsScheduler';
-import { buildStudyQueue } from '@tracker/scheduler/queueInterleaver';
+import { interleaveDueCards } from '@tracker/scheduler/queueInterleaver';
 import { ClozeRenderer } from './components/ClozeRenderer';
-import { ImageOcclusionViewer } from './components/ImageOcclusionViewer';
 import { CardType, parseClozeText } from './utils/clozeParser';
-import {
-    ReviewUndoStack,
-    applyReviewUndo,
-    getStudyDayKey,
-    DEFAULT_DAY_ROLLOVER_HOUR
-} from './utils/reviewUndo';
 import { Logger } from '@common/logger';
 import { Markdown } from '@common/markdown';
 import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
@@ -464,7 +457,6 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     const isCloze = cardType === 'cloze';
     const clozeParsed = isCloze ? parseClozeText(card.approach || '') : null;
     const hasClozeBlanks = Boolean(clozeParsed?.hasCloze);
-    const hasImageOcclusion = Boolean(card.imageOcclusions?.imageDataUrl && card.imageOcclusions?.masks?.length);
     const renderFn = getRenderMarkdown();
     const approachHtml = typeof renderFn === 'function'
         ? renderFn(card.approach || '')
@@ -592,14 +584,6 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             {isCloze && !hasClozeBlanks && !isAnswerShown ? (
                 <div class="fsrs-card-type-hint" role="note">
                     Cloze card has no {'{{c1::...}}'} blanks yet — showing as Basic prompt until reveal.
-                </div>
-            ) : null}
-            {hasImageOcclusion ? (
-                <div class="fsrs-image-occlusion-stage">
-                    <ImageOcclusionViewer
-                        data={card.imageOcclusions!}
-                        revealedAll={isAnswerShown}
-                    />
                 </div>
             ) : null}
             {!isAnswerShown ? (
@@ -1313,13 +1297,6 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         )
                     );
                 if (isTypingEl(active) || isTypingEl(target)) return;
-
-                // Z for Undo last rating (must NOT be blocked by isRatingDebounced)
-                if (e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                    e.preventDefault();
-                    tracker.undoLastReview();
-                    return;
-                }
 
                 // E for Quick-Edit / Open Fullscreen Editor
                 if (e.code === 'KeyE' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -2039,10 +2016,6 @@ export class Tracker {
     currentConfusableCardIds: string[];
     /** In-memory cache of selected card type (`basic | cloze`). */
     currentCardType: CardType;
-    /** Bounded in-memory undo stack for the active review session. */
-    undoStack: ReviewUndoStack;
-    /** 1-based reviewIndex values captured alongside each undo snapshot. */
-    private _undoReviewIndices: number[];
     /** Consecutive review count sharing the same primary tag in the current session. */
     consecutiveSameTagCount: number;
     /** Primary tag ID of the most recently rated card in the current session. */
@@ -2100,8 +2073,6 @@ export class Tracker {
         this.currentPlainSummary = '';
         this.currentConfusableCardIds = [];
         this.currentCardType = 'basic';
-        this.undoStack = new ReviewUndoStack();
-        this._undoReviewIndices = [];
         this.consecutiveSameTagCount = 0;
         this.lastReviewedPrimaryTag = null;
         this.approachInputRef = null;
@@ -2255,8 +2226,8 @@ export class Tracker {
                         return;
                     }
                     const activity = result.fsrsActivity || {};
-                    const rolloverHour = this.state.extensionSettings?.dayRolloverHour ?? DEFAULT_DAY_ROLLOVER_HOUR;
-                    const dateString = getStudyDayKey(Date.now(), rolloverHour);
+                    const today = new Date();
+                    const dateString = new Date(today.getTime() - (today.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
                     activity[dateString] = (activity[dateString] || 0) + 1;
                     chrome.storage.local.set({ fsrsActivity: activity }, () => {
                         try {
@@ -2754,24 +2725,15 @@ export class Tracker {
     getDueCards(filterTag?: string | null): Card[] {
         try {
             const now = Date.now();
-            const allCards = this.state.cards || [];
-            let due = allCards.filter((c: Card) => c && c.due <= now);
-            const isFiltered = Boolean(filterTag && filterTag !== '__all__');
-            if (isFiltered && filterTag) {
+            let due = (this.state.cards || []).filter((c: Card) => c && c.due <= now);
+            if (filterTag && filterTag !== '__all__') {
                 due = due.filter((c: Card) => c.tags && c.tags.includes(filterTag));
+                return due.sort((a: Card, b: Card) => a.due - b.due);
             }
-            const settings = this.state.extensionSettings;
-            const result = buildStudyQueue(due, {
-                tagRegistry: this.state.tagRegistry,
-                allCards,
-                now,
-                rolloverHour: settings?.dayRolloverHour ?? DEFAULT_DAY_ROLLOVER_HOUR,
-                dailyNewLimit: settings?.dailyNewLimit,
-                dailyReviewLimit: settings?.dailyReviewLimit,
-                burySiblings: settings?.burySiblings,
-                interleave: isFiltered ? false : settings?.interleaveReviewQueue !== false
-            });
-            return result.queue;
+            if (this.state.extensionSettings?.interleaveReviewQueue !== false) {
+                return interleaveDueCards(due, this.state.tagRegistry);
+            }
+            return due.sort((a: Card, b: Card) => a.due - b.due);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to compute due cards: ${errorMessage}`, { filterTag, err });
@@ -2876,8 +2838,6 @@ export class Tracker {
             this.reviewIndex = 0;
             this.consecutiveSameTagCount = 0;
             this.lastReviewedPrimaryTag = null;
-            this.undoStack.clear();
-            this._undoReviewIndices = [];
             this.showCard();
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -2907,8 +2867,6 @@ export class Tracker {
             this.reviewIndex = 0;
             this.consecutiveSameTagCount = 0;
             this.lastReviewedPrimaryTag = null;
-            this.undoStack.clear();
-            this._undoReviewIndices = [];
             if (this._appControls) {
                 this._appControls.setMassedPracticeWarning(false);
                 this._appControls.setPendingLapseCardId(null);
@@ -3060,8 +3018,8 @@ export class Tracker {
                 try {
                     const activity = (res?.fsrsActivity || {}) as Record<string, number>;
                     const target = typeof res?.dailyGoalTarget === 'number' ? res.dailyGoalTarget : 10;
-                    const rolloverHour = this.state.extensionSettings?.dayRolloverHour ?? DEFAULT_DAY_ROLLOVER_HOUR;
-                    const dateString = getStudyDayKey(Date.now(), rolloverHour);
+                    const today = new Date();
+                    const dateString = new Date(today.getTime() - (today.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
                     const todayCount = activity[dateString] || 1;
 
                     let msg = `✨ Review saved • ${todayCount} today`;
@@ -3145,10 +3103,6 @@ export class Tracker {
             }
 
             const now = Date.now();
-            const rolloverHour = this.state.extensionSettings?.dayRolloverHour ?? DEFAULT_DAY_ROLLOVER_HOUR;
-            const activityDateKey = getStudyDayKey(now, rolloverHour);
-            this.undoStack.push(card, activityDateKey, now);
-            this._undoReviewIndices.push(this.reviewIndex);
 
             this.state.cards[index] = metadata !== undefined
                 ? this.state.scheduler.reviewCard(card, rating, customWeightsToApply, now, timeTaken, metadata)
@@ -3180,68 +3134,6 @@ export class Tracker {
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to handle card rating: ${errorMessage}`, { cardId: card.id, rating, err });
-        }
-    }
-
-    /**
-     * Undoes the most recent review rating in the active session, restoring the exact
-     * pre-review `Card` snapshot (FSRS state + `historyLog`) and decrementing `fsrsActivity`.
-     */
-    undoLastReview(): boolean {
-        try {
-            const entry = this.undoStack.pop();
-            if (!entry) {
-                if (this._appControls) {
-                    safeFlushSync(() => {
-                        this._appControls?.setFeedbackMsg('Nothing to undo');
-                        this._appControls?.setFeedbackVisible(true);
-                    });
-                }
-                return false;
-            }
-
-            const { cards: nextCards, restoredCard } = applyReviewUndo(this.state.cards || [], {}, entry);
-            this.state.cards = nextCards;
-            this.saveCards();
-
-            if (isExtensionContextValid() && chrome.storage?.local) {
-                chrome.storage.local.get(['fsrsActivity'], (result: StorageData & { fsrsActivity?: Record<string, number> }) => {
-                    try {
-                        if (chrome.runtime.lastError) return;
-                        const currentActivity = (result?.fsrsActivity || {}) as Record<string, number>;
-                        const { activity: nextActivity } = applyReviewUndo([], currentActivity, entry);
-                        chrome.storage.local.set({ fsrsActivity: nextActivity });
-                    } catch { }
-                });
-            }
-
-            this.isRatingDebounced = false;
-            const prevReviewIndex = this._undoReviewIndices.pop();
-            this.reviewIndex = typeof prevReviewIndex === 'number' && prevReviewIndex >= 1
-                ? prevReviewIndex
-                : Math.max(1, this.reviewIndex - 1);
-            this.cardStartTime = Date.now();
-
-            safeFlushSync(() => {
-                if (this._appControls) {
-                    this._appControls.setPendingLapseCardId(null);
-                    this._appControls.setViewMode('review');
-                    this._appControls.setReviewCard(restoredCard);
-                    this._appControls.setReviewIndex(this.reviewIndex);
-                    this._appControls.setTotalToReview(Math.max(this.totalToReview, this.reviewIndex));
-                    this._appControls.setIsAnswerShown(false);
-                    this._appControls.setRecallAttempt('');
-                    this._appControls.setPreConfidence(null);
-                    this._appControls.setSelectedLapseReason(null);
-                    this._appControls.setFeedbackMsg(`↩ Undid rating for ${restoredCard.problemTitle}`);
-                    this._appControls.setFeedbackVisible(true);
-                }
-            });
-            return true;
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : String(err);
-            Logger.error('Tracker', `Failed to undo last review: ${errorMessage}`, { err });
-            return false;
         }
     }
 
