@@ -1849,3 +1849,26 @@ input.algo-tag-inline-input::placeholder,
         scroll-behavior: auto !important;
     }
 }
+
+/* Offline KaTeX MathML Rendering inside Content Script Overlays (MF-12) */
+#algo-fsrs-container .katex,
+.algo-markdown-preview .katex {
+    font-size: 1.05em;
+    line-height: 1.25;
+}
+
+#algo-fsrs-container .katex-display,
+.algo-markdown-preview .katex-display {
+    display: block;
+    margin: 0.75em 0;
+    text-align: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+#algo-fsrs-container .katex-error,
+.algo-markdown-preview .katex-error {
+    color: var(--w-danger, #f28b82);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.92em;
+}

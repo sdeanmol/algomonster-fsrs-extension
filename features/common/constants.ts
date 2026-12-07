@@ -289,7 +289,9 @@ export const LOGGER_MAX_BUFFER_SIZE = 1000;
 /** DOMPurify configuration options forbidding script execution, embedded forms, and dangerous styles */
 export const MARKDOWN_PURIFY_OPTIONS = {
     FORBID_TAGS: ['form', 'input', 'button', 'select', 'textarea', 'script', 'iframe', 'object', 'embed', 'style', 'link', 'meta'],
-    FORBID_ATTR: ['style']
+    FORBID_ATTR: ['style'],
+    ADD_TAGS: ['semantics', 'annotation'],
+    ADD_ATTR: ['encoding', 'display']
 };
 
 /** Set of valid NDJSON backup record type discriminator strings */

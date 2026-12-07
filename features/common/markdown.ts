@@ -9,6 +9,7 @@
 import DOMPurify from 'dompurify';
 import { Logger } from '@common/logger';
 import { MARKDOWN_PURIFY_OPTIONS } from './constants';
+import { extractMathPlaceholders, restoreMathPlaceholders } from './mathRenderer';
 
 /**
  * Options accepted by the marked.js parser library.
@@ -162,23 +163,30 @@ export class Markdown {
     static render(text: string): string {
         if (!text || typeof text !== 'string') return '';
 
+        const { text: processedText, tokens } = extractMathPlaceholders(text);
+
         const m = getMarkedInstance();
         if (!m || typeof m.parse !== 'function') {
             // Fallback: escape HTML and convert newlines
-            return text
+            const escaped = processedText
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/\n/g, '<br>');
+            if (!tokens.length) {
+                return escaped;
+            }
+            return sanitizeHtml(restoreMathPlaceholders(escaped, tokens));
         }
 
         try {
             // Parse with marked
-            const parsed = m.parse(text);
-            const html: string = typeof parsed === 'string' ? parsed : String(parsed);
+            const parsed = m.parse(processedText);
+            const rawHtml: string = typeof parsed === 'string' ? parsed : String(parsed);
+            const withMath = restoreMathPlaceholders(rawHtml, tokens);
 
             // Sanitize with DOMPurify
-            return sanitizeHtml(html);
+            return sanitizeHtml(withMath);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Markdown', `Markdown parsing failed: ${errorMessage}`, { err });

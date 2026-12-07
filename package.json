@@ -27,8 +27,10 @@
     "check:isolation:all": "npm run build:chrome && npm run build:firefox && npm run build:safari && node scripts/check-artifact-isolation.js"
   },
   "dependencies": {
+    "@types/katex": "^0.16.8",
     "dompurify": "^3.5.1",
     "firebase": "^13.4.0",
+    "katex": "^0.19.1",
     "preact": "^11.3.0"
   },
   "devDependencies": {

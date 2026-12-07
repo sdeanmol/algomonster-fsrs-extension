@@ -318,6 +318,106 @@ describe('Markdown Component', () => {
         expect(rendered).not.toContain('<embed');
       });
     });
+
+    describe('Offline KaTeX Math Rendering (MF-12)', () => {
+      it('renders inline LaTeX math such as $O(n \\log n)$ to MathML without CDN or inline styles', () => {
+        const md = 'Time complexity is $O(n \\log n)$ for merge sort.';
+        const rendered = Markdown.render(md);
+
+        expect(rendered).toContain('<span class="katex">');
+        expect(rendered).toContain('<math');
+        expect(rendered).toContain('<annotation encoding="application/x-tex">O(n \\log n)</annotation>');
+        expect(rendered).toContain('Time complexity is');
+        expect(rendered).toContain('for merge sort.');
+        expect(rendered).not.toMatch(/(src|href)="https?:\/\//i);
+        expect(rendered).not.toContain('style=');
+        expect(rendered).not.toContain('<script');
+      });
+
+      it('renders display math $$...$$ blocks (single-line and multi-line)', () => {
+        const md = 'Recurrence:\n\n$$\nT(n) = 2T\\left(\\frac{n}{2}\\right) + O(n)\n$$';
+        const rendered = Markdown.render(md);
+
+        expect(rendered).toContain('<span class="katex-display">');
+        expect(rendered).toContain('display="block"');
+        expect(rendered).toContain('<mfrac>');
+      });
+
+      it('preserves subscripts and asterisks inside math without marked mangling them into <em>', () => {
+        const md = 'Compute $a_i + b_j * c_k$ in DP.';
+        const rendered = Markdown.render(md);
+
+        expect(rendered).toContain('<math');
+        expect(rendered).toContain('<msub>');
+        expect(rendered).not.toContain('<em>');
+      });
+
+      it('preserves escaped dollar signs (\\$) and non-math currency amounts', () => {
+        const md = 'It costs \\$5 and \\$10, or $5 and $10, or $5-$10.';
+        const rendered = Markdown.render(md);
+
+        expect(rendered).not.toContain('<math');
+        expect(rendered).toContain('$5');
+        expect(rendered).toContain('$10');
+      });
+
+      it('ignores $ delimiters inside inline code spans and fenced code blocks', () => {
+        const md = [
+          'Use `$PATH` or `a = $x + $y` in bash.',
+          '',
+          '```bash',
+          'PRICE="$100"',
+          'echo $O(n)$',
+          '```',
+          '',
+          '~~~js',
+          'const total = `$a + $b`;',
+          '~~~'
+        ].join('\n');
+        const rendered = Markdown.render(md);
+
+        expect(rendered).not.toContain('<math');
+        expect(rendered).toContain('<code>$PATH</code>');
+        expect(rendered).toContain('<code>a = $x + $y</code>');
+        expect(rendered).toContain('PRICE="$100"');
+        expect(rendered).toContain('echo $O(n)$');
+      });
+
+      it('handles malformed LaTeX gracefully without throwing', () => {
+        const unclosed = 'Broken fraction $\\frac{1}{$ here.';
+        const unknownCmd = 'Unknown macro $\\nonexistentcmd{x}$ here.';
+
+        const renderedUnclosed = Markdown.render(unclosed);
+        const renderedUnknown = Markdown.render(unknownCmd);
+
+        expect(renderedUnclosed).toContain('katex-error');
+        expect(renderedUnclosed).not.toContain('style=');
+        expect(renderedUnknown).toContain('<math');
+        expect(renderedUnknown).toContain('\\nonexistentcmd');
+      });
+
+      it('sanitizes XSS injection attempts inside math delimiters', () => {
+        const payloads = [
+          '$<img src=x onerror=alert(1)>$',
+          '$\\href{javascript:alert(1)}{click}$',
+          '$$<script>alert(1)</script>$$',
+          '$<svg onload=alert(1)>$'
+        ];
+
+        for (const payload of payloads) {
+          const rendered = Markdown.render(payload);
+          const container = document.createElement('div');
+          container.innerHTML = rendered;
+
+          expect(container.querySelector('script')).toBeNull();
+          expect(container.querySelector('img')).toBeNull();
+          expect(container.querySelector('svg')).toBeNull();
+          expect(container.querySelector('[onerror]')).toBeNull();
+          expect(container.querySelector('[onload]')).toBeNull();
+          expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+        }
+      });
+    });
   });
 });
 
