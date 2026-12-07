@@ -33,9 +33,9 @@ const OCCLUSION_SHADOW_STYLES = `
 .algo-occlusion-box {
     position: fixed;
     pointer-events: auto;
-    border-radius: 10px;
-    border: 1.5px solid rgba(255, 255, 255, 0.24);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.2);
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), 0 1px 3px rgba(0, 0, 0, 0.14);
     overflow: visible;
     cursor: grab;
     touch-action: none;
@@ -50,7 +50,7 @@ const OCCLUSION_SHADOW_STYLES = `
 .algo-occlusion-fill {
     position: absolute;
     inset: 0;
-    border-radius: 9px;
+    border-radius: 11px;
     pointer-events: none;
     transition: background-color 0.12s ease;
 }
@@ -60,14 +60,15 @@ const OCCLUSION_SHADOW_STYLES = `
     z-index: 2;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 7px;
+    gap: 5px;
+    padding: 4px 6px;
     margin: 6px;
-    border-radius: 8px;
-    background: rgba(15, 23, 42, 0.88);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    background: rgba(20, 22, 28, 0.86);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     color: #f8fafc;
     font-size: 11px;
     line-height: 1;
@@ -76,18 +77,27 @@ const OCCLUSION_SHADOW_STYLES = `
     flex-wrap: wrap;
 }
 
+.algo-occlusion-divider {
+    width: 1px;
+    height: 14px;
+    background: rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+}
+
 .algo-occlusion-drag-handle,
 .algo-occlusion-close-btn,
 .algo-occlusion-peek-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    min-inline-size: 24px;
+    min-block-size: 24px;
+    border: 1px solid transparent;
     background: rgba(255, 255, 255, 0.08);
     color: #f8fafc;
     border-radius: 6px;
     cursor: pointer;
-    padding: 4px 6px;
+    padding: 3px 7px;
     font-size: 11px;
     font-weight: 600;
     line-height: 1;
@@ -99,32 +109,39 @@ const OCCLUSION_SHADOW_STYLES = `
     touch-action: none;
     -webkit-user-select: none;
     user-select: none;
-    padding: 4px;
+    padding: 3px;
 }
 
 .algo-occlusion-drag-handle.dragging {
     cursor: grabbing;
 }
 
-.algo-occlusion-drag-handle:hover,
-.algo-occlusion-peek-btn:hover {
-    background: rgba(255, 255, 255, 0.18);
+@media (hover: hover) {
+    .algo-occlusion-drag-handle:hover,
+    .algo-occlusion-peek-btn:hover {
+        background: rgba(255, 255, 255, 0.18);
+    }
+
+    .algo-occlusion-close-btn:hover {
+        background: rgba(239, 68, 68, 0.32);
+        border-color: rgba(248, 113, 113, 0.6);
+    }
+
+    .algo-occlusion-swatch:hover {
+        transform: scale(1.12);
+    }
 }
 
+.algo-occlusion-peek-btn[aria-pressed="true"],
 .algo-occlusion-peek-btn.is-active {
-    background: rgba(56, 189, 248, 0.28);
-    border-color: rgba(56, 189, 248, 0.65);
-    color: #bae6fd;
+    background: rgba(168, 199, 250, 0.24);
+    border-color: rgba(168, 199, 250, 0.6);
+    color: #d3e3fd;
 }
 
 .algo-occlusion-close-btn {
-    padding: 4px;
+    padding: 3px;
     margin-left: auto;
-}
-
-.algo-occlusion-close-btn:hover {
-    background: rgba(239, 68, 68, 0.35);
-    border-color: rgba(248, 113, 113, 0.7);
 }
 
 .algo-occlusion-colors {
@@ -143,13 +160,9 @@ const OCCLUSION_SHADOW_STYLES = `
     transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
-.algo-occlusion-swatch:hover {
-    transform: scale(1.12);
-}
-
 .algo-occlusion-swatch.is-selected {
     border-color: #ffffff;
-    box-shadow: 0 0 0 1.5px #38bdf8;
+    box-shadow: 0 0 0 1.5px #a8c7fa;
 }
 
 .algo-occlusion-color-input {
@@ -190,8 +203,49 @@ const OCCLUSION_SHADOW_STYLES = `
 .algo-occlusion-swatch:focus-visible,
 .algo-occlusion-color-input:focus-visible,
 .algo-occlusion-opacity-slider:focus-visible {
-    outline: 2px solid #38bdf8;
+    outline: 2px solid #a8c7fa;
     outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+    .algo-occlusion-drag-handle,
+    .algo-occlusion-close-btn,
+    .algo-occlusion-peek-btn {
+        min-inline-size: 32px;
+        min-block-size: 32px;
+    }
+
+    .algo-occlusion-swatch {
+        width: 20px;
+        height: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .algo-occlusion-fill,
+    .algo-occlusion-drag-handle,
+    .algo-occlusion-close-btn,
+    .algo-occlusion-peek-btn,
+    .algo-occlusion-swatch {
+        transition: none !important;
+        transform: none !important;
+    }
+}
+
+@media (forced-colors: active) {
+    .algo-occlusion-box,
+    .algo-occlusion-toolbar,
+    .algo-occlusion-drag-handle,
+    .algo-occlusion-close-btn,
+    .algo-occlusion-peek-btn {
+        border-color: ButtonText;
+    }
+
+    .algo-occlusion-peek-btn[aria-pressed="true"],
+    .algo-occlusion-peek-btn.is-active {
+        background: Highlight;
+        color: HighlightText;
+    }
 }
 
 /* 8-way resize handles */

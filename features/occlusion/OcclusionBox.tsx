@@ -426,7 +426,7 @@ export function OcclusionBox({ settings, onCommit, onClose }: OcclusionBoxProps)
             />
 
             {/* Compact top toolbar */}
-            <div className="algo-occlusion-toolbar" role="toolbar" aria-label="Occlusion box controls">
+            <div className="algo-occlusion-toolbar" role="toolbar" {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)} aria-label="Occlusion box controls">
                 <button
                     type="button"
                     className={`algo-occlusion-drag-handle${isDragging ? ' dragging' : ''}`}
@@ -451,6 +451,8 @@ export function OcclusionBox({ settings, onCommit, onClose }: OcclusionBoxProps)
                         <circle cx="15" cy="18" r="2" />
                     </svg>
                 </button>
+
+                <span className="algo-occlusion-divider" role="separator" aria-orientation="vertical" />
 
                 <div className="algo-occlusion-colors" role="group" aria-label="Occlusion fill color">
                     {OCCLUSION_PRESET_COLORS.map((preset) => {
@@ -479,10 +481,13 @@ export function OcclusionBox({ settings, onCommit, onClose }: OcclusionBoxProps)
                     />
                 </div>
 
-                <div className="algo-occlusion-opacity-group">
+                <span className="algo-occlusion-divider" role="separator" aria-orientation="vertical" />
+
+                <div className="algo-occlusion-opacity-group" role="group" aria-label="Occlusion opacity controls">
                     <button
                         type="button"
                         className={`algo-occlusion-peek-btn${isPeekMode ? ' is-active' : ''}`}
+                        aria-pressed={isPeekMode}
                         aria-label={isPeekMode ? 'Set solid opacity (100%)' : 'Peek through occlusion (30%)'}
                         title={isPeekMode ? 'Switch to Solid (100%)' : 'Quick Peek (30%)'}
                         onClick={() => handleOpacityChange(isPeekMode ? 1 : 0.3)}

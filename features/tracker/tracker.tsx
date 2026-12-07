@@ -389,7 +389,7 @@ export const TrackerRatingBar: FunctionalComponent<TrackerRatingBarProps> = ({
     ];
 
     return (
-        <div class="fsrs-rating-buttons" id="fsrs-save-ratings" data-existing-id={existingId}>
+        <div class="fsrs-rating-buttons" id="fsrs-save-ratings" role="group" aria-label="Rate recall difficulty" data-existing-id={existingId}>
             {ratings.map(r => {
                 const isSelected = lastRating === r.rating;
                 const isSaved = savedRatingSuccess === r.rating;
@@ -1107,26 +1107,12 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
             <TrackerHeader problemTitle={problem?.title} onMinimize={onMinimize} onClose={onClose} />
             <div
                 id="fsrs-nav-bar"
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '6px 12px',
-                    background: 'rgba(0,0,0,0.25)',
-                    borderBottom: '1px solid rgba(255,255,255,0.08)',
-                    overflowX: 'auto'
-                }}
+                class="fsrs-nav-bar"
             />
             <div
                 id="fsrs-empty-url-hint"
-                style={{
-                    display: 'none',
-                    padding: '6px 12px',
-                    fontSize: '11px',
-                    color: 'var(--md-text-low, #888)',
-                    background: 'rgba(255,255,255,0.04)',
-                    borderBottom: '1px solid rgba(255,255,255,0.06)'
-                }}
+                class="fsrs-empty-url-hint"
+                style={{ display: 'none' }}
             >
                 No cards tracked for this problem yet. Add your initial approach notes below to start!
             </div>
@@ -1160,7 +1146,7 @@ export const TrackerOverlay: FunctionalComponent<TrackerOverlayProps> = ({
                         placeholder="How did you solve this pattern? Jot down your key insights..."
                         onInput={onSaveDraft}
                     />
-                    <div class="fsrs-approach-toolbar">
+                    <div class="fsrs-approach-toolbar" role="toolbar" {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)} aria-label="Approach actions">
                         <button
                             id="fsrs-insert-template-btn"
                             type="button"
@@ -2036,7 +2022,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 )}
                             </div>
                         ) : null}
-                        <div class="fsrs-approach-toolbar">
+                        <div class="fsrs-approach-toolbar" role="toolbar" {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)} aria-label="Approach actions">
                             <button
                                 id="fsrs-insert-template-btn"
                                 type="button"
