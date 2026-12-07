@@ -130,7 +130,7 @@ export function StudyPlanSetupPanel({
                 disabled={!showPreview}
                 onClick={onActivate}
             >
-                <svg className="svg-icon" viewBox="0 0 24 24" style={{ marginRight: '6px' }} aria-hidden="true">
+                <svg className="svg-icon activate-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                     <polyline points="22 4 12 14.01 9 11.01" />
                 </svg>
@@ -307,7 +307,7 @@ export function StudyPlanActivePanel({
                     className="btn btn-danger btn-secondary btn-block"
                     onClick={onDeactivate}
                 >
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ marginRight: '6px', width: '14px', height: '14px' }} aria-hidden="true">
+                    <svg className="svg-icon deactivate-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18" />
                         <line x1="6" y1="6" x2="18" y2="18" />
                     </svg>

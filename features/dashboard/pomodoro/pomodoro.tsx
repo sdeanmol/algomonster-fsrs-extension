@@ -639,7 +639,7 @@ export function PomodoroApp({ timer: initialTimer, showReflectionInitial = false
                     style={{ display: timer.state === 'running' ? 'none' : 'flex' }}
                     onClick={() => { timer.start(); setTick((t) => t + 1); }}
                 >
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '20px', height: '20px' }} aria-hidden="true">
+                    <svg className="svg-icon icon-20" viewBox="0 0 24 24" aria-hidden="true">
                         <polygon points="5 3 19 12 5 21 5 3" fill="currentColor" />
                     </svg>
                 </button>
@@ -651,7 +651,7 @@ export function PomodoroApp({ timer: initialTimer, showReflectionInitial = false
                     style={{ display: timer.state === 'running' ? 'flex' : 'none' }}
                     onClick={() => { timer.pause(); setTick((t) => t + 1); }}
                 >
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '20px', height: '20px' }} aria-hidden="true">
+                    <svg className="svg-icon icon-20" viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="6" y="4" width="4" height="16" fill="currentColor" />
                         <rect x="14" y="4" width="4" height="16" fill="currentColor" />
                     </svg>
@@ -663,7 +663,7 @@ export function PomodoroApp({ timer: initialTimer, showReflectionInitial = false
                     aria-label="Reset Timer"
                     onClick={() => { timer.reset(); setTick((t) => t + 1); }}
                 >
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '16px', height: '16px' }} aria-hidden="true">
+                    <svg className="svg-icon icon-16" viewBox="0 0 24 24" aria-hidden="true">
                         <polyline points="1 4 1 10 7 10" />
                         <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
                     </svg>
@@ -675,7 +675,7 @@ export function PomodoroApp({ timer: initialTimer, showReflectionInitial = false
                     aria-label="Skip to Next Phase"
                     onClick={() => { timer.skip(); setTick((t) => t + 1); }}
                 >
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '16px', height: '16px' }} aria-hidden="true">
+                    <svg className="svg-icon icon-16" viewBox="0 0 24 24" aria-hidden="true">
                         <polygon points="5 4 15 12 5 20 5 4" />
                         <line x1="19" y1="5" x2="19" y2="19" />
                     </svg>
@@ -721,7 +721,7 @@ export function PomodoroApp({ timer: initialTimer, showReflectionInitial = false
 
             <details className="settings-panel">
                 <summary className="settings-toggle">
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', marginRight: '6px' }} aria-hidden="true">
+                    <svg className="svg-icon icon-14-mr" viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="12" r="3" />
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                     </svg>
@@ -780,8 +780,7 @@ export function PomodoroApp({ timer: initialTimer, showReflectionInitial = false
                     </div>
                     <button
                         id="save-settings-btn"
-                        className="btn btn-primary btn-sm"
-                        style={{ marginTop: '12px' }}
+                        className="btn btn-primary btn-sm save-settings-btn"
                         onClick={() => {
                             const parsePositive = (raw: string, fallback: number) => {
                                 const parsed = parseInt(raw, 10);

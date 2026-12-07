@@ -411,6 +411,33 @@ h1 {
     }
 }
 
+.link-icon-sm {
+    width: 12px;
+    height: 12px;
+}
+
+.card-day-link .link-icon-sm {
+    margin-right: 4px;
+}
+
+.chart-bar-col.is-clickable {
+    cursor: pointer;
+}
+
+.chart-bar-col:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: var(--md-focus-ring-offset, 2px);
+}
+
+#history-chart-wrapper {
+    margin-bottom: var(--space-6, 24px);
+    display: block;
+}
+
+#history-chart-wrapper.is-hidden {
+    display: none;
+}
+
 /* R10.4 Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {

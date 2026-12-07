@@ -78,7 +78,7 @@ export function HeatmapStatsDashboard({ stats }: HeatmapStatsDashboardProps): VN
                 unit="days"
                 variant="streak"
                 iconSvg={
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: '#f0932b', width: '13px', height: '13px' }}>
+                    <svg className="svg-icon stat-icon-sm stat-icon-streak" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
                     </svg>
                 }
@@ -89,7 +89,7 @@ export function HeatmapStatsDashboard({ stats }: HeatmapStatsDashboardProps): VN
                 unit="days"
                 variant="longest"
                 iconSvg={
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-warning)', width: '13px', height: '13px' }}>
+                    <svg className="svg-icon stat-icon-sm stat-icon-longest" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
                         <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
                         <path d="M4 22h16" />
@@ -104,7 +104,7 @@ export function HeatmapStatsDashboard({ stats }: HeatmapStatsDashboardProps): VN
                 unit="days"
                 variant="active"
                 iconSvg={
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-primary)', width: '13px', height: '13px' }}>
+                    <svg className="svg-icon stat-icon-sm stat-icon-active" viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                         <line x1="16" y1="2" x2="16" y2="6" />
                         <line x1="8" y1="2" x2="8" y2="6" />
@@ -118,7 +118,7 @@ export function HeatmapStatsDashboard({ stats }: HeatmapStatsDashboardProps): VN
                 unit="reviews"
                 variant="max"
                 iconSvg={
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-success)', width: '13px', height: '13px' }}>
+                    <svg className="svg-icon stat-icon-sm stat-icon-max" viewBox="0 0 24 24" aria-hidden="true">
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                     </svg>
                 }

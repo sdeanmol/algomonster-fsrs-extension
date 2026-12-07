@@ -130,12 +130,23 @@ export function ForecastCalendarCell({
     title,
     onClick
 }: ForecastCalendarCellProps): VNode {
+    const isInteractive = count > 0;
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if (isInteractive && onClick && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            onClick();
+        }
+    };
+
     return (
         <div
-            className={`cal-cell ${isToday ? 'cal-today' : ''} cal-level-${level}`}
+            className={`cal-cell ${isToday ? 'cal-today' : ''} cal-level-${level}${isInteractive ? ' is-clickable' : ''}`}
             title={title}
-            onClick={count > 0 ? onClick : undefined}
-            style={{ cursor: count > 0 ? 'pointer' : 'default' }}
+            role={isInteractive ? 'button' : undefined}
+            tabIndex={isInteractive ? 0 : undefined}
+            aria-label={isInteractive ? title : undefined}
+            onClick={isInteractive ? onClick : undefined}
+            onKeyDown={isInteractive ? handleKeyDown : undefined}
         >
             <span className="cal-day">{dayNumber}</span>
             <span className="cal-count">{count > 0 ? count : ''}</span>
@@ -203,7 +214,7 @@ export function ForecastChart({ dataPoints, maxLimit, onBarClick }: ForecastChar
     const limit = Math.max(maxLimit, 1);
 
     return (
-        <div id="forecast-chart-wrapper" className="panel chart-panel" style={{ marginBottom: '24px', display: 'block' }}>
+        <div id="forecast-chart-wrapper" className="panel chart-panel">
             <h3 className="chart-title-label">Workload Forecast (Next 30 Days)</h3>
             <div className="chart-container-inner">
                 <div className="chart-viewport">
@@ -232,12 +243,23 @@ export function ForecastChart({ dataPoints, maxLimit, onBarClick }: ForecastChar
                                 ? dp.label
                                 : dp.index === 0 ? 'Today' : dp.index % 5 === 0 ? `+${dp.index}` : '';
 
+                            const isInteractive = dp.value > 0 || Boolean(dp.onClick);
+                            const handleKeyDown = (e: KeyboardEvent) => {
+                                if (isInteractive && (e.key === 'Enter' || e.key === ' ')) {
+                                    e.preventDefault();
+                                    handleClick();
+                                }
+                            };
+
                             return (
                                 <div
                                     key={dp.index}
-                                    className={`chart-bar-col ${dp.value > 0 ? 'has-value' : ''}`}
-                                    style={{ cursor: dp.value > 0 || dp.onClick ? 'pointer' : 'default' }}
+                                    className={`chart-bar-col ${dp.value > 0 ? 'has-value' : ''}${isInteractive ? ' is-clickable' : ''}`}
+                                    role={isInteractive ? 'button' : undefined}
+                                    tabIndex={isInteractive ? 0 : undefined}
+                                    aria-label={isInteractive ? `${dp.displayDate}: ${dp.value} card${dp.value !== 1 ? 's' : ''} due` : undefined}
                                     onClick={handleClick}
+                                    onKeyDown={isInteractive ? handleKeyDown : undefined}
                                 >
                                     <div
                                         className={`chart-bar ${levelClass}`}
@@ -432,7 +454,7 @@ export function ForecastApp({ initialCards, initialSettings }: ForecastAppProps)
                 </div>
                 <div className="header-actions">
                     <a href="../popup/popup.html" className="btn btn-secondary">
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ marginRight: '6px' }} aria-hidden="true">
+                        <svg className="svg-icon back-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <line x1="19" y1="12" x2="5" y2="12" />
                             <polyline points="12 19 5 12 12 5" />
                         </svg>
@@ -447,6 +469,12 @@ export function ForecastApp({ initialCards, initialSettings }: ForecastAppProps)
                 peakCount={summary.peakCount}
                 todayCount={summary.todayCount}
             />
+
+            {cards.length === 0 && (
+                <div className="forecast-empty-banner" role="status">
+                    No tracked cards yet. Track a problem on any supported coding platform to project your 30-day review workload.
+                </div>
+            )}
 
             {showCharts && (
                 <ForecastChart
