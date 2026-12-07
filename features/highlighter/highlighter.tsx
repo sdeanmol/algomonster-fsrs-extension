@@ -199,6 +199,13 @@ export function HighlighterSwatches({
     currentColor,
     onSelectColor
 }: HighlighterSwatchesProps): VNode {
+    const [showAllColors, setShowAllColors] = useState(false);
+    const maxInlineColors = 5;
+    const hasOverflow = paletteColors.length > maxInlineColors;
+    const visibleColors = hasOverflow && !showAllColors
+        ? paletteColors.slice(0, maxInlineColors)
+        : paletteColors;
+
     const handleSwatchKeyDown = (e: KeyboardEvent, color: string) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -216,7 +223,7 @@ export function HighlighterSwatches({
 
     return (
         <div className="algo-swatches-group" role="group" aria-label="Highlight colors">
-            {paletteColors.map((color) => {
+            {visibleColors.map((color) => {
                 const isActive = color === currentColor;
                 return (
                     <button
@@ -252,6 +259,33 @@ export function HighlighterSwatches({
                 }}
                 onKeyDown={(e) => handleSwatchKeyDown(e as unknown as KeyboardEvent, defaultHighlightColor)}
             />
+
+            {hasOverflow && (
+                <button
+                    type="button"
+                    className="algo-swatches-more-btn"
+                    aria-label={showAllColors ? 'Show fewer colors' : 'Show more colors'}
+                    aria-expanded={showAllColors ? 'true' : 'false'}
+                    title={showAllColors ? 'Fewer colors' : 'More colors'}
+                    onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        safeFlushSync(() => {
+                            setShowAllColors((prev) => !prev);
+                        });
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            safeFlushSync(() => {
+                                setShowAllColors((prev) => !prev);
+                            });
+                        }
+                    }}
+                >
+                    {showAllColors ? '−' : '+'}
+                </button>
+            )}
         </div>
     );
 }
@@ -488,16 +522,61 @@ export interface HighlighterTooltipViewProps {
 export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNode {
     const isVisible = props.visible !== false;
     const [notesOpen, setNotesOpen] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const [statusAnnouncement, setStatusAnnouncement] = useState('');
 
     useEffect(() => {
         if (!isVisible || !props.existingMarkId) {
             setNotesOpen(false);
+            setCopied(false);
         }
     }, [isVisible, props.existingMarkId]);
 
     const hasDrawer = Boolean(props.existingMarkId && notesOpen);
     const hasNoteContent = Boolean(props.mark?.note || props.mark?.category);
     const tooltipRef = useRef<HTMLDivElement>(null);
+
+    const handleCopyMarkText = async () => {
+        const text = props.mark?.text;
+        if (!text) return;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setCopied(true);
+                setStatusAnnouncement('Highlighted text copied');
+                setTimeout(() => setCopied(false), 1500);
+            }
+        } catch {
+            setStatusAnnouncement('Copy failed');
+        }
+    };
+
+    const handleBarKeyDown = (e: KeyboardEvent) => {
+        if (typeof HTMLElement !== 'undefined' && 'focusGroup' in HTMLElement.prototype) return;
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+        const bar = e.currentTarget as HTMLElement | null;
+        if (!bar) return;
+        const items: HTMLElement[] = [];
+        const collectFocusable = (node: Element) => {
+            for (const child of Array.from(node.children)) {
+                if ((child.tagName === 'BUTTON' || child.tagName === 'INPUT') && !child.hasAttribute('disabled')) {
+                    items.push(child as HTMLElement);
+                } else if (child.children.length > 0) {
+                    collectFocusable(child);
+                }
+            }
+        };
+        collectFocusable(bar);
+        const activeIdx = items.indexOf(document.activeElement as HTMLElement);
+        if (activeIdx === -1) return;
+        e.preventDefault();
+        let nextIdx = activeIdx;
+        if (e.key === 'ArrowRight') nextIdx = (activeIdx + 1) % items.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (activeIdx - 1 + items.length) % items.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = items.length - 1;
+        items[nextIdx]?.focus();
+    };
 
     useLayoutEffect(() => {
         if (!isVisible || !tooltipRef.current || !props.onClampPosition) return;
@@ -534,12 +613,13 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
             ref={tooltipRef}
             id="algo-highlight-tooltip"
             role="toolbar"
+            {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)}
             aria-label="Highlight actions"
             className={classNames}
             style={tooltipStyle}
             data-picker-open={props.pickerOpen ? 'true' : undefined}
         >
-            <div className="algo-tooltip-bar">
+            <div className="algo-tooltip-bar" onKeyDown={(e) => handleBarKeyDown(e as unknown as KeyboardEvent)}>
                 {!props.existingMarkId && (
                     <Fragment>
                         <HighlighterTypeSelector
@@ -569,6 +649,36 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
                 {props.existingMarkId && (
                     <Fragment>
                         <span className="algo-tooltip-divider" role="separator" aria-orientation="vertical" />
+                        {props.mark?.text && (
+                            <button
+                                type="button"
+                                className={`algo-tooltip-icon-btn algo-copy-btn${copied ? ' is-done' : ''}`}
+                                aria-label="Copy highlighted text"
+                                title={copied ? 'Copied' : 'Copy text'}
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    void handleCopyMarkText();
+                                }}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        void handleCopyMarkText();
+                                    }
+                                }}
+                            >
+                                {copied ? (
+                                    <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <polyline points="20 6 9 17 4 12" />
+                                    </svg>
+                                ) : (
+                                    <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                    </svg>
+                                )}
+                            </button>
+                        )}
                         <button
                             type="button"
                             className={`algo-tooltip-icon-btn algo-note-toggle-btn${notesOpen ? ' active' : ''}${hasNoteContent ? ' has-content' : ''}`}
@@ -612,6 +722,10 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
                     />
                 </div>
             )}
+
+            <span className="algo-visually-hidden" role="status" aria-live="polite">
+                {statusAnnouncement}
+            </span>
         </div>
     );
 }

@@ -43,6 +43,7 @@ export const NotificationToast: FunctionalComponent<NotificationToastProps> = ({
     const reviewSvg = h('svg', {
         class: 'svg-icon',
         viewBox: '0 0 24 24',
+        'aria-hidden': 'true',
         style: { stroke: 'var(--w-primary)', width: '16px', height: '16px' }
     }, [
         h('path', { d: 'M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-2.5 2.5C6 22 4 19.5 4 17c0-1.5 1-2.5 1-3.5 0-1-1-2-1-3.5 0-2.5 2-5 5.5-6z' }),
@@ -53,6 +54,7 @@ export const NotificationToast: FunctionalComponent<NotificationToastProps> = ({
     const alertSvg = h('svg', {
         class: 'svg-icon',
         viewBox: '0 0 24 24',
+        'aria-hidden': 'true',
         style: { stroke: 'var(--w-primary)', width: '16px', height: '16px' }
     }, [
         h('path', { d: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9' }),
@@ -134,43 +136,61 @@ export class Notifier {
             const notification = document.createElement('div');
             notification.id = 'algo-custom-notification-el';
             notification.className = 'algo-custom-notification';
-            notification.setAttribute('role', 'alert');
-            notification.setAttribute('aria-live', 'assertive');
+            notification.setAttribute('role', type === 'review' ? 'alert' : 'status');
+            notification.setAttribute('aria-live', type === 'review' ? 'assertive' : 'polite');
             
             const state = getAlgoRecallGlobal().state;
             if (state && state.currentTheme === 'light') {
                 notification.classList.add('light-theme');
             }
 
+            const cleanupDom = () => {
+                try {
+                    render(null, notification);
+                    notification.remove();
+                } catch (removeErr) {
+                    const errorMessage = removeErr instanceof Error ? removeErr.message : String(removeErr);
+                    Logger.debug('Notifier', `Ignore DOM removal error if element was already removed: ${errorMessage}`, { removeErr });
+                }
+            };
+
+            let autoDismissTimer: ReturnType<typeof setTimeout> | null = null;
+            let onEscapeKey: ((e: KeyboardEvent) => void) | null = null;
+
             // Helper to dismiss
             const dismissNotification = () => {
                 try {
+                    if (onEscapeKey) {
+                        document.removeEventListener('keydown', onEscapeKey);
+                        onEscapeKey = null;
+                    }
                     notification.classList.remove('show');
-                    notification.addEventListener('transitionend', () => {
-                        try {
-                            render(null, notification);
-                            notification.remove();
-                        } catch (removeErr) {
-                            const errorMessage = removeErr instanceof Error ? removeErr.message : String(removeErr);
-                            Logger.debug('Notifier', `Ignore DOM removal error if element was already removed: ${errorMessage}`, { removeErr });
-                        }
-                    }, { once: true });
+                    const prefersReducedMotion =
+                        typeof window !== 'undefined' &&
+                        typeof window.matchMedia === 'function' &&
+                        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    if (prefersReducedMotion) {
+                        cleanupDom();
+                        return;
+                    }
+                    notification.addEventListener('transitionend', cleanupDom, { once: true });
                 } catch (dismissErr) {
                     // Comment: Direct cleanup fallback if transition fails
                     const errorMessage = dismissErr instanceof Error ? dismissErr.message : String(dismissErr);
                     Logger.error('Notifier', `Error in dismissNotification helper: ${errorMessage}`, { dismissErr });
-                    try {
-                        render(null, notification);
-                        notification.remove();
-                    } catch (cleanupErr) {
-                        const cleanupMsg = cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr);
-                        Logger.debug('Notifier', `Ignore notification cleanup removal error: ${cleanupMsg}`, { cleanupErr });
-                    }
+                    cleanupDom();
                 }
             };
 
+            onEscapeKey = (e: KeyboardEvent) => {
+                if (e.key === 'Escape') {
+                    if (autoDismissTimer) clearTimeout(autoDismissTimer);
+                    dismissNotification();
+                }
+            };
+            document.addEventListener('keydown', onEscapeKey);
+
             // Auto-dismiss after 6 seconds for test notifications, or keep review sticky if required
-            let autoDismissTimer: ReturnType<typeof setTimeout> | null = null;
             if (type !== 'review') {
                 autoDismissTimer = setTimeout(dismissNotification, 6000);
             }
