@@ -105,13 +105,12 @@ export function ClozeRenderer({
                     return (
                         <span
                             key={idx}
-                            className="cloze-token cloze-masked"
+                            className="cloze-token cloze-masked cloze-token--interactive"
                             data-cloze-index={seg.clozeIndex}
                             data-cloze-state="masked"
                             role="button"
                             tabIndex={0}
                             title={onRevealClick ? 'Click to reveal' : 'Click to preview'}
-                            style={{ cursor: 'pointer' }}
                             aria-label={display.hint ? `Cloze hint: ${display.hint}` : 'Hidden cloze deletion'}
                             onClick={handleActivate}
                             onKeyDown={(e) => {
@@ -131,13 +130,12 @@ export function ClozeRenderer({
                     return (
                         <mark
                             key={idx}
-                            className="cloze-token cloze-revealed"
+                            className={`cloze-token cloze-revealed${canToggleBack ? ' cloze-token--interactive' : ''}`}
                             data-cloze-index={seg.clozeIndex}
                             data-cloze-state="revealed"
                             role={canToggleBack ? 'button' : undefined}
                             tabIndex={canToggleBack ? 0 : undefined}
                             title={canToggleBack ? 'Click to hide' : undefined}
-                            style={canToggleBack ? { cursor: 'pointer' } : undefined}
                             onClick={canToggleBack ? () => toggleLocalToken(idx) : undefined}
                             onKeyDown={canToggleBack ? (e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {

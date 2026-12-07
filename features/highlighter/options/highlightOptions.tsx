@@ -110,7 +110,7 @@ export function PaletteEditorSlots({
                             aria-label={`Remove color slot ${idx + 1}`}
                             onClick={() => onDeleteSlot(idx)}
                         >
-                            <svg className="svg-icon" style={{ width: '12px', height: '12px', stroke: 'currentColor' }} viewBox="0 0 24 24">
+                            <svg className="svg-icon slot-delete-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <polyline points="3 6 5 6 21 6" />
                                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                             </svg>
@@ -482,7 +482,7 @@ export function HighlightOptionsApp({ manager: initialManager }: HighlightOption
                             />
                         </div>
 
-                        <div className="settings-group" style={{ marginTop: '16px' }}>
+                        <div className="settings-group settings-group--spaced">
                             <label>Palette Colors (1 - 5 Slots)</label>
                             <div id="palette-slots-container" className="slots-list">
                                 <PaletteEditorSlots
@@ -504,8 +504,7 @@ export function HighlightOptionsApp({ manager: initialManager }: HighlightOption
                             </div>
                             <button
                                 id="add-slot-btn"
-                                className="btn btn-secondary btn-sm"
-                                style={{ marginTop: '8px', display: editorColors.length >= 5 ? 'none' : 'block' }}
+                                className={`btn btn-secondary btn-sm add-slot-btn${editorColors.length >= 5 ? ' is-hidden' : ''}`}
                                 onClick={handleAddSlot}
                             >
                                 <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -516,7 +515,7 @@ export function HighlightOptionsApp({ manager: initialManager }: HighlightOption
                             </button>
                         </div>
 
-                        <div className="action-buttons" style={{ marginTop: '20px' }}>
+                        <div className="action-buttons action-buttons--spaced">
                             <button
                                 id="save-palette-btn"
                                 className="btn btn-primary"

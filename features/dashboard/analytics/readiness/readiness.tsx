@@ -155,6 +155,7 @@ export const ReadinessTabComponent: FunctionalComponent<ReadinessTabProps> = ({
                                     key={days}
                                     class={`preset-chip ${daysAhead === days ? 'active' : ''}`}
                                     data-days={days}
+                                    aria-pressed={daysAhead === days}
                                     onClick={() => handleDaysUpdate(days)}
                                 >
                                     {days} Days

@@ -358,3 +358,71 @@ h1 {
         align-self: flex-start;
     }
 }
+
+.is-hidden {
+    display: none !important;
+}
+
+.color-filters-empty {
+    font-size: var(--text-sm);
+    color: var(--md-text-low);
+}
+
+.highlight-type-badge {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--md-text-low);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+}
+
+.highlight-type-icon {
+    width: 12px;
+    height: 12px;
+    margin-right: 4px;
+}
+
+.highlight-note-icon {
+    width: 11px;
+    height: 11px;
+    stroke: var(--md-text-low);
+}
+
+.highlight-favicon {
+    width: 14px;
+    height: 14px;
+    border-radius: 2px;
+    vertical-align: middle;
+    display: inline-block;
+}
+
+.highlight-link-icon {
+    width: 13px;
+    height: 13px;
+}
+
+.highlight-date-icon {
+    width: 13px;
+    height: 13px;
+    stroke: var(--md-text-low);
+}
+
+.highlight-action-icon {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+}
+
+.highlight-btn-icon {
+    width: 14px;
+    height: 14px;
+    margin-right: 4px;
+}
+
+.highlight-clear-icon {
+    width: 12px;
+    height: 12px;
+    margin-right: 4px;
+}

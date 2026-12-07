@@ -612,3 +612,33 @@ body {
         width: 100%;
     }
 }
+
+.is-hidden {
+    display: none !important;
+}
+
+.editor-preview.is-visible {
+    display: block;
+}
+
+.cognitive-field-label--flush {
+    margin-bottom: 0;
+}
+
+.editor-close-icon {
+    margin-right: 4px;
+    width: 12px;
+    height: 12px;
+}
+
+.editor-btn-icon-sm {
+    width: 13px;
+    height: 13px;
+    stroke: currentColor;
+}
+
+.editor-btn-icon-md {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+}

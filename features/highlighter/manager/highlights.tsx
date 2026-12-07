@@ -64,7 +64,7 @@ export function ColorFilterBubbles({
     onToggleColor
 }: ColorFilterBubblesProps): JSX.Element {
     if (colors.length === 0) {
-        return <span style={{ fontSize: '12px', color: '#666' }}>No colors</span>;
+        return <span className="color-filters-empty">No colors</span>;
     }
     return (
         <Fragment>
@@ -75,7 +75,17 @@ export function ColorFilterBubbles({
                         key={color}
                         className={`color-filter-bubble ${isActive ? 'active' : ''}`}
                         style={{ backgroundColor: color }}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isActive}
+                        aria-label={`Filter by color ${color}`}
                         onClick={() => onToggleColor(color)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onToggleColor(color);
+                            }
+                        }}
                     />
                 );
             })}
@@ -127,10 +137,10 @@ export function HighlightCardView({
     return (
         <div className="highlight-card" style={{ borderLeftColor: mark.color }}>
             <div className="highlight-content">
-                <div style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--md-text-low)', marginBottom: '6px', display: 'flex', alignItems: 'center' }}>
+                <div className="highlight-type-badge">
                     {markType === 'underline' ? (
                         <Fragment>
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px', marginRight: '4px' }}>
+                            <svg className="svg-icon highlight-type-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M6 3v7a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3" />
                                 <line x1="4" y1="21" x2="20" y2="21" />
                             </svg>
@@ -138,7 +148,7 @@ export function HighlightCardView({
                         </Fragment>
                     ) : (
                         <Fragment>
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px', marginRight: '4px' }}>
+                            <svg className="svg-icon highlight-type-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z" />
                                 <line x1="16" y1="8" x2="2" y2="22" />
                                 <line x1="17.5" y1="15" x2="9" y2="6.5" />
@@ -154,7 +164,7 @@ export function HighlightCardView({
                 />
                 {mark.note && (
                     <div className="highlight-note-preview">
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px', stroke: 'var(--md-text-low)' }}>
+                        <svg className="svg-icon highlight-note-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                         </svg>
@@ -167,12 +177,11 @@ export function HighlightCardView({
                             <img
                                 src={favIconUrl}
                                 className="highlight-favicon"
-                                style={{ width: '14px', height: '14px', borderRadius: '2px', verticalAlign: 'middle', display: 'inline-block' }}
                                 alt=""
                                 onError={() => setFaviconFailed(true)}
                             />
                         ) : (
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px' }}>
+                            <svg className="svg-icon highlight-link-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                             </svg>
@@ -180,7 +189,7 @@ export function HighlightCardView({
                         <span>{pageTitle}</span>
                     </a>
                     <span className="highlight-date">
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px', stroke: 'var(--md-text-low)' }}>
+                        <svg className="svg-icon highlight-date-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                             <line x1="16" y1="2" x2="16" y2="6" />
                             <line x1="8" y1="2" x2="8" y2="6" />
@@ -198,7 +207,7 @@ export function HighlightCardView({
                     aria-label="Copy text to clipboard"
                     onClick={() => onCopy(mark.text)}
                 >
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', stroke: 'currentColor' }}>
+                    <svg className="svg-icon highlight-action-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
                         <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
                     </svg>
@@ -210,7 +219,7 @@ export function HighlightCardView({
                     aria-label="Delete Highlight"
                     onClick={() => onDelete(markId)}
                 >
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', stroke: 'currentColor' }}>
+                    <svg className="svg-icon highlight-action-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <polyline points="3 6 5 6 21 6" />
                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                     </svg>
@@ -478,7 +487,7 @@ export function HighlightsManagerApp({ manager: initialManager }: HighlightsMana
                 </div>
                 <div className="header-actions">
                     <button id="export-highlights-btn" className="btn btn-secondary" onClick={handleExport}>
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', marginRight: '4px' }} aria-hidden="true">
+                        <svg className="svg-icon highlight-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                             <polyline points="17 21 17 13 7 13 7 21" />
                             <polyline points="7 3 7 8 15 8" />
@@ -600,11 +609,10 @@ export function HighlightsManagerApp({ manager: initialManager }: HighlightsMana
                     <div className="filter-group reset-group">
                         <button
                             id="clear-filters-btn"
-                            className="btn btn-text"
-                            style={{ display: isFilteredActive ? 'inline-block' : 'none' }}
+                            className={`btn btn-text${isFilteredActive ? '' : ' is-hidden'}`}
                             onClick={handleClearFilters}
                         >
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px', marginRight: '4px' }} aria-hidden="true">
+                            <svg className="svg-icon highlight-clear-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <line x1="18" y1="6" x2="6" y2="18" />
                                 <line x1="6" y1="6" x2="18" y2="18" />
                             </svg>

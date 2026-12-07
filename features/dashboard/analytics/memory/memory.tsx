@@ -33,25 +33,25 @@ export interface PersonalMemoryModelBannerProps {
 
 export const PersonalMemoryModelBanner: FunctionalComponent<PersonalMemoryModelBannerProps> = ({ isPersonalized, timestamp }) => {
     return (
-        <div class="memory-panel ana-panel-wide" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px' }}>
-            <div>
-                <h3 style={{ margin: '0 0 4px 0', fontSize: '14px' }}>Personal Memory Model</h3>
-                <p style={{ margin: 0, fontSize: '12px', color: 'var(--md-text-low)' }}>Uses your history to predict forgetting.</p>
+        <div class="memory-panel ana-panel-wide memory-model-banner">
+            <div class="memory-model-info">
+                <h3 class="memory-model-title">Personal Memory Model</h3>
+                <p class="memory-model-desc">Uses your history to predict forgetting.</p>
             </div>
-            <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
-                <div style={{ textAlign: 'right' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--md-text-low)', display: 'block', textTransform: 'uppercase' }}>Source</span>
+            <div class="memory-model-meta">
+                <div class="memory-model-stat">
+                    <span class="memory-model-stat-label">Source</span>
                     {isPersonalized ? (
-                        <span class="tag-badge" style={{ background: 'var(--md-primary-container)', color: 'var(--md-primary)' }}>Optimized</span>
+                        <span class="tag-badge tag-badge--optimized">Optimized</span>
                     ) : (
-                        <span class="tag-badge" style={{ background: 'var(--md-surface-variant)', color: 'var(--md-text-low)' }}>Default Weights</span>
+                        <span class="tag-badge tag-badge--default">Default Weights</span>
                     )}
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--md-text-low)', display: 'block', textTransform: 'uppercase' }}>Last Trained</span>
-                    <span style={{ fontSize: '14px', fontWeight: 600 }}>{timestamp}</span>
+                <div class="memory-model-stat">
+                    <span class="memory-model-stat-label">Last Trained</span>
+                    <span class="memory-model-stat-val">{timestamp}</span>
                 </div>
-                <a href="../../tracker/config/fsrsConfig.html" target="_blank" class="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '12px' }}>Configure</a>
+                <a href="../../tracker/config/fsrsConfig.html" target="_blank" class="btn btn-secondary memory-model-configure-btn">Configure</a>
             </div>
         </div>
     );
@@ -68,23 +68,22 @@ export const MemoryTabContent: FunctionalComponent = () => {
                         Multiple Retention Curves
                         <span class="help-icon" data-tooltip="Shows how your memory of a card decays over time. A flatter curve means better long-term memory.">?</span>
                     </span>
-                    <div class="memory-controls" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div id="tag-filter-wrapper" style={{ display: 'flex', alignItems: 'center' }}>
+                    <div class="memory-controls">
+                        <div id="tag-filter-wrapper" class="memory-tag-filter-wrap">
                             <input
                                 type="text"
                                 id="retention-tag-filter"
-                                class="modern-input"
+                                class="modern-input memory-tag-input"
                                 placeholder="Filter by tag..."
-                                style={{ width: '140px', padding: '6px 10px', fontSize: '13px', height: '32px', borderRadius: '6px', border: '1px solid var(--md-outline-variant)' }}
                             />
                         </div>
-                        <select id="retention-group-by" class="modern-select" style={{ height: '32px', padding: '0 28px 0 10px', fontSize: '13px', borderRadius: '6px' }}>
+                        <select id="retention-group-by" class="modern-select memory-group-select">
                             <option value="tag">By Tag</option>
                             <option value="deck">By Deck</option>
                             <option value="difficulty">By Difficulty</option>
                         </select>
-                        <label class="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer', margin: 0 }}>
-                            <input type="checkbox" id="toggle-confidence-bands" style={{ margin: 0, cursor: 'pointer' }} />
+                        <label class="checkbox-label memory-confidence-label">
+                            <input type="checkbox" id="toggle-confidence-bands" class="memory-confidence-checkbox" />
                             Show confidence band
                         </label>
                     </div>
@@ -181,7 +180,7 @@ export const MemoryTabComponent: FunctionalComponent<MemoryTabProps> = ({
     const retentionDrop = requestedRetention - actualRetention;
 
     let nextActionBanner = (
-        <div class="actionable-insight-banner success" style={{ marginBottom: 0 }}>
+        <div class="actionable-insight-banner success ana-banner-flush">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
             </svg>
@@ -194,7 +193,7 @@ export const MemoryTabComponent: FunctionalComponent<MemoryTabProps> = ({
 
     if (stats.due > 0) {
         nextActionBanner = (
-            <div class="actionable-insight-banner warning" style={{ marginBottom: 0 }}>
+            <div class="actionable-insight-banner warning ana-banner-flush">
                 <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                     <line x1="12" y1="9" x2="12" y2="13" />
@@ -208,7 +207,7 @@ export const MemoryTabComponent: FunctionalComponent<MemoryTabProps> = ({
         );
     } else if (retentionDrop > RETENTION_DROP_THRESHOLD && actualRetention > 0) {
         nextActionBanner = (
-            <div class="actionable-insight-banner warning" style={{ marginBottom: 0 }}>
+            <div class="actionable-insight-banner warning ana-banner-flush">
                 <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                     <line x1="12" y1="9" x2="12" y2="13" />
@@ -236,36 +235,40 @@ export const MemoryTabComponent: FunctionalComponent<MemoryTabProps> = ({
                             Multiple Retention Curves
                             <span class="help-icon" data-tooltip="Shows how your memory of a card decays over time. A flatter curve means better long-term memory.">?</span>
                         </span>
-                        <div class="memory-controls" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <div id="tag-filter-wrapper" style={{ display: groupBy === 'tag' ? 'flex' : 'none', alignItems: 'center' }}>
+                        <div class="memory-controls">
+                            <div
+                                id="tag-filter-wrapper"
+                                class="memory-tag-filter-wrap"
+                                style={{ display: groupBy === 'tag' ? 'flex' : 'none' }}
+                            >
                                 <input
                                     type="text"
                                     id="retention-tag-filter"
-                                    class="modern-input"
+                                    class="modern-input memory-tag-input"
                                     placeholder="Filter by tag..."
+                                    aria-label="Filter retention curves by tag"
                                     value={filterTag}
                                     onInput={(e) => handleFilterTagChange((e.target as HTMLInputElement).value)}
-                                    style={{ width: '140px', padding: '6px 10px', fontSize: '13px', height: '32px', borderRadius: '6px', border: '1px solid var(--md-outline-variant)' }}
                                 />
                             </div>
                             <select
                                 id="retention-group-by"
-                                class="modern-select"
+                                class="modern-select memory-group-select"
+                                aria-label="Group retention curves by"
                                 value={groupBy}
                                 onChange={(e) => handleGroupByChange((e.target as HTMLSelectElement).value)}
-                                style={{ height: '32px', padding: '0 28px 0 10px', fontSize: '13px', borderRadius: '6px' }}
                             >
                                 <option value="tag">By Tag</option>
                                 <option value="deck">By Deck</option>
                                 <option value="difficulty">By Difficulty</option>
                             </select>
-                            <label class="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer', margin: 0 }}>
+                            <label class="checkbox-label memory-confidence-label">
                                 <input
                                     type="checkbox"
                                     id="toggle-confidence-bands"
+                                    class="memory-confidence-checkbox"
                                     checked={showConfidence}
                                     onChange={(e) => handleConfidenceChange((e.target as HTMLInputElement).checked)}
-                                    style={{ margin: 0, cursor: 'pointer' }}
                                 />
                                 Show confidence band
                             </label>
@@ -392,7 +395,7 @@ export class MemoryTabClass {
             const retentionDrop = requestedRetention - actualRetention;
 
             let banner = (
-                <div class="actionable-insight-banner success" style={{ marginBottom: 0 }}>
+                <div class="actionable-insight-banner success ana-banner-flush">
                     <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="20 6 9 17 4 12" />
                     </svg>
@@ -405,7 +408,7 @@ export class MemoryTabClass {
 
             if (stats.due > 0) {
                 banner = (
-                    <div class="actionable-insight-banner warning" style={{ marginBottom: 0 }}>
+                    <div class="actionable-insight-banner warning ana-banner-flush">
                         <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                             <line x1="12" y1="9" x2="12" y2="13" />
@@ -419,7 +422,7 @@ export class MemoryTabClass {
                 );
             } else if (retentionDrop > RETENTION_DROP_THRESHOLD && actualRetention > 0) {
                 banner = (
-                    <div class="actionable-insight-banner warning" style={{ marginBottom: 0 }}>
+                    <div class="actionable-insight-banner warning ana-banner-flush">
                         <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                             <line x1="12" y1="9" x2="12" y2="13" />

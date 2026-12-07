@@ -1860,3 +1860,538 @@ html.light-theme .tag-badge.tag-color-6 {
     font-size: 12px;
     color: var(--md-text-med);
 }
+
+/* ==========================================================================
+   Declarative Component & Chart Utility Classes (Theme-Tokenized)
+   ========================================================================== */
+
+.ana-banner-flush {
+    margin-bottom: 0;
+}
+
+.ana-banner-spaced {
+    margin-top: var(--space-3);
+    margin-bottom: 0;
+}
+
+.ana-panel-header--flush {
+    margin-bottom: 0;
+}
+
+.ana-panel-wide--spaced {
+    margin-top: var(--space-6);
+}
+
+.ana-panel-title-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    stroke: currentColor;
+    fill: none;
+    vertical-align: middle;
+    stroke-width: 2;
+}
+
+.ana-panel-link {
+    color: var(--md-primary);
+    text-decoration: none;
+    font-size: var(--text-base);
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.ana-panel-link:hover {
+    opacity: 0.85;
+    text-decoration: underline;
+}
+
+.ana-link-icon {
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+}
+
+.ana-forecast-strip {
+    display: flex;
+    gap: var(--space-3);
+    overflow-x: auto;
+    padding: var(--space-2) 0;
+}
+
+.forecast-day-card,
+.clickable-tag {
+    cursor: pointer;
+}
+
+.kpi-trend--neutral {
+    color: var(--md-text-low);
+}
+
+.text-muted {
+    color: var(--md-text-low);
+}
+
+.btn-compact {
+    padding: 4px 10px;
+    font-size: var(--text-xs);
+    white-space: nowrap;
+}
+
+.ana-svg-chart {
+    width: 100%;
+    height: 100%;
+    min-height: 250px;
+}
+
+/* Progressive Disclosure for Methodology & Dense Lists */
+.ana-disclosure {
+    margin-top: var(--space-3);
+    border: var(--hairline);
+    border-radius: var(--radius-md);
+    background: var(--md-surface-2);
+    padding: var(--space-2) var(--space-3);
+}
+
+.ana-disclosure summary {
+    cursor: pointer;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--md-text-med);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    user-select: none;
+}
+
+.ana-disclosure summary::-webkit-details-marker {
+    display: none;
+}
+
+.ana-disclosure summary::before {
+    content: '▸';
+    font-size: 11px;
+    color: var(--md-text-low);
+    transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.ana-disclosure[open] summary::before {
+    transform: rotate(90deg);
+}
+
+.ana-disclosure-body {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: var(--hairline);
+    font-size: var(--text-sm);
+    color: var(--md-text-med);
+    line-height: var(--leading-normal);
+}
+
+.ana-show-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--space-3);
+}
+
+/* Memory Tab Controls & Model Banner */
+.memory-model-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-4);
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.memory-model-title {
+    margin: 0 0 4px 0;
+    font-size: var(--text-md);
+    color: var(--md-text-high);
+}
+
+.memory-model-desc {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--md-text-low);
+}
+
+.memory-model-meta {
+    display: flex;
+    gap: var(--space-6);
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.memory-model-stat {
+    text-align: right;
+}
+
+.memory-model-stat-label {
+    font-size: var(--text-xs);
+    color: var(--md-text-low);
+    display: block;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.memory-model-stat-val {
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--md-text-high);
+}
+
+.tag-badge--optimized {
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+}
+
+.tag-badge--default {
+    background: var(--md-surface-variant);
+    color: var(--md-text-low);
+}
+
+.memory-model-configure-btn {
+    padding: 6px 12px;
+    font-size: var(--text-sm);
+}
+
+.memory-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.memory-tag-filter-wrap {
+    display: flex;
+    align-items: center;
+}
+
+.memory-tag-filter-wrap--hidden {
+    display: none;
+}
+
+.memory-tag-input {
+    width: 140px;
+    padding: 6px 10px;
+    font-size: var(--text-base);
+    height: 32px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--md-border);
+    background: var(--md-surface-variant);
+    color: var(--md-text-high);
+}
+
+.memory-group-select {
+    height: 32px;
+    padding: 0 28px 0 10px;
+    font-size: var(--text-base);
+    border-radius: var(--radius-xs);
+}
+
+.memory-confidence-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-base);
+    cursor: pointer;
+    margin: 0;
+    color: var(--md-text-med);
+}
+
+.memory-confidence-checkbox {
+    margin: 0;
+    cursor: pointer;
+}
+
+/* Prediction Comparison Legend */
+.retention-legend-dot--predicted {
+    background: transparent;
+    border: 2px dashed var(--md-primary);
+}
+
+.retention-legend-dot--actual {
+    background: var(--md-danger);
+}
+
+.prediction-sample-info {
+    margin-left: 6px;
+    font-size: var(--text-xs);
+    color: var(--md-text-low);
+}
+
+/* Calibration Chart */
+.calibration-empty {
+    padding: var(--space-5);
+    text-align: center;
+}
+
+.calibration-empty-title {
+    margin: 0 0 6px 0;
+    font-weight: 600;
+    color: var(--md-text-high);
+}
+
+.calibration-empty-desc {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--md-text-low);
+}
+
+.calibration-container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.calibration-summary-row {
+    display: flex;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.calibration-kpi {
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--md-surface-variant);
+    border: var(--hairline);
+    min-width: 160px;
+}
+
+.calibration-kpi-label {
+    font-size: var(--text-xs);
+    color: var(--md-text-low);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.calibration-kpi-val {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--md-text-high);
+    font-variant-numeric: tabular-nums;
+}
+
+.calibration-kpi-val--danger {
+    color: var(--md-danger);
+}
+
+.calibration-kpi-sub {
+    font-size: var(--text-xs);
+    color: var(--md-text-low);
+}
+
+.calibration-svg {
+    width: 100%;
+    max-height: 220px;
+}
+
+.calibration-n-label {
+    font-size: 10px;
+    opacity: 0.75;
+}
+
+.calibration-topics-title {
+    margin: 0 0 8px 0;
+    font-size: var(--text-base);
+    color: var(--md-text-high);
+}
+
+.calibration-topics-empty {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--md-text-low);
+}
+
+.calibration-topics-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: var(--text-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--md-text-med);
+}
+
+/* Practice Patterns & Review Time Analytics (Insights) */
+.practice-patterns-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-3);
+}
+
+.practice-metric-card {
+    padding: 14px;
+    border-radius: var(--radius-sm);
+    background: var(--md-surface-variant);
+    border: var(--hairline);
+}
+
+.practice-metric-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.practice-metric-label {
+    font-size: var(--text-sm);
+    color: var(--md-text-low);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.practice-badge {
+    font-size: var(--text-xs);
+    padding: 2px 8px;
+}
+
+.practice-badge--good {
+    background: var(--md-success-container);
+    color: var(--md-on-success-container);
+}
+
+.practice-badge--bad {
+    background: var(--md-danger-container);
+    color: var(--md-on-danger-container);
+}
+
+.practice-badge--neutral {
+    background: var(--md-surface-2);
+    color: var(--md-text-low);
+}
+
+.practice-metric-value {
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    color: var(--md-text-high);
+    font-variant-numeric: tabular-nums;
+}
+
+.practice-metric-unit {
+    font-size: var(--text-base);
+    font-weight: 400;
+    color: var(--md-text-low);
+}
+
+.practice-metric-sub {
+    font-size: var(--text-sm);
+    color: var(--md-text-low);
+    margin-top: 4px;
+}
+
+.rta-chart-wrap {
+    display: flex;
+    height: 180px;
+    margin-top: var(--space-4);
+}
+
+.rta-y-axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-bottom: 28px;
+}
+
+.rta-y-labels {
+    height: 150px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: var(--text-sm);
+    color: var(--md-text-med);
+    text-align: right;
+    padding-right: 8px;
+    border-right: 1px solid var(--md-border);
+    width: 40px;
+    box-sizing: border-box;
+}
+
+.rta-y-label {
+    transform: translateY(-50%);
+}
+
+.rta-y-label--zero {
+    transform: translateY(-20%);
+}
+
+.rta-plot-area {
+    flex: 1;
+    position: relative;
+    height: 100%;
+}
+
+.rta-grid-lines {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 150px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.rta-grid-line {
+    border-top: 1px dashed var(--md-border);
+    opacity: 0.3;
+    width: 100%;
+}
+
+.rta-grid-line--base {
+    border-top: 1px solid var(--md-border);
+    opacity: 0.8;
+    width: 100%;
+}
+
+.rta-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    overflow: visible;
+}
+
+.rta-buckets-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 180px;
+    z-index: 2;
+}
+
+.rta-bucket-col {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    width: 25%;
+    margin-left: -12.5%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    cursor: pointer;
+}
+
+.rta-bucket-spacer {
+    flex: 1;
+    width: 100%;
+}
+
+.rta-bucket-label {
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--md-text-high);
+    margin-bottom: 5px;
+    white-space: nowrap;
+}

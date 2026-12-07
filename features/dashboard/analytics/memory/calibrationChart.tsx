@@ -183,11 +183,11 @@ export const CalibrationChart: FunctionalComponent<CalibrationChartProps> = ({ d
 
     if (stats.totalConfidenceReviews < CALIBRATION_MIN_REVIEWS) {
         return (
-            <div class="calibration-empty retention-empty" style={{ padding: '20px', textAlign: 'center' }}>
-                <p style={{ margin: '0 0 6px 0', fontWeight: 600 }}>
+            <div class="calibration-empty retention-empty">
+                <p class="calibration-empty-title">
                     Not enough pre-reveal confidence data yet ({stats.totalConfidenceReviews}/{CALIBRATION_MIN_REVIEWS} reviews)
                 </p>
-                <p style={{ margin: 0, fontSize: '12px', color: 'var(--md-text-low)' }}>
+                <p class="calibration-empty-desc">
                     Rate your confidence (Low / Medium / High) before revealing answers during review to measure metacognitive calibration.
                 </p>
             </div>
@@ -212,25 +212,25 @@ export const CalibrationChart: FunctionalComponent<CalibrationChartProps> = ({ d
         .join(' ');
 
     return (
-        <div class="calibration-container" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div class="calibration-summary-row" style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <div class="calibration-kpi" style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--md-surface-variant)', minWidth: '170px' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--md-text-low)', textTransform: 'uppercase' }}>Overconfidence Index</div>
-                    <div class="overconfidence-index-value" style={{ fontSize: '20px', fontWeight: 700, color: stats.overconfidenceIndex > 20 ? 'var(--md-danger)' : 'var(--md-text-high)' }}>
+        <div class="calibration-container">
+            <div class="calibration-summary-row">
+                <div class="calibration-kpi">
+                    <div class="calibration-kpi-label">Overconfidence Index</div>
+                    <div class={`overconfidence-index-value calibration-kpi-val ${stats.overconfidenceIndex > 20 ? 'calibration-kpi-val--danger' : ''}`}>
                         {stats.overconfidenceIndex}%
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--md-text-low)' }}>
+                    <div class="calibration-kpi-sub">
                         {stats.highConfidenceLapses}/{stats.highConfidenceTotal} High-confidence lapses
                     </div>
                 </div>
-                <div class="calibration-kpi" style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--md-surface-variant)', minWidth: '150px' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--md-text-low)', textTransform: 'uppercase' }}>Calibrated Reviews</div>
-                    <div style={{ fontSize: '20px', fontWeight: 700 }}>{stats.totalConfidenceReviews}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--md-text-low)' }}>With pre-reveal confidence</div>
+                <div class="calibration-kpi">
+                    <div class="calibration-kpi-label">Calibrated Reviews</div>
+                    <div class="calibration-kpi-val">{stats.totalConfidenceReviews}</div>
+                    <div class="calibration-kpi-sub">With pre-reveal confidence</div>
                 </div>
             </div>
 
-            <svg class="calibration-svg" viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', maxHeight: '220px' }}>
+            <svg class="calibration-svg" viewBox={`0 0 ${svgW} ${svgH}`}>
                 {[0, 0.5, 1.0].map(r => {
                     const y = yScale(r);
                     return (
@@ -248,7 +248,7 @@ export const CalibrationChart: FunctionalComponent<CalibrationChartProps> = ({ d
                     const yVal = yScale(b.actualRecall);
                     const barH = Math.max(0, yScale(0) - yVal);
                     const isOverconfident = b.total > 0 && b.actualRecall < b.expectedRecall - 0.1;
-                    const barColor = isOverconfident ? '#f28b82' : '#81c995';
+                    const barColor = isOverconfident ? 'var(--md-danger)' : 'var(--md-success)';
                     return (
                         <g key={b.level}>
                             <rect
@@ -269,7 +269,7 @@ export const CalibrationChart: FunctionalComponent<CalibrationChartProps> = ({ d
                             <text class="retention-axis-label" x={cx} y={svgH - 20} text-anchor="middle">
                                 {b.label} ({Math.round(b.expectedRecall * 100)}%)
                             </text>
-                            <text class="retention-axis-label" x={cx} y={svgH - 6} text-anchor="middle" style={{ fontSize: '10px', opacity: 0.75 }}>
+                            <text class="retention-axis-label calibration-n-label" x={cx} y={svgH - 6} text-anchor="middle">
                                 n={b.total}
                             </text>
                         </g>
@@ -278,7 +278,7 @@ export const CalibrationChart: FunctionalComponent<CalibrationChartProps> = ({ d
 
                 <polyline
                     points={diagPoints}
-                    stroke="#a8c7fa"
+                    stroke="var(--md-primary)"
                     stroke-dasharray="5,5"
                     stroke-width="2"
                     fill="none"
@@ -286,13 +286,13 @@ export const CalibrationChart: FunctionalComponent<CalibrationChartProps> = ({ d
             </svg>
 
             <div class="calibration-topics">
-                <h4 style={{ margin: '0 0 8px 0', fontSize: '13px' }}>Top Overconfident Topics</h4>
+                <h4 class="calibration-topics-title">Top Overconfident Topics</h4>
                 {stats.topOverconfidentTopics.length === 0 ? (
-                    <p style={{ margin: 0, fontSize: '12px', color: 'var(--md-text-low)' }}>
+                    <p class="calibration-topics-empty">
                         No overconfident topics detected — your confidence aligns well with recall!
                     </p>
                 ) : (
-                    <ul class="calibration-topics-list" style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <ul class="calibration-topics-list">
                         {stats.topOverconfidentTopics.map(t => (
                             <li key={t.tag}>
                                 <strong>{t.tag}</strong>: {Math.round(t.actualRecall * 100)}% actual vs {Math.round(t.expectedRecall * 100)}% expected

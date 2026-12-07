@@ -127,7 +127,7 @@ export const RetentionChartView: FunctionalComponent<RetentionChartViewProps> = 
 
     return (
         <Fragment>
-            <svg class="retention-curve-svg multi-line" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%', minHeight: '250px' }}>
+            <svg class="retention-curve-svg multi-line ana-svg-chart" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none">
                 {[0, 0.25, 0.5, 0.75, 1.0].map(r => {
                     const y = yScale(r);
                     return (

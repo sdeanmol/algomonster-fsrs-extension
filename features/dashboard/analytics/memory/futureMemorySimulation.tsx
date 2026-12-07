@@ -194,11 +194,11 @@ export const SimulationTab: FunctionalComponent<SimulationTabProps> = ({
                     <span class="target-ref-legend"><span class="legend-line"></span> 90% Target Retention Line</span>
                 </div>
                 <div class="ana-chart-area sim-svg-wrapper">
-                    <svg class="retention-curve-svg multi-line" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%', minHeight: '250px' }}>
+                    <svg class="retention-curve-svg multi-line ana-svg-chart" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none">
                         <defs>
                             <linearGradient id="simDecayGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stop-color="#a8c7fa" stop-opacity="0.25" />
-                                <stop offset="100%" stop-color="#a8c7fa" stop-opacity="0.0" />
+                                <stop offset="0%" stop-color="var(--md-primary)" stop-opacity="0.25" />
+                                <stop offset="100%" stop-color="var(--md-primary)" stop-opacity="0.0" />
                             </linearGradient>
                         </defs>
 
@@ -217,11 +217,11 @@ export const SimulationTab: FunctionalComponent<SimulationTabProps> = ({
                         <line class="retention-grid-line" x1="50" y1="210" x2="880" y2="210" />
                         <text class="retention-axis-label" x="40" y="214" text-anchor="end">0%</text>
 
-                        <line x1="50" y1="39" x2="880" y2="39" stroke="#81c995" stroke-width="1.5" stroke-dasharray="5 5" />
+                        <line x1="50" y1="39" x2="880" y2="39" stroke="var(--md-success)" stroke-width="1.5" stroke-dasharray="5 5" />
 
                         <path d={areaPathD} fill="url(#simDecayGrad)" />
-                        <path d={svgPathD} fill="none" stroke="#a8c7fa" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
-                        <circle cx={currentX} cy={currentY} r="6" fill="#a8c7fa" class="retention-dot" />
+                        <path d={svgPathD} fill="none" stroke="var(--md-primary)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+                        <circle cx={currentX} cy={currentY} r="6" fill="var(--md-primary)" class="retention-dot" />
 
                         <text class="retention-axis-label" x="50" y="240" text-anchor="middle">Now</text>
                         <text class="retention-axis-label" x="188" y="240" text-anchor="middle">30d</text>

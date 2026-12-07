@@ -30,9 +30,9 @@ export const LearningVelocityKpiCard: FunctionalComponent<LearningVelocityKpiCar
     unit,
     sparklineSvg,
     sparklinePoints,
-    sparklineColor = '#a8c7fa'
+    sparklineColor = 'var(--md-primary)'
 }) => {
-    let trendNode = <span class="kpi-trend" style="color:var(--md-text-low);">0%</span>;
+    let trendNode = <span class="kpi-trend kpi-trend--neutral">0%</span>;
     if (trendValue > 0) {
         trendNode = <span class="kpi-trend trend-up">▲ {trendValue}%</span>;
     } else if (trendValue < 0) {
@@ -83,7 +83,7 @@ export interface LearningVelocityPanelProps {
 export const LearningVelocityPanel: FunctionalComponent<LearningVelocityPanelProps> = ({ velocity }) => {
     return (
         <Fragment>
-            <div class="ana-panel-header" style="margin-bottom:0;">
+            <div class="ana-panel-header ana-panel-header--flush">
                 <span class="ana-panel-title">
                     Learning Velocity
                     <span class="help-icon" data-tooltip="How fast you are acquiring new knowledge and moving cards into long-term memory.">?</span>
@@ -97,7 +97,7 @@ export const LearningVelocityPanel: FunctionalComponent<LearningVelocityPanelPro
                     mainValue={velocity.newCardsPerDay}
                     unit="/day"
                     sparklinePoints={velocity.sparklineNew}
-                    sparklineColor="#a8c7fa"
+                    sparklineColor="var(--md-primary)"
                 />
                 <LearningVelocityKpiCard
                     title="Graduated/Week"
@@ -106,7 +106,7 @@ export const LearningVelocityPanel: FunctionalComponent<LearningVelocityPanelPro
                     mainValue={velocity.graduatedPerWeek}
                     unit="/week"
                     sparklinePoints={velocity.sparklineGrad}
-                    sparklineColor="#50e3c2"
+                    sparklineColor="var(--md-success)"
                 />
                 <LearningVelocityKpiCard
                     title="Total Reviews"
@@ -115,7 +115,7 @@ export const LearningVelocityPanel: FunctionalComponent<LearningVelocityPanelPro
                     mainValue={velocity.reviewsPerDay}
                     unit="/day"
                     sparklinePoints={velocity.sparklineRev}
-                    sparklineColor="#f5a623"
+                    sparklineColor="var(--md-warning)"
                 />
             </div>
         </Fragment>

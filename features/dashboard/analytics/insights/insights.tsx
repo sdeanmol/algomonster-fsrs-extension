@@ -25,7 +25,7 @@ export interface InsightsNextActionBannerProps {
 export const InsightsNextActionBanner: FunctionalComponent<InsightsNextActionBannerProps> = ({ type, bucketName }) => {
     if (type === 'empty') {
         return (
-            <div class="actionable-insight-banner warning" style={{ marginBottom: 0 }}>
+            <div class="actionable-insight-banner warning ana-banner-flush">
                 <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <polyline points="12 6 12 12 16 14" />
@@ -40,7 +40,7 @@ export const InsightsNextActionBanner: FunctionalComponent<InsightsNextActionBan
 
     if (type === 'optimize') {
         return (
-            <div class="actionable-insight-banner success" style={{ marginBottom: 0 }}>
+            <div class="actionable-insight-banner success ana-banner-flush">
                 <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <line x1="12" y1="8" x2="12" y2="12" />
@@ -55,7 +55,7 @@ export const InsightsNextActionBanner: FunctionalComponent<InsightsNextActionBan
     }
 
     return (
-        <div class="actionable-insight-banner success" style={{ marginBottom: 0 }}>
+        <div class="actionable-insight-banner success ana-banner-flush">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                 <polyline points="22 4 12 14.01 9 11.01" />
@@ -90,12 +90,12 @@ export const PracticePatternPanel: FunctionalComponent<PracticePatternPanelProps
                     ? 'Blocked Practice'
                     : 'Need More Data';
 
-    const interleavingBadgeStyle =
+    const interleavingBadgeClass =
         insights.interleavingStatus === 'high'
-            ? { background: 'rgba(129, 201, 149, 0.2)', color: 'var(--md-success)' }
+            ? 'practice-badge--good'
             : insights.interleavingStatus === 'low'
-                ? { background: 'rgba(242, 139, 130, 0.2)', color: 'var(--md-danger)' }
-                : { background: 'var(--md-surface-variant)', color: 'var(--md-text-low)' };
+                ? 'practice-badge--bad'
+                : 'practice-badge--neutral';
 
     const spacingLabel =
         insights.spacingStatus === 'healthy'
@@ -104,17 +104,17 @@ export const PracticePatternPanel: FunctionalComponent<PracticePatternPanelProps
                 ? 'Massed Practice Risk'
                 : 'Need More Data';
 
-    const spacingBadgeStyle =
+    const spacingBadgeClass =
         insights.spacingStatus === 'healthy'
-            ? { background: 'rgba(129, 201, 149, 0.2)', color: 'var(--md-success)' }
+            ? 'practice-badge--good'
             : insights.spacingStatus === 'massed'
-                ? { background: 'rgba(242, 139, 130, 0.2)', color: 'var(--md-danger)' }
-                : { background: 'var(--md-surface-variant)', color: 'var(--md-text-low)' };
+                ? 'practice-badge--bad'
+                : 'practice-badge--neutral';
 
     let patternBanner: h.JSX.Element | null = null;
     if (insights.interleavingStatus === 'low') {
         patternBanner = (
-            <div class="actionable-insight-banner warning" style={{ marginTop: '12px', marginBottom: 0 }}>
+            <div class="actionable-insight-banner warning ana-banner-spaced">
                 <div class="insight-content">
                     <h3>Practice Pattern Tip: Mix Up Your Topics</h3>
                     <p>
@@ -125,7 +125,7 @@ export const PracticePatternPanel: FunctionalComponent<PracticePatternPanelProps
         );
     } else if (insights.spacingStatus === 'massed') {
         patternBanner = (
-            <div class="actionable-insight-banner warning" style={{ marginTop: '12px', marginBottom: 0 }}>
+            <div class="actionable-insight-banner warning ana-banner-spaced">
                 <div class="insight-content">
                     <h3>Practice Pattern Tip: Space Out Repeat Reviews</h3>
                     <p>
@@ -136,7 +136,7 @@ export const PracticePatternPanel: FunctionalComponent<PracticePatternPanelProps
         );
     } else if (insights.interleavingStatus === 'high' && insights.spacingStatus === 'healthy') {
         patternBanner = (
-            <div class="actionable-insight-banner success" style={{ marginTop: '12px', marginBottom: 0 }}>
+            <div class="actionable-insight-banner success ana-banner-spaced">
                 <div class="insight-content">
                     <h3>Strong Learning Habits</h3>
                     <p>
@@ -156,27 +156,27 @@ export const PracticePatternPanel: FunctionalComponent<PracticePatternPanelProps
                 </span>
                 <span class="ana-panel-hint">How do you study?</span>
             </div>
-            <div class="practice-patterns-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-                <div class="practice-metric-card" style={{ padding: '14px', borderRadius: '8px', background: 'var(--md-surface-variant)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--md-text-low)', textTransform: 'uppercase' }}>Interleaving Index</span>
-                        <span class="tag-badge" style={{ ...interleavingBadgeStyle, fontSize: '11px', padding: '2px 8px' }}>{interleavingLabel}</span>
+            <div class="practice-patterns-grid">
+                <div class="practice-metric-card">
+                    <div class="practice-metric-header">
+                        <span class="practice-metric-label">Interleaving Index</span>
+                        <span class={`tag-badge practice-badge ${interleavingBadgeClass}`}>{interleavingLabel}</span>
                     </div>
-                    <div class="interleaving-index-value" style={{ fontSize: '24px', fontWeight: 700 }}>{insights.interleavingIndex}%</div>
-                    <div style={{ fontSize: '12px', color: 'var(--md-text-low)', marginTop: '4px' }}>
+                    <div class="interleaving-index-value practice-metric-value">{insights.interleavingIndex}%</div>
+                    <div class="practice-metric-sub">
                         Topic switches across {insights.transitionCount} review transitions
                     </div>
                 </div>
 
-                <div class="practice-metric-card" style={{ padding: '14px', borderRadius: '8px', background: 'var(--md-surface-variant)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--md-text-low)', textTransform: 'uppercase' }}>Spacing Gap</span>
-                        <span class="tag-badge" style={{ ...spacingBadgeStyle, fontSize: '11px', padding: '2px 8px' }}>{spacingLabel}</span>
+                <div class="practice-metric-card">
+                    <div class="practice-metric-header">
+                        <span class="practice-metric-label">Spacing Gap</span>
+                        <span class={`tag-badge practice-badge ${spacingBadgeClass}`}>{spacingLabel}</span>
                     </div>
-                    <div class="spacing-median-value" style={{ fontSize: '24px', fontWeight: 700 }}>
-                        {formatSpacingGap(insights.medianSpacingHours)} <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--md-text-low)' }}>median</span>
+                    <div class="spacing-median-value practice-metric-value">
+                        {formatSpacingGap(insights.medianSpacingHours)} <span class="practice-metric-unit">median</span>
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--md-text-low)', marginTop: '4px' }}>
+                    <div class="practice-metric-sub">
                         Avg {formatSpacingGap(insights.avgSpacingHours)} across {insights.spacingSampleCount} repeat intervals
                     </div>
                 </div>

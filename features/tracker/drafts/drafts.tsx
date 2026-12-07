@@ -626,8 +626,7 @@ export function DraftsApp(): JSX.Element {
                         <button
                             id="clear-filters-btn"
                             type="button"
-                            className="btn btn-text"
-                            style={{ display: isFilterActive ? 'inline-flex' : 'none' }}
+                            className={`btn btn-text${isFilterActive ? '' : ' is-hidden'}`}
                             onClick={handleClearFilters}
                         >
                             Clear Filters
