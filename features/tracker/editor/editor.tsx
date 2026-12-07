@@ -477,7 +477,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                     </select>
                 </div>
 
-                <details className="cognitive-disclosure" open>
+                <details className="cognitive-disclosure">
                     <summary className="cognitive-disclosure-summary">
                         <span>Cognitive &amp; Recall Cues</span>
                         <span className="cognitive-disclosure-chevron" aria-hidden="true">▸</span>

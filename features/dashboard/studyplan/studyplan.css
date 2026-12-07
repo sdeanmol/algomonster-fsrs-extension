@@ -516,7 +516,7 @@ tr.past-row td {
 }
 
 :root.light-theme .prereq-warning {
-    color: #b06000;
+    color: var(--md-on-warning-container);
 }
 
 .topic-tag-toggle-btn:focus-visible {

@@ -23,7 +23,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     padding-bottom: 20px;
     margin-bottom: 32px;
     flex-wrap: wrap;
@@ -334,10 +334,10 @@ h1 {
 .chart-bar {
     width: 100%;
     max-width: 32px;
-    background: linear-gradient(to top, var(--md-primary), #3498db);
-    border-radius: 4px 4px 0 0;
+    background: linear-gradient(to top, var(--md-primary), color-mix(in srgb, var(--md-primary) 75%, var(--md-primary-container)));
+    border-radius: var(--radius-xs, 6px) var(--radius-xs, 6px) 0 0;
     position: relative;
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), filter 0.2s;
+    transition: transform var(--motion-fast, 150ms) var(--ease-standard, cubic-bezier(0.4, 0, 0.2, 1)), filter var(--motion-fast, 150ms);
 }
 
 .chart-bar.zero-bar {
@@ -347,7 +347,7 @@ h1 {
 
 .chart-bar-col.has-value:hover .chart-bar {
     transform: scaleY(1.03);
-    filter: brightness(1.15) drop-shadow(0 0 8px rgba(52, 152, 219, 0.3));
+    filter: brightness(1.1) drop-shadow(0 0 8px var(--md-focus-ring));
 }
 
 .chart-bar-label {

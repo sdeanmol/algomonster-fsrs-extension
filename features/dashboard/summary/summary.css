@@ -161,23 +161,23 @@ body {
     height: 22px;
 }
 
-.kpi-icon-wrapper.blue { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
-.kpi-icon-wrapper.blue svg { stroke: #38bdf8; }
-:root.light-theme .kpi-icon-wrapper.blue { background: rgba(2, 132, 199, 0.1); color: #0284c7; }
-:root.light-theme .kpi-icon-wrapper.blue svg { stroke: #0284c7; }
+.kpi-icon-wrapper.blue { background: var(--md-primary-container); color: var(--md-primary); }
+.kpi-icon-wrapper.blue svg { stroke: var(--md-primary); }
+:root.light-theme .kpi-icon-wrapper.blue { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+:root.light-theme .kpi-icon-wrapper.blue svg { stroke: var(--md-on-primary-container); }
 
 .kpi-icon-wrapper.green { background: var(--md-success-container); color: var(--md-success); }
 .kpi-icon-wrapper.green svg { stroke: var(--md-success); }
 
-.kpi-icon-wrapper.purple { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
-.kpi-icon-wrapper.purple svg { stroke: #c084fc; }
-:root.light-theme .kpi-icon-wrapper.purple { background: rgba(124, 58, 237, 0.1); color: #7c3aed; }
-:root.light-theme .kpi-icon-wrapper.purple svg { stroke: #7c3aed; }
+.kpi-icon-wrapper.purple { background: color-mix(in srgb, var(--md-primary) 14%, var(--md-surface)); color: var(--md-primary); }
+.kpi-icon-wrapper.purple svg { stroke: var(--md-primary); }
+:root.light-theme .kpi-icon-wrapper.purple { background: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface)); color: var(--md-primary); }
+:root.light-theme .kpi-icon-wrapper.purple svg { stroke: var(--md-primary); }
 
 .kpi-icon-wrapper.orange { background: var(--md-warning-container); color: var(--md-warning); }
 .kpi-icon-wrapper.orange svg { stroke: var(--md-warning); }
-:root.light-theme .kpi-icon-wrapper.orange { color: #b06000; }
-:root.light-theme .kpi-icon-wrapper.orange svg { stroke: #b06000; }
+:root.light-theme .kpi-icon-wrapper.orange { color: var(--md-on-warning-container); }
+:root.light-theme .kpi-icon-wrapper.orange svg { stroke: var(--md-on-warning-container); }
 
 .kpi-details {
     display: flex;
@@ -360,9 +360,9 @@ body {
 .chart-bar {
     width: 100%;
     max-width: 24px;
-    background: linear-gradient(180deg, var(--md-primary) 0%, #1a73e8 100%);
-    border-radius: 4px 4px 0 0;
-    transition: height 0.3s ease;
+    background: linear-gradient(180deg, var(--md-primary) 0%, color-mix(in srgb, var(--md-primary) 75%, var(--md-primary-container)) 100%);
+    border-radius: var(--radius-xs, 6px) var(--radius-xs, 6px) 0 0;
+    transition: height var(--motion-standard, 220ms) var(--ease-standard, ease);
     min-height: 4px;
 }
 

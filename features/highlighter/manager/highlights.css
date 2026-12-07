@@ -30,7 +30,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     padding-bottom: 20px;
     margin-bottom: 24px;
     flex-wrap: wrap;
@@ -87,7 +87,7 @@ h1 {
 /* Search and Filters Panel */
 .filters-panel {
     background-color: var(--md-surface);
-    border: 1px solid var(--md-border);
+    border: var(--hairline, 1px solid var(--md-border-subtle));
     border-radius: var(--radius-lg, 16px);
     padding: 20px;
     margin-bottom: 24px;
@@ -120,14 +120,15 @@ h1 {
 .select-field {
     background-color: var(--md-surface-variant);
     color: var(--md-text-high);
-    border: 1px solid var(--md-border);
+    border: var(--hairline, 1px solid var(--md-border-subtle));
     cursor: pointer;
     padding: 8px 12px;
+    min-height: var(--control-height-md, 36px);
     border-radius: var(--radius-sm, 8px);
-    font-size: 13px;
+    font-size: var(--text-sm, 13px);
     width: 180px;
     outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--motion-fast, 150ms) var(--ease-standard, ease), box-shadow var(--motion-fast, 150ms) var(--ease-standard, ease);
 }
 
 .select-field:focus-visible {
