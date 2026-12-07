@@ -19,7 +19,7 @@ import './utils';
 import '../features/highlighter/highlighter';
 import './notifications';
 import '../features/tracker/tracker';
-import { Card, StorageData, ExtensionMessage, MessageResponse, MessageType, FSRSParameters, HighlightMark, BookmarkItem, TagEntry } from '../types/domain';
+import { Card, StorageData, ExtensionMessage, MessageResponse, MessageType, FSRSParameters, HighlightMark, BookmarkItem, TagEntry, ExtensionSettings } from '../types/domain';
 import { AlgoRecallState, getAlgoRecallGlobal } from './state';
 import { Utils } from './utils';
 import { Notifier } from './notifications';
@@ -562,6 +562,7 @@ export class AlgoRecallOrchestrator {
                     } else {
                         this.state.extensionSettings = { ...this.state.extensionSettings, ...changes.extensionSettings.newValue };
                     }
+                    (this.tracker as { syncExtensionSettings?: (s: ExtensionSettings) => void })?.syncExtensionSettings?.(this.state.extensionSettings);
                     const launcher = document.getElementById('algo-fsrs-launcher') as HTMLElement | null;
                     const container = document.getElementById('algo-fsrs-container') as HTMLElement | null;
                     if (launcher) {
