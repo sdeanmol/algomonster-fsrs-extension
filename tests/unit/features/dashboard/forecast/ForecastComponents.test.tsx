@@ -203,6 +203,12 @@ describe('Forecast Preact Components', () => {
             expect(() => render(<ForecastApp />, container)).not.toThrow();
             (chrome.runtime as any).lastError = prevLastError;
         });
+
+        it('does not render Back to Dashboard link', () => {
+            render(<ForecastApp />, container);
+            expect(container.querySelector('a[href="../popup/popup.html"]')).toBeNull();
+            expect(container.textContent).not.toContain('Back to Dashboard');
+        });
     });
 });
 

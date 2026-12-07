@@ -110,15 +110,6 @@ body {
     box-shadow: var(--shadow-1);
 }
 
-.nav-back-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    text-decoration: none;
-    font-size: 0.85rem;
-    font-weight: 600;
-}
-
 /* KPI Hero Cards Grid */
 .kpi-grid {
     display: grid;

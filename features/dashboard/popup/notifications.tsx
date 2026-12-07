@@ -471,7 +471,12 @@ export function NotificationsApp({
                             const val = (e.target as HTMLInputElement).checked;
                             saveChanges({ weeklySummaryEnabled: val });
                             if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-                                chrome.runtime.sendMessage({ action: 'toggle_weekly_summary', enabled: val });
+                                chrome.runtime.sendMessage({ action: 'toggle_weekly_summary', enabled: val }, () => {
+                                    const lastError = chrome.runtime?.lastError;
+                                    if (lastError) {
+                                        Logger.warn('NotificationsComponent', `Error toggling weekly summary: ${lastError.message}`);
+                                    }
+                                });
                             }
                         }}
                     />

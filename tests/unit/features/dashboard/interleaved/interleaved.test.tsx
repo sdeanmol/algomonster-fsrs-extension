@@ -184,4 +184,83 @@ describe('InterleavedQueueApp', () => {
         const updatedBadges = Array.from(container.querySelectorAll('.iq-options-badge')).map(b => b.textContent);
         expect(updatedBadges).toEqual(['Recall Gate', 'Interleaved']);
     });
+
+    it('filters subjects/tags via #iq-options-search without hiding session option checkboxes', async () => {
+        const cards = [
+            makeCard({ id: 'c1', problemTitle: 'Two Sum', tags: ['t1'], due: Date.now() - 1000 }),
+            makeCard({ id: 'c2', problemTitle: 'Course Schedule', tags: ['t2'], due: Date.now() - 2000 })
+        ];
+        setupStorage(cards);
+
+        flushSync(() => {
+            render(<InterleavedQueueApp />, container);
+        });
+        await flushEffects();
+
+        const optionsSearch = container.querySelector('#iq-options-search') as HTMLInputElement;
+        expect(optionsSearch).toBeTruthy();
+
+        // Filter matching a subject/tag keeps all 3 checkboxes visible
+        flushSync(() => {
+            optionsSearch.value = 'Graphs';
+            optionsSearch.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(container.querySelector('#iq-toggle-blind')).toBeTruthy();
+        expect(container.querySelector('#iq-toggle-recall-gate')).toBeTruthy();
+        expect(container.querySelector('#iq-toggle-interleave')).toBeTruthy();
+        expect(container.querySelector('#iq-options-empty')).toBeNull();
+        expect(container.querySelector('button[data-pattern="t2"]')).toBeTruthy();
+        expect(container.querySelector('button[data-pattern="t1"]')).toBeNull();
+
+        // Filter matching nothing shows #iq-pattern-empty while keeping all 3 checkboxes visible
+        flushSync(() => {
+            optionsSearch.value = 'zzzz-nomatch';
+            optionsSearch.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(container.querySelector('#iq-toggle-blind')).toBeTruthy();
+        expect(container.querySelector('#iq-toggle-recall-gate')).toBeTruthy();
+        expect(container.querySelector('#iq-toggle-interleave')).toBeTruthy();
+        expect(container.querySelector('#iq-options-empty')).toBeNull();
+        expect(container.querySelector('#iq-pattern-empty')).toBeTruthy();
+    });
+
+    it('filters queue cards by title and tag via #iq-queue-search with empty state', async () => {
+        const cards = [
+            makeCard({ id: 'c1', problemTitle: 'Two Sum', tags: ['t1'], due: Date.now() - 3000 }),
+            makeCard({ id: 'c2', problemTitle: 'Course Schedule', tags: ['t2'], due: Date.now() - 2000 })
+        ];
+        setupStorage(cards);
+
+        flushSync(() => {
+            render(<InterleavedQueueApp />, container);
+        });
+        await flushEffects();
+
+        const queueSearch = container.querySelector('#iq-queue-search') as HTMLInputElement;
+        expect(queueSearch).toBeTruthy();
+
+        // Filter by title
+        flushSync(() => {
+            queueSearch.value = 'Course';
+            queueSearch.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(container.querySelectorAll('.iq-queue-item')).toHaveLength(1);
+        expect(container.querySelector('.iq-queue-item-title')?.textContent).toContain('Course Schedule');
+
+        // Filter by tag name (hydrated from tagRegistry)
+        flushSync(() => {
+            queueSearch.value = 'Arrays';
+            queueSearch.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(container.querySelectorAll('.iq-queue-item')).toHaveLength(1);
+        expect(container.querySelector('.iq-queue-item-title')?.textContent).toContain('Two Sum');
+
+        // Empty state when no cards match
+        flushSync(() => {
+            queueSearch.value = 'nonexistent-problem';
+            queueSearch.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(container.querySelectorAll('.iq-queue-item')).toHaveLength(0);
+        expect(container.querySelector('#iq-queue-search-empty')?.textContent).toContain('No matching cards in queue.');
+    });
 });

@@ -452,15 +452,6 @@ export function ForecastApp({ initialCards, initialSettings }: ForecastAppProps)
                     </h1>
                     <p className="subtitle" id="forecast-subtitle">{`${cards.length} total cards · Next 30 days starting ${startStr}`}</p>
                 </div>
-                <div className="header-actions">
-                    <a href="../popup/popup.html" className="btn btn-secondary">
-                        <svg className="svg-icon back-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <line x1="19" y1="12" x2="5" y2="12" />
-                            <polyline points="12 19 5 12 12 5" />
-                        </svg>
-                        Back to Dashboard
-                    </a>
-                </div>
             </div>
 
             <ForecastSummaryCards

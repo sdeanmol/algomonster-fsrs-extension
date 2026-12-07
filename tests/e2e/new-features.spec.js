@@ -667,4 +667,198 @@ test.describe('New Features E2E Suite', () => {
     expect(errors).toEqual([]);
     await context.close();
   });
+
+  // =========================================================================
+  // 4. Interleaved, Analytics Search & Scroll, and Forecast/Summary Header
+  // =========================================================================
+
+  test('Interleaved Page: Session options search & Queue cards search filter items and show empty states', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = attachErrorCollector(page);
+
+    const dueCards = [
+      {
+        ...reviewCard,
+        id: 'iq-1',
+        problemTitle: 'Two Sum',
+        tags: ['Array', 'Hash Table'],
+        due: Date.now() - MS_PER_DAY
+      },
+      {
+        ...futureCard,
+        id: 'iq-2',
+        problemTitle: 'Coin Change',
+        tags: ['Dynamic Programming'],
+        due: Date.now() - MS_PER_DAY
+      }
+    ];
+
+    await page.addInitScript(injectChromePolyfill, { fsrsCards: dueCards });
+    await page.goto(buildFileUrl('features/dashboard/interleaved/interleaved.html'));
+
+    // Expand Session Options disclosure if collapsed
+    const optionsDisclosure = page.locator('.iq-options-disclosure');
+    await expect(optionsDisclosure).toBeVisible();
+    const isOpen = await optionsDisclosure.evaluate((el) => el.hasAttribute('open'));
+    if (!isOpen) {
+      await optionsDisclosure.locator('summary').click();
+    }
+
+    const optionsSearch = page.locator('#iq-options-search');
+    await expect(optionsSearch).toBeVisible();
+    const chipsStrip = page.locator('#iq-pattern-chips');
+    const chipsHeightBefore = (await chipsStrip.boundingBox()).height;
+
+    await optionsSearch.fill('Dynamic Programming');
+    await expect(chipsStrip).toContainText('Dynamic Programming');
+    expect(Math.abs((await chipsStrip.boundingBox()).height - chipsHeightBefore)).toBeLessThanOrEqual(2);
+
+    await optionsSearch.fill('__no_such_option_xyz__');
+    await expect(page.locator('#iq-toggle-blind')).toBeVisible();
+    await expect(page.locator('#iq-toggle-recall-gate')).toBeVisible();
+    await expect(page.locator('#iq-toggle-interleave')).toBeVisible();
+    await expect(page.locator('#iq-pattern-empty')).toBeVisible();
+    expect(Math.abs((await chipsStrip.boundingBox()).height - chipsHeightBefore)).toBeLessThanOrEqual(2);
+    await optionsSearch.fill('');
+
+    // Queue cards search
+    const queueSearch = page.locator('#iq-queue-search');
+    await expect(queueSearch).toBeVisible();
+    await queueSearch.fill('Coin Change');
+    await expect(page.locator('.iq-queue-pane')).toContainText('Coin Change');
+    await expect(page.locator('.iq-queue-pane')).not.toContainText('Two Sum');
+
+    await queueSearch.fill('__no_such_card_xyz__');
+    await expect(page.locator('#iq-queue-search-empty')).toBeVisible();
+
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
+  test('Analytics Tabs: Performance, Tags, and Readiness render search boxes and vertical scroll containers', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = attachErrorCollector(page);
+
+    const now = Date.now();
+    const analyticsCards = [
+      {
+        ...reviewCard,
+        id: 'ana-s1',
+        problemTitle: 'Two Sum',
+        tags: ['Array', 'Hash Table'],
+        state: 3,
+        lapses: 3,
+        stability: 1.5,
+        historyLog: [
+          { date: now - 5 * MS_PER_DAY, rating: 1, preConfidence: 3, lapseReason: 'edge_case' },
+          { date: now - 2 * MS_PER_DAY, rating: 1, preConfidence: 2, lapseReason: 'wrong_pattern' }
+        ]
+      },
+      {
+        ...futureCard,
+        id: 'ana-s2',
+        problemTitle: 'Word Break',
+        tags: ['Dynamic Programming'],
+        state: 2,
+        lapses: 0,
+        stability: 14.0,
+        historyLog: [
+          { date: now - 4 * MS_PER_DAY, rating: 3, preConfidence: 2 }
+        ]
+      }
+    ];
+
+    await page.addInitScript(injectChromePolyfill, {
+      fsrsCards: analyticsCards,
+      fsrsActivity: { [new Date(now).toISOString().split('T')[0]]: 3 }
+    });
+
+    // 1. Performance tab -> Still Struggling search + scroll container (stable height)
+    await page.goto(`${buildFileUrl('features/dashboard/analytics/analytics.html')}?tab=performance`);
+    const strugglingSearch = page.locator('#struggling-search-input');
+    await expect(strugglingSearch).toBeVisible();
+    const strugglingScroll = page.locator('[data-testid="struggling-scroll-container"]');
+    await expect(strugglingScroll).toBeVisible();
+    const strugglingOverflow = await strugglingScroll.evaluate((el) => getComputedStyle(el).overflowY);
+    expect(strugglingOverflow).toBe('auto');
+    const strugglingHeightBefore = (await strugglingScroll.boundingBox()).height;
+
+    await strugglingSearch.fill('Two Sum');
+    await expect(strugglingScroll).toContainText('Two Sum');
+    await strugglingSearch.fill('__nonexistent__');
+    await expect(strugglingScroll).not.toContainText('Two Sum');
+    expect(Math.abs((await strugglingScroll.boundingBox()).height - strugglingHeightBefore)).toBeLessThanOrEqual(2);
+
+    // 2. Tags tab -> Coverage & Retention search + scroll containers (stable height + unclipped focus ring)
+    await page.locator('[data-tab="tags"]').click();
+    const coverageSearch = page.locator('#coverage-search-input');
+    await expect(coverageSearch).toBeVisible();
+    const coverageScroll = page.locator('[data-testid="coverage-scroll-container"]');
+    await expect(coverageScroll).toBeVisible();
+    expect(await coverageScroll.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+    const coverageHeightBefore = (await coverageScroll.boundingBox()).height;
+
+    await coverageSearch.fill('Dynamic');
+    await expect(coverageScroll).toContainText('Dynamic Programming');
+    await coverageSearch.fill('__nonexistent__');
+    await expect(page.locator('[data-testid="coverage-search-empty"]')).toBeVisible();
+    expect(Math.abs((await coverageScroll.boundingBox()).height - coverageHeightBefore)).toBeLessThanOrEqual(2);
+
+    const retentionSearch = page.locator('#retention-tag-search-input');
+    await expect(retentionSearch).toBeVisible();
+    const retentionChartOverflow = await page.locator('#retention-bar-chart-container').evaluate((el) => getComputedStyle(el).overflow);
+    expect(retentionChartOverflow).toBe('visible');
+    const retentionScroll = page.locator('[data-testid="retention-scroll-container"]');
+    await expect(retentionScroll).toBeVisible();
+    expect(await retentionScroll.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+    const retentionHeightBefore = (await retentionScroll.boundingBox()).height;
+
+    await retentionSearch.fill('__nonexistent__');
+    await expect(page.locator('[data-testid="retention-search-empty"]')).toBeVisible();
+    expect(Math.abs((await retentionScroll.boundingBox()).height - retentionHeightBefore)).toBeLessThanOrEqual(2);
+
+    // 3. Readiness tab -> Expected Recall by Subject / Tag search + scroll container (stable height)
+    await page.locator('[data-tab="readiness"]').click();
+    const readinessSearch = page.locator('#readiness-search-input');
+    await expect(readinessSearch).toBeVisible();
+    const readinessScroll = page.locator('[data-testid="readiness-scroll-container"]');
+    await expect(readinessScroll).toBeVisible();
+    expect(await readinessScroll.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+    const readinessHeightBefore = (await readinessScroll.boundingBox()).height;
+
+    await readinessSearch.fill('Array');
+    await expect(readinessScroll).toContainText('Array');
+    await readinessSearch.fill('__nonexistent__');
+    await expect(page.locator('[data-testid="readiness-search-empty"]')).toBeVisible();
+    expect(Math.abs((await readinessScroll.boundingBox()).height - readinessHeightBefore)).toBeLessThanOrEqual(2);
+
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
+  test('Forecast & Summary Pages: Render cleanly without Back to Dashboard button', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = attachErrorCollector(page);
+
+    await page.addInitScript(injectChromePolyfill, {
+      fsrsCards: [reviewCard, futureCard],
+      fsrsActivity: { [new Date().toISOString().split('T')[0]]: 2 }
+    });
+
+    await page.goto(buildFileUrl('features/dashboard/forecast/forecast.html'));
+    await expect(page.locator('h1').first()).toBeVisible();
+    await expect(page.locator('a[href*="popup.html"]')).toHaveCount(0);
+    await expect(page.getByText('Back to Dashboard')).toHaveCount(0);
+
+    await page.goto(buildFileUrl('features/dashboard/summary/summary.html'));
+    await expect(page.locator('#kpi-reviews')).toBeVisible();
+    await expect(page.locator('a[href*="popup.html"]')).toHaveCount(0);
+    await expect(page.getByText('Back to Dashboard')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+    await context.close();
+  });
 });

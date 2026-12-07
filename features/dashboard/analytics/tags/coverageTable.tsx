@@ -29,18 +29,39 @@ export const getTagColorClass = (dueCount: number): string => {
 
 export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = ({ stats, totalCards, onTagClick }) => {
     const [showAll, setShowAll] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
 
     if (!stats || stats.length === 0) {
         return <div class="retention-empty">No tags found.</div>;
     }
 
+    const query = searchQuery.trim().toLowerCase();
+    const filteredStats = query
+        ? stats.filter(s => s.tag.toLowerCase().includes(query))
+        : stats;
+
     const INITIAL_LIMIT = 12;
-    const hasMore = stats.length > INITIAL_LIMIT;
-    const visibleStats = hasMore && !showAll ? stats.slice(0, INITIAL_LIMIT) : stats;
+    const hasMore = !query && filteredStats.length > INITIAL_LIMIT;
+    const visibleStats = hasMore && !showAll ? filteredStats.slice(0, INITIAL_LIMIT) : filteredStats;
 
     return (
-        <div class="table-responsive">
-            <table class="coverage-table">
+        <div class="coverage-table-wrapper">
+            <div class="ana-section-toolbar">
+                <input
+                    type="search"
+                    id="coverage-search-input"
+                    class="ana-search-input"
+                    placeholder="Search tag coverage..."
+                    aria-label="Search tag coverage"
+                    value={searchQuery}
+                    onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
+                />
+            </div>
+            <div class="table-responsive ana-scroll-container" data-testid="coverage-scroll-container">
+                {visibleStats.length === 0 ? (
+                    <div class="retention-empty" data-testid="coverage-search-empty">No tags match "{searchQuery.trim()}".</div>
+                ) : (
+                    <table class="coverage-table">
                 <thead>
                     <tr>
                         <th>Tag</th>
@@ -99,6 +120,8 @@ export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = (
                     })}
                 </tbody>
             </table>
+                )}
+            </div>
             {hasMore && (
                 <div class="ana-show-more-wrap">
                     <button
@@ -107,7 +130,7 @@ export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = (
                         aria-expanded={showAll}
                         onClick={() => setShowAll(prev => !prev)}
                     >
-                        {showAll ? 'Show Fewer Tags' : `Show All ${stats.length} Tags`}
+                        {showAll ? 'Show Fewer Tags' : `Show All ${filteredStats.length} Tags`}
                     </button>
                 </div>
             )}

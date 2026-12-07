@@ -1564,6 +1564,12 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                 chrome.runtime.sendMessage({ action: 'check_due_cards_now' }, (response) => {
                     setIsCheckingNow(false);
                     const localDueCount = calculateLocalDue();
+                    const lastError = chrome.runtime?.lastError;
+                    if (lastError) {
+                        Logger.warn('PopupApp', `Error checking due reviews: ${lastError.message}`);
+                        showStatus(`Checked! ${localDueCount} review${localDueCount === 1 ? '' : 's'} due.`, false);
+                        return;
+                    }
                     let count = (response && response.success && typeof response.dueCount === 'number') ? response.dueCount : 0;
                     if (count === 0 && localDueCount > 0) {
                         count = localDueCount;
@@ -1648,6 +1654,12 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
         try {
             if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
                 chrome.runtime.sendMessage({ action: 'test_notification' }, (response) => {
+                    const lastError = chrome.runtime?.lastError;
+                    if (lastError) {
+                        Logger.warn('PopupApp', `Error sending test notification: ${lastError.message}`);
+                        showStatus('Failed to send test notification.', true);
+                        return;
+                    }
                     if (response && response.success) {
                         showStatus('Test notification sent!');
                     } else {
@@ -1664,6 +1676,12 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
         try {
             if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
                 chrome.runtime.sendMessage({ action: 'test_summary_notification' }, (response) => {
+                    const lastError = chrome.runtime?.lastError;
+                    if (lastError) {
+                        Logger.warn('PopupApp', `Error sending test summary notification: ${lastError.message}`);
+                        showStatus('Failed to send test summary notification.', true);
+                        return;
+                    }
                     if (response && response.success) {
                         showStatus('Test weekly summary notification sent!');
                     } else {

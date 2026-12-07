@@ -262,10 +262,17 @@ describe('NotificationsComponent (Popup)', () => {
         return Promise.resolve();
       });
 
+      (chrome.runtime.sendMessage as jest.Mock).mockImplementation((_msg: any, cb?: any) => {
+        (chrome.runtime as any).lastError = { message: 'Receiving end does not exist.' };
+        if (cb) cb();
+        delete (chrome.runtime as any).lastError;
+      });
+
       weeklyToggle.dispatchEvent(new Event('change'));
 
       expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'toggle_weekly_summary', enabled: false })
+        expect.objectContaining({ action: 'toggle_weekly_summary', enabled: false }),
+        expect.any(Function)
       );
       delete (chrome.runtime as any).lastError;
     });

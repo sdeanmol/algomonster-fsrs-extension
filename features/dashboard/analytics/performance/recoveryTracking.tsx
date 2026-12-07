@@ -7,6 +7,7 @@
  */
 
 import { h, Fragment, FunctionalComponent, render as preactRender } from 'preact';
+import { useState } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { getLastReviewDate } from '../../../common/utils/cardUtils';
 import { DataUtils } from '../utils/dataUtils';
@@ -133,6 +134,8 @@ export const RecoveryTrackingComponent: FunctionalComponent<RecoveryTrackingProp
     recovered = [],
     tagFilter = []
 }) => {
+    const [strugglingSearch, setStrugglingSearch] = useState('');
+
     let filteredLapsed = lapsed || [];
     let filteredRecovered = recovered || [];
 
@@ -141,9 +144,18 @@ export const RecoveryTrackingComponent: FunctionalComponent<RecoveryTrackingProp
         : (!tagFilter || tagFilter === 'all' ? [] : [tagFilter]);
 
     if (activeFilters.length > 0) {
-        filteredLapsed = lapsed.filter(c => c.tags && c.tags.some(t => activeFilters.includes(t)));
-        filteredRecovered = recovered.filter(c => c.tags && c.tags.some(t => activeFilters.includes(t)));
+        filteredLapsed = filteredLapsed.filter(c => c.tags && c.tags.some(t => activeFilters.includes(t)));
+        filteredRecovered = filteredRecovered.filter(c => c.tags && c.tags.some(t => activeFilters.includes(t)));
     }
+
+    const query = strugglingSearch.trim().toLowerCase();
+    const searchedLapsed = query
+        ? filteredLapsed.filter(c => {
+            const titleMatch = (c.problemTitle || '').toLowerCase().includes(query);
+            const tagMatch = Array.isArray(c.tags) && c.tags.some(t => t.toLowerCase().includes(query));
+            return titleMatch || tagMatch;
+        })
+        : filteredLapsed;
 
     return (
         <div class="recovery-sections">
@@ -153,10 +165,23 @@ export const RecoveryTrackingComponent: FunctionalComponent<RecoveryTrackingProp
                 <RecoveryTable cards={filteredRecovered.slice(0, 5)} isRecovered={true} />
             </div>
             
-            <div class="recovery-column">
-                <h4 class="recovery-title"><span class="text-danger" aria-hidden="true">⚠</span> Still Struggling</h4>
+            <div class="recovery-column" data-testid="still-struggling-section">
+                <div class="recovery-column-header">
+                    <h4 class="recovery-title"><span class="text-danger" aria-hidden="true">⚠</span> Still Struggling</h4>
+                    <input
+                        type="search"
+                        id="struggling-search-input"
+                        class="ana-search-input"
+                        placeholder="Search struggling cards..."
+                        aria-label="Search struggling cards"
+                        value={strugglingSearch}
+                        onInput={(e) => setStrugglingSearch((e.target as HTMLInputElement).value)}
+                    />
+                </div>
                 <p class="recovery-desc">Cards with recent/frequent lapses.</p>
-                <RecoveryTable cards={filteredLapsed.slice(0, 5)} isRecovered={false} />
+                <div class="ana-scroll-container" data-testid="struggling-scroll-container">
+                    <RecoveryTable cards={searchedLapsed} isRecovered={false} />
+                </div>
             </div>
         </div>
     );

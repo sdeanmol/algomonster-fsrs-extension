@@ -392,13 +392,6 @@ export function SummaryApp({ dashboard: initialDashboard }: SummaryAppProps): VN
                         currentPeriod={currentPeriod}
                         onSelectPeriod={handleSelectPeriod}
                     />
-                    <a href="../popup/popup.html" className="btn btn-secondary nav-back-btn" title="Back to Dashboard">
-                        <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <line x1="19" y1="12" x2="5" y2="12" />
-                            <polyline points="12 19 5 12 12 5" />
-                        </svg>
-                        Dashboard
-                    </a>
                 </div>
             </header>
 

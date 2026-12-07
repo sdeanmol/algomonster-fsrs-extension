@@ -101,6 +101,7 @@ export const ReadinessTabComponent: FunctionalComponent<ReadinessTabProps> = ({
 }) => {
     const dataUtils = useMemo(() => propDataUtils || new DataUtils(cards || [], {}, null), [propDataUtils, cards]);
     const [internalDays, setInternalDays] = useState(controlledDays !== undefined ? controlledDays : 12);
+    const [tagSearch, setTagSearch] = useState('');
     const daysAhead = controlledDays !== undefined ? controlledDays : internalDays;
 
     const handleDaysUpdate = (days: number) => {
@@ -173,27 +174,52 @@ export const ReadinessTabComponent: FunctionalComponent<ReadinessTabProps> = ({
                 <ReadinessMetricsGrid stats={stats} formattedDate={formattedDate} />
 
                 <div class="readiness-section">
-                    <div class="section-header">
-                        <h3>Expected Recall by Subject / Tag</h3>
-                        <span class="help-icon" data-tooltip="Calculated dynamically per card using AlgoRecall Engine retrievability decay at target exam timestamp.">?</span>
+                    <div class="section-header ana-section-toolbar">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3>Expected Recall by Subject / Tag</h3>
+                            <span class="help-icon" data-tooltip="Calculated dynamically per card using AlgoRecall Engine retrievability decay at target exam timestamp.">?</span>
+                        </div>
+                        <input
+                            type="search"
+                            id="readiness-search-input"
+                            class="ana-search-input"
+                            placeholder="Search subjects or tags..."
+                            aria-label="Search expected recall by subject or tag"
+                            value={tagSearch}
+                            onInput={(e) => setTagSearch((e.target as HTMLInputElement).value)}
+                        />
                     </div>
 
-                    <div class="topics-grid">
-                        {stats.tags.length === 0 ? (
-                            <div class="readiness-empty-state">
-                                <svg class="svg-icon empty-icon" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10" />
-                                    <line x1="12" y1="8" x2="12" y2="12" />
-                                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                                </svg>
-                                <h3>No Card History Available</h3>
-                                <p>Add and review cards to calculate real-time FSRS exam readiness predictions per subject.</p>
-                            </div>
-                        ) : (
-                            stats.tags.map(t => (
+                    <div class="topics-grid ana-scroll-container ana-scroll-container--readiness" data-testid="readiness-scroll-container">
+                        {(() => {
+                            if (stats.tags.length === 0) {
+                                return (
+                                    <div class="readiness-empty-state">
+                                        <svg class="svg-icon empty-icon" viewBox="0 0 24 24">
+                                            <circle cx="12" cy="12" r="10" />
+                                            <line x1="12" y1="8" x2="12" y2="12" />
+                                            <line x1="12" y1="16" x2="12.01" y2="16" />
+                                        </svg>
+                                        <h3>No Card History Available</h3>
+                                        <p>Add and review cards to calculate real-time FSRS exam readiness predictions per subject.</p>
+                                    </div>
+                                );
+                            }
+                            const q = tagSearch.trim().toLowerCase();
+                            const filteredTags = q
+                                ? stats.tags.filter(t => t.tag.toLowerCase().includes(q))
+                                : stats.tags;
+                            if (filteredTags.length === 0) {
+                                return (
+                                    <div class="retention-empty" data-testid="readiness-search-empty">
+                                        No subjects match "{tagSearch.trim()}".
+                                    </div>
+                                );
+                            }
+                            return filteredTags.map(t => (
                                 <ReadinessTopicCard key={t.tag} topic={t} daysAhead={daysAhead} />
-                            ))
-                        )}
+                            ));
+                        })()}
                     </div>
                 </div>
 

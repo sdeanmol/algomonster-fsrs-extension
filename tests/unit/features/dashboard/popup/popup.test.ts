@@ -298,6 +298,26 @@ describe('PopupApp (Declarative Preact Popup)', () => {
         expect.any(Function)
       );
     });
+
+    it('handles chrome.runtime.lastError gracefully in handleCheckNow, handleTestNotification, and handleTestSummaryNotification', () => {
+      chrome.runtime.sendMessage = jest.fn((_msg: any, cb?: any) => {
+        (chrome.runtime as any).lastError = { message: 'Could not establish connection.' };
+        if (cb) cb(undefined);
+        delete (chrome.runtime as any).lastError;
+      }) as any;
+
+      const checkNowBtn = document.getElementById('check-now-btn') as HTMLElement;
+      checkNowBtn.click();
+      expect(document.getElementById('status-msg')?.textContent).toContain('Checked! 0 reviews due.');
+
+      const testNotifBtn = document.getElementById('test-notification-btn') as HTMLElement;
+      testNotifBtn.click();
+      expect(document.getElementById('status-msg')?.textContent).toBe('Failed to send test notification.');
+
+      const testSummaryBtn = document.getElementById('test-summary-notification-btn') as HTMLElement;
+      testSummaryBtn.click();
+      expect(document.getElementById('status-msg')?.textContent).toBe('Failed to send test summary notification.');
+    });
   });
 
   describe('Rating prompt & Chrome review URL replacement', () => {

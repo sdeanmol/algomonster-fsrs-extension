@@ -55,6 +55,8 @@ export const InterleavedQueueApp = () => {
 
     const [scope, setScope] = useState<QueueScope>('due');
     const [selectedPattern, setSelectedPattern] = useState<string>('__all__');
+    const [optionsSearch, setOptionsSearch] = useState<string>('');
+    const [queueSearch, setQueueSearch] = useState<string>('');
     const [currentIndex, setCurrentIndex] = useState<number>(0);
     const [isRevealed, setIsRevealed] = useState<boolean>(false);
     const [recallAttempt, setRecallAttempt] = useState<string>('');
@@ -169,6 +171,53 @@ export const InterleavedQueueApp = () => {
 
     const safeIndex = queueCards.length > 0 ? Math.min(currentIndex, queueCards.length - 1) : 0;
     const activeCard = queueCards[safeIndex] || null;
+
+    const normalizedOptionsQuery = optionsSearch.trim().toLowerCase();
+    const sessionOptionItems = [
+        {
+            id: 'iq-toggle-blind',
+            label: 'Blind Mode (Hide pattern tags until reveal)',
+            checked: blindMode,
+            onChange: (checked: boolean) => updateSetting({ hideTagsDuringReview: checked })
+        },
+        {
+            id: 'iq-toggle-recall-gate',
+            label: 'Require Recall Attempt Before Reveal',
+            checked: requireRecall,
+            onChange: (checked: boolean) => updateSetting({ requireGenerationBeforeReveal: checked })
+        },
+        {
+            id: 'iq-toggle-interleave',
+            label: 'Interleave Patterns',
+            checked: interleaveEnabled,
+            onChange: (checked: boolean) => updateSetting({ interleaveReviewQueue: checked })
+        }
+    ];
+    const filteredPatternStats = normalizedOptionsQuery
+        ? patternStats.filter(p =>
+            p.name.toLowerCase().includes(normalizedOptionsQuery)
+            || p.raw.toLowerCase().includes(normalizedOptionsQuery)
+        )
+        : patternStats;
+    const showAllPatternsChip = !normalizedOptionsQuery || 'all patterns'.includes(normalizedOptionsQuery);
+
+    const normalizedQueueQuery = queueSearch.trim().toLowerCase();
+    const filteredQueueEntries = useMemo(() => {
+        return queueCards
+            .map((card, idx) => {
+                const cardTags = card.tags?.length
+                    ? (tagRegistry.length > 0 ? TagRegistry.hydrate(card.tags, tagRegistry) : card.tags)
+                    : [];
+                return { card, idx, cardTags };
+            })
+            .filter(({ card, cardTags }) => {
+                if (!normalizedQueueQuery) return true;
+                const titleMatch = (card.problemTitle || '').toLowerCase().includes(normalizedQueueQuery);
+                const tagMatch = cardTags.some(t => t.toLowerCase().includes(normalizedQueueQuery))
+                    || (card.tags || []).some(t => t.toLowerCase().includes(normalizedQueueQuery));
+                return titleMatch || tagMatch;
+            });
+    }, [queueCards, tagRegistry, normalizedQueueQuery]);
 
     const resetCardInteraction = () => {
         setIsRevealed(false);
@@ -348,49 +397,46 @@ export const InterleavedQueueApp = () => {
                             {interleaveEnabled ? <span class="iq-options-badge">Interleaved</span> : null}
                         </span>
                     </summary>
+                    <div class="iq-search-wrap iq-options-search-wrap">
+                        <input
+                            id="iq-options-search"
+                            type="search"
+                            class="iq-search-input"
+                            aria-label="Filter subjects and tags"
+                            placeholder="Filter subjects/tags..."
+                            value={optionsSearch}
+                            onInput={(e) => setOptionsSearch((e.currentTarget as HTMLInputElement).value)}
+                        />
+                    </div>
                     <div class="iq-toggles-row">
-                        <label class="iq-toggle-pill">
-                            <input
-                                id="iq-toggle-blind"
-                                type="checkbox"
-                                checked={blindMode}
-                                onChange={(e) => updateSetting({ hideTagsDuringReview: (e.currentTarget as HTMLInputElement).checked })}
-                            />
-                            <span>Blind Mode (Hide pattern tags until reveal)</span>
-                        </label>
-                        <label class="iq-toggle-pill">
-                            <input
-                                id="iq-toggle-recall-gate"
-                                type="checkbox"
-                                checked={requireRecall}
-                                onChange={(e) => updateSetting({ requireGenerationBeforeReveal: (e.currentTarget as HTMLInputElement).checked })}
-                            />
-                            <span>Require Recall Attempt Before Reveal</span>
-                        </label>
-                        <label class="iq-toggle-pill">
-                            <input
-                                id="iq-toggle-interleave"
-                                type="checkbox"
-                                checked={interleaveEnabled}
-                                onChange={(e) => updateSetting({ interleaveReviewQueue: (e.currentTarget as HTMLInputElement).checked })}
-                            />
-                            <span>Interleave Patterns</span>
-                        </label>
+                        {sessionOptionItems.map(opt => (
+                            <label key={opt.id} class="iq-toggle-pill">
+                                <input
+                                    id={opt.id}
+                                    type="checkbox"
+                                    checked={opt.checked}
+                                    onChange={(e) => opt.onChange((e.currentTarget as HTMLInputElement).checked)}
+                                />
+                                <span>{opt.label}</span>
+                            </label>
+                        ))}
                     </div>
                 </details>
 
                 <div class="iq-pattern-strip" id="iq-pattern-chips" role="group" aria-label="Pattern filters">
-                    <button
-                        type="button"
-                        data-pattern="__all__"
-                        aria-pressed={selectedPattern === '__all__'}
-                        class={`iq-pattern-chip${selectedPattern === '__all__' ? ' is-active' : ''}`}
-                        onClick={() => handlePatternChange('__all__')}
-                    >
-                        <span>All Patterns</span>
-                        <span class="iq-pattern-count">{basePool.length}</span>
-                    </button>
-                    {patternStats.map(p => (
+                    {showAllPatternsChip ? (
+                        <button
+                            type="button"
+                            data-pattern="__all__"
+                            aria-pressed={selectedPattern === '__all__'}
+                            class={`iq-pattern-chip${selectedPattern === '__all__' ? ' is-active' : ''}`}
+                            onClick={() => handlePatternChange('__all__')}
+                        >
+                            <span>All Patterns</span>
+                            <span class="iq-pattern-count">{basePool.length}</span>
+                        </button>
+                    ) : null}
+                    {filteredPatternStats.map(p => (
                         <button
                             key={p.raw}
                             type="button"
@@ -403,6 +449,9 @@ export const InterleavedQueueApp = () => {
                             <span class="iq-pattern-count">{p.count}</span>
                         </button>
                     ))}
+                    {!showAllPatternsChip && filteredPatternStats.length === 0 ? (
+                        <div class="iq-search-empty" id="iq-pattern-empty">No matching subjects or tags.</div>
+                    ) : null}
                 </div>
                 {showBlockedWarning ? (
                     <div class="iq-blocked-warning" role="note">
@@ -414,7 +463,7 @@ export const InterleavedQueueApp = () => {
             <div class="iq-layout">
                 <aside class="iq-card iq-queue-pane" aria-label="Queue cards">
                     <div class="iq-queue-pane-header">
-                        <h3>Queue Cards ({queueCards.length})</h3>
+                        <h3>Queue Cards ({normalizedQueueQuery ? `${filteredQueueEntries.length} / ${queueCards.length}` : queueCards.length})</h3>
                         <div class="iq-nav-btns">
                             <button
                                 id="iq-prev-btn"
@@ -436,14 +485,24 @@ export const InterleavedQueueApp = () => {
                             </button>
                         </div>
                     </div>
+                    <div class="iq-search-wrap iq-queue-search-wrap">
+                        <input
+                            id="iq-queue-search"
+                            type="search"
+                            class="iq-search-input"
+                            aria-label="Search queue cards"
+                            placeholder="Search queue by title or topic..."
+                            value={queueSearch}
+                            onInput={(e) => setQueueSearch((e.currentTarget as HTMLInputElement).value)}
+                        />
+                    </div>
                     <div class="iq-queue-list" id="iq-queue-list">
                         {queueCards.length === 0 ? (
                             <div class="iq-queue-empty">No cards in this queue.</div>
-                        ) : queueCards.map((c, idx) => {
+                        ) : filteredQueueEntries.length === 0 ? (
+                            <div class="iq-queue-empty" id="iq-queue-search-empty">No matching cards in queue.</div>
+                        ) : filteredQueueEntries.map(({ card: c, idx, cardTags }) => {
                             const isCurrent = idx === safeIndex;
-                            const cardTags = c.tags?.length
-                                ? (tagRegistry.length > 0 ? TagRegistry.hydrate(c.tags, tagRegistry) : c.tags)
-                                : [];
                             const hideRowTags = blindMode && !(isCurrent && isRevealed);
                             return (
                                 <button

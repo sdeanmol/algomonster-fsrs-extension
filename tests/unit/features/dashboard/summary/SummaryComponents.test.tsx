@@ -188,5 +188,14 @@ describe('Summary Preact Components', () => {
             expect(link.getAttribute('href')).toContain('editor.html?cardId=card-leech-1&remediate=1');
         });
     });
+
+    describe('SummaryDashboard header', () => {
+        it('does not render Back to Dashboard link', () => {
+            const dashboard = new SummaryDashboard();
+            render(<SummaryApp dashboard={dashboard} />, container);
+            expect(container.querySelector('.nav-back-btn')).toBeNull();
+            expect(container.querySelector('a[href="../popup/popup.html"]')).toBeNull();
+        });
+    });
 });
 

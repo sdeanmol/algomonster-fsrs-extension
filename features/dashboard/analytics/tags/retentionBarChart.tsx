@@ -7,6 +7,7 @@
  */
 
 import { h, Fragment, FunctionalComponent, render as preactRender } from 'preact';
+import { useState } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { DataUtils, TagStats } from '../utils/dataUtils';
 import { resolveContainer } from '../utils/resolveContainer';
@@ -71,7 +72,13 @@ export const RetentionBarChartComponent: FunctionalComponent<RetentionBarChartPr
     sortBy,
     onTagClick
 }) => {
+    const [searchQuery, setSearchQuery] = useState('');
+    const query = searchQuery.trim().toLowerCase();
+
     let stats = [...(rawStats || [])];
+    if (query) {
+        stats = stats.filter(s => s.tag.toLowerCase().includes(query));
+    }
 
     if (sortBy === 'retention') {
         stats.sort((a, b) => b.trueRetention - a.trueRetention);
@@ -83,47 +90,66 @@ export const RetentionBarChartComponent: FunctionalComponent<RetentionBarChartPr
         stats.sort((a, b) => b.lapses - a.lapses);
     }
 
-    stats = stats.slice(0, 10);
+    if (!query) {
+        stats = stats.slice(0, 10);
+    }
 
     return (
-        <div class="retention-bars-container">
-            {stats.map(s => {
-                let val = 0;
-                let displayVal = '';
-                let fillClass = '';
+        <div class="retention-chart-wrapper">
+            <div class="ana-section-toolbar">
+                <input
+                    type="search"
+                    id="retention-tag-search-input"
+                    class="ana-search-input"
+                    placeholder="Search retention by tag..."
+                    aria-label="Search retention by tag"
+                    value={searchQuery}
+                    onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
+                />
+            </div>
+            <div class="retention-bars-container ana-scroll-container" data-testid="retention-scroll-container">
+                {stats.length === 0 && query ? (
+                    <div class="retention-empty" data-testid="retention-search-empty">No tags match "{searchQuery.trim()}".</div>
+                ) : (
+                    stats.map(s => {
+                        let val = 0;
+                        let displayVal = '';
+                        let fillClass = '';
 
-                if (sortBy === 'retention') {
-                    val = s.trueRetention;
-                    displayVal = `${s.trueRetention}%`;
-                    fillClass = val < 70 ? 'fill-danger' : (val < 85 ? 'fill-warning' : 'fill-good');
-                } else if (sortBy === 'stability') {
-                    val = Math.min(100, (s.avgStability / 30) * 100);
-                    displayVal = `${s.avgStability.toFixed(1)}d`;
-                    fillClass = 'fill-default';
-                } else if (sortBy === 'cards') {
-                    const max = Math.max(...stats.map(x => x.count), 1);
-                    val = (s.count / max) * 100;
-                    displayVal = `${s.count}`;
-                    fillClass = 'fill-default';
-                } else if (sortBy === 'lapses') {
-                    const max = Math.max(...stats.map(x => x.lapses), 1);
-                    val = (s.lapses / max) * 100;
-                    displayVal = `${s.lapses}`;
-                    fillClass = 'fill-danger';
-                }
+                        if (sortBy === 'retention') {
+                            val = s.trueRetention;
+                            displayVal = `${s.trueRetention}%`;
+                            fillClass = val < 70 ? 'fill-danger' : (val < 85 ? 'fill-warning' : 'fill-good');
+                        } else if (sortBy === 'stability') {
+                            val = Math.min(100, (s.avgStability / 30) * 100);
+                            displayVal = `${s.avgStability.toFixed(1)}d`;
+                            fillClass = 'fill-default';
+                        } else if (sortBy === 'cards') {
+                            const max = Math.max(...stats.map(x => x.count), 1);
+                            val = (s.count / max) * 100;
+                            displayVal = `${s.count}`;
+                            fillClass = 'fill-default';
+                        } else if (sortBy === 'lapses') {
+                            const max = Math.max(...stats.map(x => x.lapses), 1);
+                            val = (s.lapses / max) * 100;
+                            displayVal = `${s.lapses}`;
+                            fillClass = 'fill-danger';
+                        }
 
-                return (
-                    <RetentionBarRow
-                        key={s.tag}
-                        tag={s.tag}
-                        due={s.due}
-                        val={val}
-                        displayVal={displayVal}
-                        fillClass={fillClass}
-                        onTagClick={onTagClick}
-                    />
-                );
-            })}
+                        return (
+                            <RetentionBarRow
+                                key={s.tag}
+                                tag={s.tag}
+                                due={s.due}
+                                val={val}
+                                displayVal={displayVal}
+                                fillClass={fillClass}
+                                onTagClick={onTagClick}
+                            />
+                        );
+                    })
+                )}
+            </div>
         </div>
     );
 };
