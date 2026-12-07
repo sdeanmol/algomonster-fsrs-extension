@@ -36,7 +36,7 @@ body {
     flex-wrap: wrap;
     gap: 16px;
     padding-bottom: 20px;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     margin-bottom: 24px;
 }
 
@@ -98,26 +98,27 @@ body {
 
 #help-search-input {
     width: 100%;
-    background: var(--md-surface);
-    border: 1px solid var(--md-border);
+    min-height: var(--control-height-md, 36px);
+    background: var(--md-surface-1, var(--md-surface));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
     border-radius: var(--radius-pill, 9999px);
     padding: 8px 14px 8px 36px;
     color: var(--md-text-high);
-    font-size: 13px;
+    font-size: var(--text-sm, 13px);
     outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--motion-fast, 0.15s) var(--ease-standard, ease), box-shadow var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 #help-search-input:focus-visible {
     border-color: var(--md-primary);
-    box-shadow: 0 0 0 3px var(--md-primary-container);
+    box-shadow: 0 0 0 3px var(--md-focus-ring);
 }
 
 /* Tabs Navigation */
 .tabs-container {
     display: flex;
     gap: 8px;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: var(--hairline, 1px solid var(--md-border-subtle));
     margin-bottom: 24px;
     padding-bottom: 10px;
     overflow-x: auto;
@@ -129,12 +130,13 @@ body {
     background: transparent;
     border: 1px solid transparent;
     color: var(--md-text-med);
+    min-height: var(--control-height-md, 36px);
     padding: 8px 16px;
-    font-size: 13px;
+    font-size: var(--text-sm, 13px);
     font-weight: 600;
     cursor: pointer;
     border-radius: var(--radius-pill, 9999px);
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--motion-fast, 0.15s) var(--ease-standard, ease), color var(--motion-fast, 0.15s) var(--ease-standard, ease), border-color var(--motion-fast, 0.15s) var(--ease-standard, ease);
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
@@ -201,13 +203,13 @@ body {
 
 /* Card Components */
 .card {
-    background: var(--md-surface);
-    border: 1px solid var(--md-border);
+    background: var(--md-surface-1, var(--md-surface));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
     border-radius: var(--radius-lg, 16px);
     padding: 24px;
     margin-bottom: 20px;
     box-shadow: var(--shadow-1);
-    transition: border-color 0.15s ease;
+    transition: border-color var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 @media (hover: hover) {
@@ -217,13 +219,13 @@ body {
 }
 
 .card-hero {
-    background: var(--md-surface);
-    border-color: var(--md-primary);
+    background: var(--md-surface-1, var(--md-surface));
+    border-color: var(--md-border-strong, var(--md-border));
 }
 
 .card-accent {
-    background: var(--md-surface-variant);
-    border-color: var(--md-border);
+    background: var(--md-surface-2, var(--md-surface-variant));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
 }
 
 .card h2 {
@@ -255,9 +257,9 @@ body {
 }
 
 .strategy-card {
-    background: var(--md-surface);
-    border: 1px solid var(--md-border);
-    border-radius: 12px;
+    background: var(--md-surface-2, var(--md-surface-variant));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-md, 12px);
     padding: 14px;
     position: relative;
 }
@@ -530,27 +532,27 @@ body {
 }
 
 .state-badge-new {
-    background: rgba(168, 199, 250, 0.18);
-    color: var(--md-primary);
-    border: 1px solid rgba(168, 199, 250, 0.3);
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+    border: 1px solid transparent;
 }
 
 .state-badge-learning {
-    background: rgba(241, 196, 15, 0.18);
-    color: #f39c12;
-    border: 1px solid rgba(241, 196, 15, 0.3);
+    background: var(--md-warning-container);
+    color: var(--md-on-warning-container, var(--md-warning));
+    border: 1px solid transparent;
 }
 
 .state-badge-review {
-    background: rgba(46, 204, 113, 0.18);
-    color: #27ae60;
-    border: 1px solid rgba(46, 204, 113, 0.3);
+    background: var(--md-success-container);
+    color: var(--md-on-success-container, var(--md-success));
+    border: 1px solid transparent;
 }
 
 .state-badge-relearning {
-    background: rgba(231, 76, 60, 0.18);
-    color: #e74c3c;
-    border: 1px solid rgba(231, 76, 60, 0.3);
+    background: var(--md-danger-container);
+    color: var(--md-on-danger-container, var(--md-danger));
+    border: 1px solid transparent;
 }
 
 /* Callout Box */

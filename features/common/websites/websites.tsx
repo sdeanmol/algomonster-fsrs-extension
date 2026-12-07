@@ -57,12 +57,7 @@ export function WhitelistedSitesList({
                     <li key={site.domain}>
                         <div className="site-name-wrapper">
                             <div
-                                className="site-icon-fallback"
-                                style={
-                                    site.isDefault
-                                        ? undefined
-                                        : { color: 'var(--md-success)', borderColor: 'rgba(30, 142, 62, 0.15)' }
-                                }
+                                className={`site-icon-fallback${site.isDefault ? '' : ' site-icon-fallback--custom'}`}
                             >
                                 {monogram}
                             </div>

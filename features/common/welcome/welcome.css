@@ -22,18 +22,18 @@ body {
 }
 
 .welcome-container {
-    background-color: var(--md-surface);
-    border: 1px solid var(--md-border);
-    border-radius: 24px;
-    padding: 36px 32px;
+    background-color: var(--md-surface-1, var(--md-surface));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-xl, 20px);
+    padding: var(--space-8, 32px);
     width: 100%;
     max-width: 520px;
     box-shadow: var(--shadow-2);
     text-align: center;
-    transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    transition: background-color var(--motion-standard, 0.22s) var(--ease-standard, ease), border-color var(--motion-standard, 0.22s) var(--ease-standard, ease), box-shadow var(--motion-standard, 0.22s) var(--ease-standard, ease);
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: var(--space-6, 24px);
 }
 
 .welcome-header {
@@ -154,19 +154,20 @@ body {
 
 .theme-opt-btn {
     flex: 1;
+    min-height: var(--hit-target-comfortable, 44px);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
     padding: 18px;
     border-radius: var(--radius-lg, 16px);
-    border: 1px solid var(--md-border);
-    background-color: var(--md-surface-variant);
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    background-color: var(--md-surface-2, var(--md-surface-variant));
     color: var(--md-text-high);
     cursor: pointer;
-    font-size: 13px;
+    font-size: var(--text-sm, 13px);
     font-weight: 600;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    transition: border-color var(--motion-fast, 0.15s) var(--ease-standard, ease), background-color var(--motion-fast, 0.15s) var(--ease-standard, ease), color var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 .theme-opt-btn svg {
@@ -211,10 +212,10 @@ body {
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    padding: 12px;
-    background-color: var(--md-surface-variant);
-    border: 1px solid var(--md-border);
-    border-radius: 12px;
+    padding: 12px 14px;
+    background-color: var(--md-surface-2, var(--md-surface-variant));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-md, 12px);
 }
 
 .guide-number {
@@ -247,9 +248,9 @@ body {
     flex-direction: column;
     gap: 16px;
     width: 100%;
-    background-color: var(--md-surface-variant);
-    border: 1px solid var(--md-border);
-    border-radius: 16px;
+    background-color: var(--md-surface-2, var(--md-surface-variant));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-lg, 16px);
     padding: 16px;
     margin-top: 16px;
 }
@@ -288,7 +289,13 @@ body {
 .welcome-actions {
     display: flex;
     justify-content: space-between;
+    gap: 12px;
     margin-top: 10px;
+}
+
+.welcome-actions button,
+#welcome-enable-btn {
+    min-height: var(--control-height-md, 36px);
 }
 
 .invisible {
@@ -314,9 +321,9 @@ body {
 }
 
 .pin-guide-box {
-    background: var(--md-surface-variant);
-    border: 1px solid var(--md-border);
-    border-radius: 12px;
+    background: var(--md-surface-2, var(--md-surface-variant));
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    border-radius: var(--radius-md, 12px);
     padding: 16px;
     width: 100%;
     box-sizing: border-box;

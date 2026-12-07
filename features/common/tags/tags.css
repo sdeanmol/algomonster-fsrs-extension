@@ -29,7 +29,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
-    border-bottom: 1px solid var(--md-border);
+    border-bottom: 1px solid var(--md-border-subtle);
     padding-bottom: 20px;
     margin-bottom: 24px;
     flex-wrap: wrap;
@@ -85,8 +85,8 @@ body {
 
 /* Search & Sort Panel */
 .filters-panel {
-    background-color: var(--md-surface);
-    border: 1px solid var(--md-border);
+    background-color: var(--md-surface-1, var(--md-surface));
+    border: 1px solid var(--md-border-subtle);
     border-radius: var(--radius-lg, 16px);
     padding: 18px 20px;
     margin-bottom: 20px;
@@ -146,20 +146,21 @@ body {
 }
 
 .select-field {
-    background-color: var(--md-surface-variant);
+    background-color: var(--md-surface-2, var(--md-surface-variant));
     cursor: pointer;
+    min-height: 36px;
     padding: 7px 12px;
     border-radius: var(--radius-sm, 8px);
     font-size: 13px;
-    border: 1px solid var(--md-border);
+    border: 1px solid var(--md-border-subtle);
     color: var(--md-text-high);
     outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--motion-fast, 0.15s) var(--ease-standard, ease), box-shadow var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 .select-field:focus-visible {
     border-color: var(--md-primary);
-    box-shadow: 0 0 0 3px var(--md-primary-container);
+    box-shadow: 0 0 0 3px var(--md-focus-ring);
 }
 
 .select-field option {
@@ -169,8 +170,8 @@ body {
 
 /* Tags Table Card */
 .tags-card {
-    background-color: var(--md-surface);
-    border: 1px solid var(--md-border);
+    background-color: var(--md-surface-1, var(--md-surface));
+    border: 1px solid var(--md-border-subtle);
     border-radius: var(--radius-lg, 16px);
     overflow: hidden;
     box-shadow: var(--shadow-1);
@@ -186,13 +187,13 @@ body {
     flex-direction: column;
     gap: 8px;
     padding: 14px 20px;
-    border-bottom: 1px solid var(--md-border);
-    transition: background-color 0.15s ease;
+    border-bottom: 1px solid var(--md-border-subtle);
+    transition: background-color var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 @media (hover: hover) {
     .tag-row:hover {
-        background-color: var(--md-surface-variant);
+        background-color: var(--md-surface-2, var(--md-surface-variant));
     }
 }
 
@@ -216,14 +217,15 @@ body {
 
 .tag-name-input {
     flex: 1 1 240px;
+    min-height: 36px;
     padding: 8px 12px;
     border-radius: var(--radius-sm, 8px);
-    border: 1px solid var(--md-border);
+    border: 1px solid var(--md-border-subtle);
     background-color: var(--md-bg);
     color: var(--md-text-high);
     font-size: 14px;
     font-family: inherit;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--motion-fast, 0.15s) var(--ease-standard, ease), box-shadow var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 @media (hover: hover) {
@@ -235,13 +237,14 @@ body {
 .tag-name-input:focus-visible {
     outline: none;
     border-color: var(--md-primary);
-    box-shadow: 0 0 0 3px var(--md-primary-container);
+    box-shadow: 0 0 0 3px var(--md-focus-ring);
 }
 
 .tag-count-badge {
     font-size: 12px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    min-height: 32px;
     padding: 5px 12px;
     border-radius: var(--radius-pill, 9999px);
     background-color: var(--md-primary-container);
@@ -252,7 +255,7 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    transition: filter 0.15s ease, opacity 0.15s ease;
+    transition: filter var(--motion-fast, 0.15s) var(--ease-standard, ease), opacity var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 @media (hover: hover) {
@@ -270,6 +273,10 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+.tag-row-actions .btn {
+    min-height: 36px;
 }
 
 .tag-row-error {
