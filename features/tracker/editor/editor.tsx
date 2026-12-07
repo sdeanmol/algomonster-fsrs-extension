@@ -53,6 +53,16 @@ import { UIUtils } from '@common/utils/uiUtils';
 import { cleanUrl, getDraftKey, hasMeaningfulDraftContent, updateApproachDrafts } from '@common/utils/cardUtils';
 import { Card, StorageData } from '../../../types/domain';
 import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
+import { CardType } from '../utils/clozeParser';
+import { ClozeRenderer } from '../components/ClozeRenderer';
+import { ImageOcclusionEditor } from '../components/ImageOcclusionEditor';
+import { ImageOcclusionData, sanitizeImageOcclusionData } from '../utils/imageOcclusion';
+
+type CardWithExtendedFields = Card & {
+    cardType?: CardType;
+    clozeIndex?: number;
+    imageOcclusions?: ImageOcclusionData;
+};
 
 /**
  * Shape of an uncommitted approach draft stored for a problem URL without an existing card.
@@ -72,6 +82,12 @@ export interface DraftEntry {
     plainSummary?: string;
     /** Linked confusable counterpart card IDs. */
     confusableCardIds?: string[];
+    /** Spaced repetition card format (`basic | reversed | cloze | type_answer`). */
+    cardType?: CardType;
+    /** Active cloze index for cloze cards. */
+    clozeIndex?: number;
+    /** Card-embedded diagram image occlusion masks. */
+    imageOcclusions?: ImageOcclusionData;
     /** Catch-all for forward compatibility with future metadata. */
     [key: string]: unknown;
 }
@@ -387,6 +403,10 @@ export interface EditorWorkspaceProps {
     onRemoveConfusableCard?: (cardId: string) => void;
     onInsertTemplate?: () => void;
     onInsertThinkingPrompt?: (title: string, prompt: string) => void;
+    cardType?: CardType;
+    onCardTypeChange?: (cardType: CardType) => void;
+    imageOcclusions?: ImageOcclusionData | null;
+    onImageOcclusionsChange?: (next: ImageOcclusionData | undefined) => void;
 }
 
 /**
@@ -441,6 +461,26 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                     tcInputRef={props.tcInputRef}
                     scInputRef={props.scInputRef}
                 />
+
+                <div className="card-type-row">
+                    <label htmlFor="card-type-select" className="cognitive-field-label" style={{ marginBottom: 0 }}>
+                        Card Type:
+                    </label>
+                    <select
+                        id="card-type-select"
+                        className="input-field card-type-select"
+                        value={props.cardType ?? 'basic'}
+                        onChange={(e) => {
+                            const nextType = (e.target as HTMLSelectElement).value as CardType;
+                            props.onCardTypeChange?.(nextType);
+                        }}
+                    >
+                        <option value="basic">Basic (Prompt → Approach)</option>
+                        <option value="reversed">Reversed (Bidirectional)</option>
+                        <option value="cloze">Cloze Deletion ({'{{c1::...}}'})</option>
+                        <option value="type_answer">Type the Answer (Diff Check)</option>
+                    </select>
+                </div>
 
                 <details className="cognitive-disclosure" open>
                     <summary className="cognitive-disclosure-summary">
@@ -617,9 +657,32 @@ Supports Markdown: **bold**, *italic*, `code`, ```code blocks```, ## headings, -
                         className="editor-preview fsrs-markdown"
                         style={{ display: props.isPreviewMode ? 'block' : 'none' }}
                     >
+                        {props.cardType === 'cloze' ? (
+                            <div className="cloze-preview-section">
+                                <div className="cloze-preview-label">Cloze Prompt Preview (Masked):</div>
+                                <ClozeRenderer
+                                    text={props.approach}
+                                    activeIndex={1}
+                                    revealed={false}
+                                />
+                            </div>
+                        ) : null}
                         <MarkdownViewer content={props.approach} />
                     </div>
                 </div>
+
+                <details className="occlusion-disclosure" open={Boolean(props.imageOcclusions?.imageDataUrl)}>
+                    <summary className="cognitive-disclosure-summary">
+                        <span>Diagram / Image Occlusion Masks</span>
+                        <span className="cognitive-disclosure-chevron" aria-hidden="true">▸</span>
+                    </summary>
+                    <div className="occlusion-disclosure-body">
+                        <ImageOcclusionEditor
+                            value={props.imageOcclusions}
+                            onChange={(next) => props.onImageOcclusionsChange?.(next)}
+                        />
+                    </div>
+                </details>
             </div>
 
             <EditorFooter
@@ -671,6 +734,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
     const [mentalModel, setMentalModel] = useState<string>(() => manager.mentalModel || '');
     const [plainSummary, setPlainSummary] = useState<string>(() => manager.plainSummary || '');
     const [confusableCardIds, setConfusableCardIds] = useState<string[]>(() => manager.confusableCardIds || []);
+    const [cardType, setCardType] = useState<CardType>(() => manager.cardType || 'basic');
+    const [imageOcclusions, setImageOcclusions] = useState<ImageOcclusionData | undefined>(() => manager.imageOcclusions);
     const [availableCards, setAvailableCards] = useState<Card[]>([]);
     const [leechInfo, setLeechInfo] = useState<{ lapses: number; reasons: string[] } | null>(null);
     const [isPreviewMode, setIsPreviewMode] = useState<boolean>(() => manager.isPreviewMode ?? true);
@@ -712,6 +777,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
             mentalModel?: string;
             plainSummary?: string;
             confusableCardIds?: string[];
+            cardType?: CardType;
+            imageOcclusions?: ImageOcclusionData | null;
         }
     ) => {
         if (typeof chrome === 'undefined' || !chrome.storage?.local) {
@@ -726,6 +793,11 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         const resolvedMentalModel = (extraFields?.mentalModel ?? manager.mentalModel ?? '').trim();
         const resolvedPlainSummary = (extraFields?.plainSummary ?? manager.plainSummary ?? '').trim();
         const resolvedConfusables = extraFields?.confusableCardIds ?? manager.confusableCardIds ?? [];
+        const resolvedCardType: CardType = extraFields?.cardType ?? manager.cardType ?? 'basic';
+        const rawOcclusions = extraFields && 'imageOcclusions' in extraFields
+            ? extraFields.imageOcclusions
+            : manager.imageOcclusions;
+        const resolvedOcclusions = sanitizeImageOcclusionData(rawOcclusions);
 
         try {
             if (!existingCard) {
@@ -745,6 +817,16 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     nextDraft.mentalModel = resolvedMentalModel;
                     nextDraft.plainSummary = resolvedPlainSummary;
                     nextDraft.confusableCardIds = [...resolvedConfusables];
+                    if (resolvedCardType !== 'basic') {
+                        nextDraft.cardType = resolvedCardType;
+                    } else {
+                        delete nextDraft.cardType;
+                    }
+                    if (resolvedOcclusions) {
+                        nextDraft.imageOcclusions = resolvedOcclusions;
+                    } else {
+                        delete nextDraft.imageOcclusions;
+                    }
                     if (!draftKey.endsWith('::__new__') && clean && clean !== draftKey && drafts[clean] !== undefined) {
                         delete drafts[clean];
                     }
@@ -783,6 +865,13 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                         cards[idx].mentalModel = resolvedMentalModel;
                         cards[idx].plainSummary = resolvedPlainSummary;
                         cards[idx].confusableCardIds = [...resolvedConfusables];
+                        const extCard = cards[idx] as CardWithExtendedFields;
+                        extCard.cardType = resolvedCardType;
+                        if (resolvedOcclusions) {
+                            extCard.imageOcclusions = resolvedOcclusions;
+                        } else {
+                            delete extCard.imageOcclusions;
+                        }
                         chrome.storage.local.set({ fsrsCards: cards }, () => {
                             if (callback) callback();
                         });
@@ -877,6 +966,9 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     const loadedMentalModel = card.mentalModel || "";
                     const loadedPlainSummary = card.plainSummary || "";
                     const loadedConfusables = Array.isArray(card.confusableCardIds) ? [...card.confusableCardIds] : [];
+                    const extCard = card as CardWithExtendedFields;
+                    const loadedCardType: CardType = extCard.cardType || 'basic';
+                    const loadedOcclusions = sanitizeImageOcclusionData(extCard.imageOcclusions);
                     const loadedStatus = "Loaded FSRS card";
 
                     const lapsesCount = typeof card.lapses === 'number' ? card.lapses : 0;
@@ -896,6 +988,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                         setMentalModel(loadedMentalModel);
                         setPlainSummary(loadedPlainSummary);
                         setConfusableCardIds(loadedConfusables);
+                        setCardType(loadedCardType);
+                        setImageOcclusions(loadedOcclusions);
                         setLeechInfo(nextLeechInfo);
                         setSaveStatus(loadedStatus);
                     });
@@ -908,6 +1002,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     manager.mentalModel = loadedMentalModel;
                     manager.plainSummary = loadedPlainSummary;
                     manager.confusableCardIds = loadedConfusables;
+                    manager.cardType = loadedCardType;
+                    manager.imageOcclusions = loadedOcclusions;
                     manager.saveStatus = loadedStatus;
                 } else {
                     setIsCardExisting(false);
@@ -924,6 +1020,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     let loadedMentalModel = "";
                     let loadedPlainSummary = "";
                     let loadedConfusables: string[] = [];
+                    let loadedCardType: CardType = 'basic';
+                    let loadedOcclusions: ImageOcclusionData | undefined;
                     if (draftVal) {
                         if (typeof draftVal === 'object' && draftVal !== null) {
                             draftText = draftVal.approach || "";
@@ -933,6 +1031,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                             loadedMentalModel = draftVal.mentalModel || "";
                             loadedPlainSummary = draftVal.plainSummary || "";
                             loadedConfusables = Array.isArray(draftVal.confusableCardIds) ? [...draftVal.confusableCardIds] : [];
+                            loadedCardType = draftVal.cardType || 'basic';
+                            loadedOcclusions = sanitizeImageOcclusionData(draftVal.imageOcclusions);
                         } else {
                             draftText = String(draftVal);
                         }
@@ -948,6 +1048,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                         setMentalModel(loadedMentalModel);
                         setPlainSummary(loadedPlainSummary);
                         setConfusableCardIds(loadedConfusables);
+                        setCardType(loadedCardType);
+                        setImageOcclusions(loadedOcclusions);
                         setLeechInfo(null);
                         setSaveStatus(loadedStatus);
                     });
@@ -960,6 +1062,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
                     manager.mentalModel = loadedMentalModel;
                     manager.plainSummary = loadedPlainSummary;
                     manager.confusableCardIds = loadedConfusables;
+                    manager.cardType = loadedCardType;
+                    manager.imageOcclusions = loadedOcclusions;
                     manager.saveStatus = loadedStatus;
                 }
             } catch (err) {
@@ -1046,6 +1150,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
             mentalModel?: string;
             plainSummary?: string;
             confusableCardIds?: string[];
+            cardType?: CardType;
+            imageOcclusions?: ImageOcclusionData | null;
         }
     ) => {
         safeFlushSync(() => {
@@ -1113,6 +1219,19 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         setConfusableCardIds(next);
         manager.confusableCardIds = next;
         triggerAutoSave(approach, timeComplexity, spaceComplexity, { confusableCardIds: next });
+    };
+
+    const handleCardTypeChange = (nextType: CardType) => {
+        setCardType(nextType);
+        manager.cardType = nextType;
+        triggerAutoSave(approach, timeComplexity, spaceComplexity, { cardType: nextType });
+    };
+
+    const handleImageOcclusionsChange = (next: ImageOcclusionData | undefined) => {
+        const sanitized = sanitizeImageOcclusionData(next);
+        setImageOcclusions(sanitized);
+        manager.imageOcclusions = sanitized;
+        triggerAutoSave(approach, timeComplexity, spaceComplexity, { imageOcclusions: sanitized ?? null });
     };
 
     const handleInsertTemplate = () => {
@@ -1198,6 +1317,8 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
     manager.mentalModel = mentalModel;
     manager.plainSummary = plainSummary;
     manager.confusableCardIds = confusableCardIds;
+    manager.cardType = cardType;
+    manager.imageOcclusions = imageOcclusions;
     manager.isPreviewMode = isPreviewMode;
     manager.isCardExisting = isCardExisting;
 
@@ -1233,10 +1354,12 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         if (data?.mentalModel !== undefined) setMentalModel(String(data.mentalModel));
         if (data?.plainSummary !== undefined) setPlainSummary(String(data.plainSummary));
         if (Array.isArray(data?.confusableCardIds)) setConfusableCardIds(data.confusableCardIds as string[]);
+        if (data?.cardType !== undefined) setCardType(data.cardType as CardType);
+        if (data && 'imageOcclusions' in data) setImageOcclusions(sanitizeImageOcclusionData(data.imageOcclusions as ImageOcclusionData | undefined));
         if (data?.saveStatus !== undefined) setSaveStatus(String(data.saveStatus));
     };
 
-    const isDraftIndicatorVisible = !isCardExisting && hasMeaningfulDraftContent({
+    const isDraftIndicatorVisible = !isCardExisting && (hasMeaningfulDraftContent({
         approach,
         timeComplexity,
         spaceComplexity,
@@ -1244,7 +1367,7 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
         mentalModel,
         plainSummary,
         confusableCardIds
-    });
+    }) || Boolean(imageOcclusions?.imageDataUrl) || cardType !== 'basic');
 
     return (
         <EditorWorkspace
@@ -1275,6 +1398,10 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
             onRemoveConfusableCard={handleRemoveConfusableCard}
             onInsertTemplate={handleInsertTemplate}
             onInsertThinkingPrompt={handleInsertThinkingPrompt}
+            cardType={cardType}
+            onCardTypeChange={handleCardTypeChange}
+            imageOcclusions={imageOcclusions}
+            onImageOcclusionsChange={handleImageOcclusionsChange}
             onTogglePreview={handleTogglePreview}
             onSave={handleSave}
             onSaveAndClose={handleSaveAndClose}
@@ -1326,6 +1453,10 @@ export class EditorManager {
     plainSummary: string;
     /** Current linked confusable counterpart card IDs. */
     confusableCardIds: string[];
+    /** Current card type (`basic | reversed | cloze | type_answer`). */
+    cardType: CardType;
+    /** Current card-embedded image occlusion masks. */
+    imageOcclusions?: ImageOcclusionData;
     /** Current save status text. */
     saveStatus: string;
     /** Current displayed url. */
@@ -1360,6 +1491,8 @@ export class EditorManager {
         this.mentalModel = '';
         this.plainSummary = '';
         this.confusableCardIds = [];
+        this.cardType = 'basic';
+        this.imageOcclusions = undefined;
         this.saveStatus = '';
         this.url = '';
     }
@@ -1500,6 +1633,9 @@ export class EditorManager {
                         this.mentalModel = card.mentalModel || "";
                         this.plainSummary = card.plainSummary || "";
                         this.confusableCardIds = Array.isArray(card.confusableCardIds) ? [...card.confusableCardIds] : [];
+                        const extCard = card as CardWithExtendedFields;
+                        this.cardType = extCard.cardType || 'basic';
+                        this.imageOcclusions = sanitizeImageOcclusionData(extCard.imageOcclusions);
                         this.saveStatus = "Loaded FSRS card";
                     } else {
                         this.isCardExisting = false;
@@ -1515,6 +1651,8 @@ export class EditorManager {
                         let loadedMentalModel = "";
                         let loadedPlainSummary = "";
                         let loadedConfusables: string[] = [];
+                        let loadedCardType: CardType = 'basic';
+                        let loadedOcclusions: ImageOcclusionData | undefined;
                         if (draftVal) {
                             if (typeof draftVal === 'object' && draftVal !== null) {
                                 draftText = draftVal.approach || "";
@@ -1524,6 +1662,8 @@ export class EditorManager {
                                 loadedMentalModel = draftVal.mentalModel || "";
                                 loadedPlainSummary = draftVal.plainSummary || "";
                                 loadedConfusables = Array.isArray(draftVal.confusableCardIds) ? [...draftVal.confusableCardIds] : [];
+                                loadedCardType = draftVal.cardType || 'basic';
+                                loadedOcclusions = sanitizeImageOcclusionData(draftVal.imageOcclusions);
                             } else {
                                 draftText = String(draftVal);
                             }
@@ -1535,6 +1675,8 @@ export class EditorManager {
                         this.mentalModel = loadedMentalModel;
                         this.plainSummary = loadedPlainSummary;
                         this.confusableCardIds = loadedConfusables;
+                        this.cardType = loadedCardType;
+                        this.imageOcclusions = loadedOcclusions;
                         this.saveStatus = "Loaded draft notes";
                     }
 
@@ -1548,6 +1690,8 @@ export class EditorManager {
                             mentalModel: this.mentalModel,
                             plainSummary: this.plainSummary,
                             confusableCardIds: this.confusableCardIds,
+                            cardType: this.cardType,
+                            imageOcclusions: this.imageOcclusions,
                             saveStatus: this.saveStatus,
                             url: this.problemUrl
                         });
@@ -1586,6 +1730,8 @@ export class EditorManager {
             const resolvedMentalModel = (this.mentalModel || '').trim();
             const resolvedPlainSummary = (this.plainSummary || '').trim();
             const resolvedConfusables = Array.isArray(this.confusableCardIds) ? [...this.confusableCardIds] : [];
+            const resolvedCardType: CardType = this.cardType || 'basic';
+            const resolvedOcclusions = sanitizeImageOcclusionData(this.imageOcclusions);
             const targetDraftKey = this.draftKey || getDraftKey(this.cleanUrl);
 
             chrome.storage.local.get(['fsrsCards', 'approachDrafts'], (result: any) => {
@@ -1612,6 +1758,13 @@ export class EditorManager {
                             cards[index].mentalModel = resolvedMentalModel;
                             cards[index].plainSummary = resolvedPlainSummary;
                             cards[index].confusableCardIds = resolvedConfusables;
+                            const extCard = cards[index] as CardWithExtendedFields;
+                            extCard.cardType = resolvedCardType;
+                            if (resolvedOcclusions) {
+                                extCard.imageOcclusions = resolvedOcclusions;
+                            } else {
+                                delete extCard.imageOcclusions;
+                            }
                             chrome.storage.local.set({ fsrsCards: cards }, () => {
                                 if (callback) callback();
                             });
@@ -1635,6 +1788,16 @@ export class EditorManager {
                             nextDraft.mentalModel = resolvedMentalModel;
                             nextDraft.plainSummary = resolvedPlainSummary;
                             nextDraft.confusableCardIds = resolvedConfusables;
+                            if (resolvedCardType !== 'basic') {
+                                nextDraft.cardType = resolvedCardType;
+                            } else {
+                                delete nextDraft.cardType;
+                            }
+                            if (resolvedOcclusions) {
+                                nextDraft.imageOcclusions = resolvedOcclusions;
+                            } else {
+                                delete nextDraft.imageOcclusions;
+                            }
                             if (!targetDraftKey.endsWith('::__new__') && this.cleanUrl && this.cleanUrl !== targetDraftKey && drafts[this.cleanUrl] !== undefined) {
                                 delete drafts[this.cleanUrl];
                             }
