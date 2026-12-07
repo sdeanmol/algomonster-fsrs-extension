@@ -298,6 +298,10 @@ body {
     font-size: 14px;
 }
 
+.header-btn-icon {
+    margin-right: 6px;
+}
+
 @media (max-width: 600px) {
     .tag-row {
         padding: 14px 16px;

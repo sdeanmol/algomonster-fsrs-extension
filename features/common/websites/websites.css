@@ -298,3 +298,28 @@ body {
         scroll-behavior: auto !important;
     }
 }
+
+.sites-empty-item {
+    justify-content: center;
+    color: var(--md-text-low);
+    font-style: italic;
+}
+
+.site-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.websites-form-group {
+    margin-top: 16px;
+}
+
+.restore-defaults-btn {
+    margin-top: 20px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}

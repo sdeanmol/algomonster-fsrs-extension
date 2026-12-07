@@ -390,7 +390,7 @@ export function HelpApp({ spa: injectedSpa, tabs = DEFAULT_HELP_TABS }: HelpAppP
                 <AdvancedTabContent onSwitchTab={handleSelectTab} />
                 <PrivacyTabContent />
                 {trimmedQuery && !hasSearchMatches && (
-                    <div id="help-search-empty" className="empty-state" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--md-text-med)' }}>
+                    <div id="help-search-empty" className="empty-state help-search-empty">
                         No help topics found matching &ldquo;{searchQuery.trim()}&rdquo;.
                     </div>
                 )}

@@ -393,6 +393,10 @@ export function TagInput({
                 className="tag-inline-input"
                 placeholder={tags.length === 0 ? placeholder : ''}
                 disabled={disabled}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={isOpen ? 'true' : 'false'}
+                aria-label={placeholder || 'Tags'}
                 onInput={handleInput}
                 onFocus={handleFocus}
                 onBlur={handleBlur}
@@ -402,6 +406,7 @@ export function TagInput({
             <div
                 ref={dropdownRef}
                 className="tag-autocomplete-dropdown"
+                role="listbox"
                 style={{ display: isOpen ? 'block' : 'none' }}
             >
                 {isOpen && (

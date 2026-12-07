@@ -58,7 +58,7 @@ export function StepIndicators({
             />
         );
     }
-    return <div className="step-indicator step-dots-container" style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>{dots}</div>;
+    return <div className="step-indicator step-dots-container">{dots}</div>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -297,7 +297,7 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
                     <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 2.5 2.5C18 22 20 19.5 20 17c0-1.5-1-2.5-1-3.5 0-1 1-2 1-3.5 0-2.5-2-5-5.5-6z" />
                     <path d="M12 8h2M12 12h3M12 16h2M10 8h2M9 12h3M10 16h2" />
                 </svg>
-                <h1>Welcome to <span className="algorecall-brand-name" style={{ fontSize: 'inherit' }}>AlgoRecall</span></h1>
+                <h1>Welcome to <span className="algorecall-brand-name welcome-brand-inline">AlgoRecall</span></h1>
                 <p className="subtitle">Your FSRS spaced repetition and text highlighter is active!</p>
             </div>
 
@@ -377,7 +377,7 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
                     <p>Ensure you never miss review intervals. Enable OS reminders to alert you when patterns fall due:</p>
 
                     <div className="notif-box">
-                        <div className="notif-status-row" style={{ marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div className="notif-status-row notif-status-row-spaced">
                             <span className="status-label">Enable Reminders:</span>
                             <label className="toggle-switch">
                                 <input
@@ -390,7 +390,7 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
                                 <span className="slider" />
                             </label>
                         </div>
-                        <div className="notif-status-row" style={{ marginBottom: '12px' }}>
+                        <div className="notif-status-row notif-status-row-spaced">
                             <span className="status-label">OS Permission:</span>
                             <span
                                 id="welcome-notif-status"
@@ -417,7 +417,7 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
                     <p>Pin AlgoRecall to your browser toolbar for quick one-click access:</p>
                     <div className="pin-guide-box">
                         <div className="pin-step">
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ stroke: 'var(--md-primary)', width: '28px', height: '28px', minWidth: '28px' }} aria-hidden="true">
+                            <svg className="svg-icon pin-step-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                                 <circle cx="12" cy="10" r="3" />
                             </svg>
@@ -430,8 +430,8 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
                             </div>
                         </div>
                     </div>
-                    <div className="completion-actions" style={{ marginTop: '18px', display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
-                        <a href="../help/help.html" id="welcome-docs-link" className="btn btn-secondary w-full" style={{ textAlign: 'center', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div className="completion-actions">
+                        <a href="../help/help.html" id="welcome-docs-link" className="btn btn-secondary w-full welcome-docs-link">
                             Browse Full Help & Documentation 📖
                         </a>
                     </div>
@@ -439,7 +439,7 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
             </div>
 
             {/* Navigation Controls */}
-            <div className="welcome-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="welcome-actions">
                 <button
                     id="welcome-prev-btn"
                     className={`btn btn-secondary ${currentStep === 1 ? 'invisible' : ''}`}
@@ -451,8 +451,7 @@ export function WelcomeApp({ controller: injectedController }: WelcomeAppProps):
                 </button>
                 <button
                     id="welcome-skip-btn"
-                    className="btn btn-link"
-                    style={{ color: 'var(--md-text-low)', fontSize: '13px', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer' }}
+                    className="btn btn-link welcome-skip-btn"
                     onClick={handleSkip}
                 >
                     Skip Tour

@@ -2585,3 +2585,120 @@ body {
     font-size: 0.74rem;
     padding: 4px 8px;
 }
+
+/* ==========================================================================
+   Declarative Utility & Icon Modifiers (Replacing Inline Styles)
+   ========================================================================== */
+.header-icon-sm {
+    width: 16px;
+    height: 16px;
+}
+
+.achievement-title-muted {
+    color: var(--md-text-low);
+}
+
+.achievement-title-icon {
+    stroke: var(--md-text-low);
+    margin-right: 4px;
+}
+
+.goal-ring-check-icon {
+    width: 22px;
+    height: 22px;
+    stroke: var(--md-success);
+}
+
+.gamification-title.is-complete {
+    color: var(--md-success);
+}
+
+.gamification-title-icon {
+    margin-right: 3px;
+    stroke: var(--md-warning);
+}
+
+.gamification-title-icon.is-complete {
+    stroke: var(--md-success);
+}
+
+.goal-edit-icon {
+    width: 11px;
+    height: 11px;
+}
+
+.streak-fire.is-active {
+    stroke: var(--md-warning);
+    fill: color-mix(in srgb, var(--md-warning) 20%, transparent);
+}
+
+.streak-fire.is-inactive {
+    stroke: var(--md-text-low);
+    fill: none;
+}
+
+.gamification-msg-icon {
+    margin-right: 4px;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.gamification-msg-icon.is-success {
+    stroke: var(--md-success);
+}
+
+.gamification-msg-icon.is-primary {
+    stroke: var(--md-primary);
+}
+
+.exam-countdown-icon {
+    width: 12px;
+    height: 12px;
+}
+
+.modal-title-icon {
+    stroke: var(--md-warning);
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+}
+
+.records-card-icon {
+    stroke: var(--md-primary);
+    width: 15px;
+    height: 15px;
+    margin-right: 6px;
+}
+
+.record-stat-value.is-warning {
+    color: var(--md-warning);
+}
+
+.record-stat-value.is-muted {
+    color: var(--md-text-med);
+}
+
+.record-stat-value.is-success {
+    color: var(--md-success);
+}
+
+.achievements-empty-text {
+    font-size: 13px;
+    color: var(--md-text-low);
+}
+
+.dev-mode-actions {
+    margin-top: 8px;
+    text-align: right;
+}
+
+.test-notifications-container {
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.confetti-canvas-hidden {
+    width: 100px;
+    height: 100px;
+}

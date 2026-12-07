@@ -51,38 +51,26 @@ export function CardsTableEmptyState({
         : 'No problem patterns tracked yet. Solve problems on LeetCode or AlgoMonster to build your spaced repetition deck!';
 
     return (
-        <div
-            className="empty-state-card"
-            style={{
-                textAlign: 'center',
-                padding: '48px 24px',
-                background: 'var(--md-surface)',
-                border: '1px dashed var(--md-border)',
-                borderRadius: '12px',
-                margin: '20px 0'
-            }}
-        >
+        <div className="empty-state-card">
             <svg
-                className="svg-icon"
+                className="svg-icon empty-state-icon"
                 viewBox="0 0 24 24"
-                style={{ width: '48px', height: '48px', stroke: 'var(--md-text-subtle)', marginBottom: '12px' }}
                 aria-hidden="true"
             >
                 <circle cx="12" cy="12" r="10" />
                 <line x1="12" y1="8" x2="12" y2="12" />
                 <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
-            <h4 style={{ margin: '0 0 8px 0', color: 'var(--md-text-high)', fontSize: '16px' }}>
+            <h4 className="empty-state-title">
                 {isFilterActive ? 'No Matching Patterns' : 'No Patterns Found'}
             </h4>
-            <p style={{ margin: '0 auto', color: 'var(--md-text-med)', fontSize: '13px', maxWidth: '400px' }}>
+            <p className="empty-state-desc">
                 {message}
             </p>
             {isFilterActive && onClearFilters && (
                 <button
                     id="empty-clear-filters-btn"
-                    className="btn btn-secondary"
-                    style={{ marginTop: '12px', cursor: 'pointer' }}
+                    className="btn btn-secondary empty-state-action"
                     onClick={onClearFilters}
                 >
                     Clear Filters
@@ -150,7 +138,7 @@ export function DataAnalyticsPanel({ cards, tagRegistry = [] }: DataAnalyticsPan
     const maxTagCount = sortedTags.length > 0 ? sortedTags[0][1] : 1;
 
     return (
-        <div id="analytics-panel" className="analytics-grid" style={{ marginBottom: '24px' }}>
+        <div id="analytics-panel" className="analytics-grid data-analytics-panel">
             <div className="analytics-card">
                 <h3 className="analytics-card-title">Card States Breakdown</h3>
                 <div className="stacked-bar">
@@ -292,12 +280,12 @@ export function CardsTableRow({
                     }}
                 />
             </td>
-            <td style={{ whiteSpace: 'normal', wordWrap: 'break-word', maxWidth: '220px' }}>
+            <td className="td-problem-title">
                 <a href={card.problemUrl || '#'} target="_blank" rel="noopener noreferrer">
                     {card.problemTitle || 'Untitled'}
                 </a>
             </td>
-            <td className="td-tags" style={{ whiteSpace: 'normal', wordWrap: 'break-word', maxWidth: '140px' }}>
+            <td className="td-tags td-tags-cell">
                 {(tagRegistry.length > 0 ? TagRegistry.hydrate(card.tags || [], tagRegistry) : (card.tags || [])).map((t, idx) => (
                     <span key={`${t}-${idx}`} className="tag">{t}</span>
                 ))}
@@ -343,7 +331,7 @@ export function CardsTableRow({
                             if (card.id && onEdit) onEdit(card.id);
                         }}
                     >
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', stroke: 'currentColor' }}>
+                        <svg className="svg-icon row-action-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                         </svg>
@@ -357,7 +345,7 @@ export function CardsTableRow({
                             if (card.id && onDelete) onDelete(card.id);
                         }}
                     >
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', stroke: 'currentColor' }}>
+                        <svg className="svg-icon row-action-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <polyline points="3 6 5 6 21 6" />
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                         </svg>
@@ -506,21 +494,21 @@ export function BulkActionsBar({
             </div>
             <div className="bulk-buttons">
                 <button id="bulk-delete-btn" className="btn btn-danger btn-sm" onClick={onDelete}>
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px' }} aria-hidden="true">
+                    <svg className="svg-icon bulk-action-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <polyline points="3 6 5 6 21 6" />
                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                     </svg>
                     Delete Selected
                 </button>
                 <button id="bulk-retag-btn" className="btn btn-secondary btn-sm" onClick={onRetag}>
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px' }} aria-hidden="true">
+                    <svg className="svg-icon bulk-action-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                         <line x1="7" y1="7" x2="7.01" y2="7" />
                     </svg>
                     Re-tag Selected
                 </button>
                 <button id="bulk-reschedule-btn" className="btn btn-secondary btn-sm" onClick={onReschedule}>
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px' }} aria-hidden="true">
+                    <svg className="svg-icon bulk-action-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                         <line x1="16" y1="2" x2="16" y2="6" />
                         <line x1="8" y1="2" x2="8" y2="6" />
@@ -895,15 +883,15 @@ export function DataApp({ dashboard: initialDashboard }: DataAppProps): VNode {
                     <p id="page-subtitle" className="subtitle">{pageSubtitle}</p>
                 </div>
                 <div className="header-actions">
-                    <a href="../../common/tags/tags.html" className="btn btn-secondary" style={{ marginRight: '8px' }}>
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ marginRight: '6px' }} aria-hidden="true">
+                    <a href="../../common/tags/tags.html" className="btn btn-secondary header-nav-btn">
+                        <svg className="svg-icon header-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                             <line x1="7" y1="7" x2="7.01" y2="7" />
                         </svg>
                         Manage Tags
                     </a>
-                    <a href="../../dashboard/analytics/analytics.html" className="btn btn-secondary" style={{ marginRight: '8px' }}>
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ marginRight: '6px' }} aria-hidden="true">
+                    <a href="../../dashboard/analytics/analytics.html" className="btn btn-secondary header-nav-btn">
+                        <svg className="svg-icon header-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <line x1="18" y1="20" x2="18" y2="10" />
                             <line x1="12" y1="20" x2="12" y2="4" />
                             <line x1="6" y1="20" x2="6" y2="14" />
@@ -911,7 +899,7 @@ export function DataApp({ dashboard: initialDashboard }: DataAppProps): VNode {
                         Analytics
                     </a>
                     <a href="../../dashboard/history/history.html" className="btn btn-secondary">
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ marginRight: '6px' }} aria-hidden="true">
+                        <svg className="svg-icon header-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <line x1="18" y1="20" x2="18" y2="10" />
                             <line x1="12" y1="20" x2="12" y2="4" />
                             <line x1="6" y1="20" x2="6" y2="14" />
@@ -925,7 +913,7 @@ export function DataApp({ dashboard: initialDashboard }: DataAppProps): VNode {
             {shouldShowAnalytics ? (
                 <DataAnalyticsPanel cards={cards} tagRegistry={dashboard.tagRegistry} />
             ) : (
-                <div id="analytics-panel" className="analytics-grid" style={{ display: 'none', marginBottom: '24px' }} />
+                <div id="analytics-panel" className="analytics-grid data-analytics-panel" style={{ display: 'none' }} />
             )}
 
             {/* Controls & Filters Panel */}
@@ -1024,7 +1012,7 @@ export function DataApp({ dashboard: initialDashboard }: DataAppProps): VNode {
                             style={{ display: isFilterActive ? 'inline-flex' : 'none' }}
                             onClick={handleClearFilters}
                         >
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px', marginRight: '4px' }} aria-hidden="true">
+                            <svg className="svg-icon clear-filters-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <line x1="18" y1="6" x2="6" y2="18" />
                                 <line x1="6" y1="6" x2="18" y2="18" />
                             </svg>

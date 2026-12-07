@@ -778,3 +778,15 @@ html, body {
         scroll-behavior: auto !important;
     }
 }
+
+.icon-warning {
+    stroke: var(--md-warning);
+}
+
+.icon-primary {
+    stroke: var(--md-primary);
+}
+
+.hidden-file-input {
+    display: none;
+}

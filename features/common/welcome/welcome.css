@@ -343,6 +343,56 @@ body {
     color: var(--md-text-high);
 }
 
+.step-dots-container {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+}
+
+.welcome-brand-inline {
+    font-size: inherit;
+}
+
+.notif-status-row-spaced {
+    margin-bottom: 12px;
+}
+
+.pin-step-icon {
+    stroke: var(--md-primary);
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+}
+
+.completion-actions {
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.welcome-docs-link {
+    text-align: center;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.welcome-actions {
+    align-items: center;
+}
+
+.welcome-skip-btn {
+    color: var(--md-text-low);
+    font-size: 13px;
+    text-decoration: underline;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
 /* R10.4 Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {

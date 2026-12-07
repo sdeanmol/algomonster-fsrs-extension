@@ -869,3 +869,78 @@ td a:hover {
         scroll-behavior: auto !important;
     }
 }
+
+.empty-state-card {
+    text-align: center;
+    padding: 48px 24px;
+    background: var(--md-surface);
+    border: 1px dashed var(--md-border);
+    border-radius: var(--radius-md, 12px);
+    margin: 20px 0;
+}
+
+.empty-state-icon {
+    width: 48px;
+    height: 48px;
+    stroke: var(--md-text-subtle);
+    margin-bottom: 12px;
+}
+
+.empty-state-title {
+    margin: 0 0 8px 0;
+    color: var(--md-text-high);
+    font-size: 16px;
+}
+
+.empty-state-desc {
+    margin: 0 auto;
+    color: var(--md-text-med);
+    font-size: 13px;
+    max-width: 400px;
+}
+
+.empty-state-action {
+    margin-top: 12px;
+    cursor: pointer;
+}
+
+.data-analytics-panel {
+    margin-bottom: 24px;
+}
+
+.td-problem-title {
+    white-space: normal;
+    word-wrap: break-word;
+    max-width: 220px;
+}
+
+.td-tags-cell {
+    white-space: normal;
+    word-wrap: break-word;
+    max-width: 140px;
+}
+
+.row-action-icon {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+}
+
+.bulk-action-icon {
+    width: 13px;
+    height: 13px;
+}
+
+.header-nav-btn {
+    margin-right: 8px;
+}
+
+.header-nav-icon {
+    margin-right: 6px;
+}
+
+.clear-filters-icon {
+    width: 12px;
+    height: 12px;
+    margin-right: 4px;
+}

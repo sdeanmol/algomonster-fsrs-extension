@@ -72,7 +72,7 @@ export function PopupHeader({ onToggleTheme, onOpenAnalytics }: PopupHeaderProps
                     title="Open Full Analytics Dashboard"
                     onClick={onOpenAnalytics}
                 >
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '16px', height: '16px' }}>
+                    <svg className="svg-icon header-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                         <line x1="18" y1="20" x2="18" y2="10" />
                         <line x1="12" y1="20" x2="12" y2="4" />
                         <line x1="6" y1="20" x2="6" y2="14" />
@@ -373,8 +373,8 @@ export function DailyFocusCard({
             <div id="gamification-panel" className="gamification-wrapper">
                 {!hasCards ? (
                     <div className="achievement-state">
-                        <div className="achievement-title" style={{ color: 'var(--md-text-low)' }}>
-                            <svg className="svg-icon" style={{ stroke: 'var(--md-text-low)', marginRight: '4px' }} viewBox="0 0 24 24">
+                        <div className="achievement-title achievement-title-muted">
+                            <svg className="svg-icon achievement-title-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z" />
                                 <circle cx="12" cy="10" r="3" />
                             </svg>
@@ -403,7 +403,7 @@ export function DailyFocusCard({
                                 </svg>
                                 <div className="goal-ring-text">
                                     {isGoalMet ? (
-                                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '22px', height: '22px', stroke: 'var(--md-success)' }}>
+                                        <svg className="svg-icon goal-ring-check-icon" viewBox="0 0 24 24" aria-hidden="true">
                                             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                                             <polyline points="22 4 12 14.01 9 11.01" />
                                         </svg>
@@ -417,8 +417,8 @@ export function DailyFocusCard({
                             </div>
                             <div className="goal-info">
                                 <div className="gamification-header">
-                                    <span className="gamification-title" style={isGoalMet ? { color: 'var(--md-success)' } : {}}>
-                                        <svg className="svg-icon" style={{ stroke: isGoalMet ? 'var(--md-success)' : 'var(--md-warning)', marginRight: '3px' }} viewBox="0 0 24 24">
+                                    <span className={`gamification-title ${isGoalMet ? 'is-complete' : ''}`}>
+                                        <svg className={`svg-icon gamification-title-icon ${isGoalMet ? 'is-complete' : ''}`} viewBox="0 0 24 24" aria-hidden="true">
                                             {isGoalMet ? (
                                                 <Fragment>
                                                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
@@ -437,7 +437,7 @@ export function DailyFocusCard({
                                         aria-label="Change daily goal"
                                         onClick={onToggleGoalEdit}
                                     >
-                                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
+                                        <svg className="svg-icon goal-edit-icon" viewBox="0 0 24 24" aria-hidden="true">
                                             <circle cx="12" cy="12" r="3" />
                                             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                                         </svg>
@@ -475,12 +475,9 @@ export function DailyFocusCard({
                                 {(currentStreak > 0 || longestStreak > 0) && (
                                     <div className="streak-badge">
                                         <svg
-                                            className="svg-icon streak-fire"
-                                            style={{
-                                                stroke: currentStreak > 0 ? 'var(--md-warning)' : 'var(--md-text-low)',
-                                                fill: currentStreak > 0 ? 'rgba(249,171,0,0.2)' : 'none'
-                                            }}
+                                            className={`svg-icon streak-fire ${currentStreak > 0 ? 'is-active' : 'is-inactive'}`}
                                             viewBox="0 0 24 24"
+                                            aria-hidden="true"
                                         >
                                             <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
                                         </svg>
@@ -501,7 +498,7 @@ export function DailyFocusCard({
                                 <div id="daily-goal-status" className="gamification-msg">
                                     {isGoalMet ? (
                                         <Fragment>
-                                            <svg className="svg-icon" style={{ stroke: 'var(--md-success)', marginRight: '4px', display: 'inline-block', verticalAlign: 'middle' }} viewBox="0 0 24 24">
+                                            <svg className="svg-icon gamification-msg-icon is-success" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                                                 <polyline points="22 4 12 14.01 9 11.01" />
                                             </svg>
@@ -509,7 +506,7 @@ export function DailyFocusCard({
                                         </Fragment>
                                     ) : completedToday >= dailyGoalTarget && dueCount > 0 ? (
                                         <Fragment>
-                                            <svg className="svg-icon" style={{ stroke: 'var(--md-success)', marginRight: '4px', display: 'inline-block', verticalAlign: 'middle' }} viewBox="0 0 24 24">
+                                            <svg className="svg-icon gamification-msg-icon is-success" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                                                 <polyline points="22 4 12 14.01 9 11.01" />
                                             </svg>
@@ -517,14 +514,14 @@ export function DailyFocusCard({
                                         </Fragment>
                                     ) : completedToday > 0 ? (
                                         <Fragment>
-                                            <svg className="svg-icon" style={{ stroke: 'var(--md-success)', marginRight: '4px', display: 'inline-block', verticalAlign: 'middle' }} viewBox="0 0 24 24">
+                                            <svg className="svg-icon gamification-msg-icon is-success" viewBox="0 0 24 24" aria-hidden="true">
                                                 <polyline points="20 6 9 17 4 12" />
                                             </svg>
                                             Keep going! {Math.max(0, dailyGoalTarget - completedToday)} more to hit your goal!
                                         </Fragment>
                                     ) : (
                                         <Fragment>
-                                            <svg className="svg-icon" style={{ stroke: 'var(--md-primary)', marginRight: '4px', display: 'inline-block', verticalAlign: 'middle' }} viewBox="0 0 24 24">
+                                            <svg className="svg-icon gamification-msg-icon is-primary" viewBox="0 0 24 24" aria-hidden="true">
                                                 <circle cx="12" cy="12" r="10" />
                                                 <circle cx="12" cy="12" r="6" />
                                                 <circle cx="12" cy="12" r="2" />
@@ -539,7 +536,7 @@ export function DailyFocusCard({
                         {/* Exam Countdown Pill (if study plan active) */}
                         {studyPlanDaysLeft !== null && (
                             <div className={`exam-countdown-pill ${studyPlanDaysLeft <= 3 ? '' : 'safe'}`}>
-                                <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px' }}>
+                                <svg className="svg-icon exam-countdown-icon" viewBox="0 0 24 24" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                                     <line x1="16" y1="2" x2="16" y2="6" />
                                     <line x1="8" y1="2" x2="8" y2="6" />
@@ -895,9 +892,9 @@ export function AchievementsModal({
                 <div className="modal-header">
                     <h3 id="achievements-modal-title" className="modal-title">
                         <svg
-                            className="svg-icon"
+                            className="svg-icon modal-title-icon"
                             viewBox="0 0 24 24"
-                            style={{ stroke: 'var(--md-warning)', width: '18px', height: '18px', marginRight: '6px' }}
+                            aria-hidden="true"
                         >
                             <circle cx="12" cy="8" r="7" />
                             <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />
@@ -923,9 +920,9 @@ export function AchievementsModal({
                         <div className="records-card">
                             <h4 className="records-card-title">
                                 <svg
-                                    className="svg-icon"
+                                    className="svg-icon records-card-icon"
                                     viewBox="0 0 24 24"
-                                    style={{ stroke: 'var(--md-primary)', width: '15px', height: '15px', marginRight: '6px' }}
+                                    aria-hidden="true"
                                 >
                                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                                 </svg>
@@ -935,8 +932,7 @@ export function AchievementsModal({
                                 <div className="record-stat-box">
                                     <span className="record-stat-label">Active Streak</span>
                                     <span
-                                        className="record-stat-value"
-                                        style={{ color: records.currentStreak > 0 ? 'var(--md-warning)' : 'var(--md-text-med)' }}
+                                        className={`record-stat-value ${records.currentStreak > 0 ? 'is-warning' : 'is-muted'}`}
                                     >
                                         🔥 {records.currentStreak}d
                                     </span>
@@ -949,7 +945,7 @@ export function AchievementsModal({
                                 </div>
                                 <div className="record-stat-box">
                                     <span className="record-stat-label">Most in 1 Day</span>
-                                    <span className="record-stat-value" style={{ color: 'var(--md-success)' }}>
+                                    <span className="record-stat-value is-success">
                                         ⚡ {records.maxDailyReviews}
                                     </span>
                                 </div>
@@ -970,7 +966,7 @@ export function AchievementsModal({
                         </div>
                         <div className="achievements-list">
                             {achievements.length === 0 ? (
-                                <p style={{ fontSize: '13px', color: 'var(--md-text-low)' }}>
+                                <p className="achievements-empty-text">
                                     Track your spaced repetition streaks, consistency milestones, and mastery level badges!
                                 </p>
                             ) : (
@@ -1743,8 +1739,17 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                         <div
                             id="user-level-badge"
                             className="level-badge"
+                            role="button"
+                            tabIndex={0}
+                            aria-label={levelBadgeTitle}
                             title={levelBadgeTitle}
                             onClick={() => safeFlushSync(() => setIsAchievementsOpen(true))}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    safeFlushSync(() => setIsAchievementsOpen(true));
+                                }
+                            }}
                         >
                             Lv. {level}
                         </div>
@@ -2241,7 +2246,8 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                         {/* Developer Mode Action Buttons */}
                         <div
                             id="dev-mode-actions"
-                            style={{ display: settings.developerMode ? 'block' : 'none', marginTop: '8px', textAlign: 'right' }}
+                            className="dev-mode-actions"
+                            style={{ display: settings.developerMode ? 'block' : 'none' }}
                         >
                             <button id="export-debug-logs-btn" className="btn btn-secondary btn-sm" onClick={handleExportLogs}>
                                 Export Debug Logs
@@ -2256,13 +2262,8 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                         >
                             <div
                                 id="test-notifications-container"
-                                className="button-row"
-                                style={{
-                                    display: settings.developerMode ? 'flex' : 'none',
-                                    flexDirection: 'column',
-                                    gap: '8px',
-                                    marginTop: '8px'
-                                }}
+                                className="button-row test-notifications-container"
+                                style={{ display: settings.developerMode ? 'flex' : 'none' }}
                             >
                                 <button id="test-notification-btn" className="btn btn-secondary flex-1" onClick={handleTestNotification}>
                                     Send Test Notification

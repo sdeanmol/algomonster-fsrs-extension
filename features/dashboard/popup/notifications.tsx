@@ -184,7 +184,7 @@ export function NotificationSettingsSection({
                 permission={permission}
                 onEnable={onEnablePermission || (() => {})}
             />
-            <div id="test-notifications-container" className="button-row" style={{ display: 'none', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
+            <div id="test-notifications-container" className="button-row test-notifications-container" style={{ display: 'none' }}>
                 <button id="test-notification-btn" className="btn btn-secondary flex-1">Send Test Notification</button>
                 <button id="test-summary-notification-btn" className="btn btn-secondary flex-1">Send Test Summary Notification</button>
             </div>

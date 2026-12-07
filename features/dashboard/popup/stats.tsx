@@ -208,7 +208,7 @@ export function PopupDailyGoalRing({
                     </svg>
                     <div className="daily-goal-center-text goal-ring-text">
                         {isGoalMet ? (
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: "22px", height: "22px", stroke: "var(--md-success)" }}>
+                            <svg className="svg-icon goal-ring-check-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                                 <polyline points="22 4 12 14.01 9 11.01" />
                             </svg>
@@ -226,7 +226,7 @@ export function PopupDailyGoalRing({
             <div className="daily-goal-info goal-info">
                 <div className="gamification-header">
                     <span className="daily-goal-title gamification-title">
-                        <svg className="svg-icon" style={{ stroke: "var(--md-warning)", marginRight: "3px" }} viewBox="0 0 24 24">
+                        <svg className="svg-icon gamification-title-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
                         </svg>
                         Daily Review Goal
@@ -238,7 +238,7 @@ export function PopupDailyGoalRing({
                         aria-label="Change daily goal"
                         onClick={() => setIsEditing(!isEditing)}
                     >
-                        <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: "11px", height: "11px" }}>
+                        <svg className="svg-icon goal-edit-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <circle cx="12" cy="12" r="3" />
                             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                         </svg>
@@ -871,8 +871,8 @@ export function StatsDashboardApp({
             <div id="gamification-panel" className="gamification-wrapper">
                 {totalCards === 0 ? (
                     <div className="achievement-state">
-                        <div className="achievement-title" style={{ color: "var(--md-text-low)" }}>
-                            <svg className="svg-icon" style={{ stroke: "var(--md-text-low)", marginRight: "4px" }} viewBox="0 0 24 24"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                        <div className="achievement-title achievement-title-muted">
+                            <svg className="svg-icon achievement-title-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                             Welcome to Spaced Repetitions!
                         </div>
                         <div className="achievement-subtitle">Highlight text or open FSRS widget on problems to save your first pattern.</div>
@@ -894,7 +894,7 @@ export function StatsDashboardApp({
 
                         {studyPlanDaysLeft !== null && (
                             <div className={`exam-countdown-pill ${studyPlanDaysLeft <= 3 ? '' : 'safe'}`}>
-                                <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: "12px", height: "12px" }}>
+                                <svg className="svg-icon exam-countdown-icon" viewBox="0 0 24 24" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                                     <line x1="16" y1="2" x2="16" y2="6" />
                                     <line x1="8" y1="2" x2="8" y2="6" />
@@ -995,8 +995,8 @@ export function StatsDashboardApp({
 
             <canvas
                 id="confetti-canvas"
+                className="confetti-canvas-hidden"
                 ref={(el) => { StatsComponent.canvasElement = el; }}
-                style={{ width: '100px', height: '100px' }}
             />
 
             <div

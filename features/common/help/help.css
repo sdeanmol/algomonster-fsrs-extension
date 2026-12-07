@@ -841,3 +841,9 @@ body {
         scroll-behavior: auto !important;
     }
 }
+
+.help-search-empty {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--md-text-med);
+}

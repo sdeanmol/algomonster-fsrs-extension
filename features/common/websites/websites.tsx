@@ -43,7 +43,7 @@ export function WhitelistedSitesList({
 }: WhitelistedSitesListProps): JSX.Element {
     if (sites.length === 0) {
         return (
-            <li style={{ justifyContent: 'center', color: 'var(--md-text-low)', fontStyle: 'italic' }}>
+            <li className="sites-empty-item">
                 No whitelisted websites. Add one to get started!
             </li>
         );
@@ -63,9 +63,9 @@ export function WhitelistedSitesList({
                             </div>
                             <span>{site.domain}</span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <div className="site-controls">
                             {site.isDefault && (
-                                <span className="site-badge protected" style={{ marginRight: '8px' }}>
+                                <span className="site-badge protected">
                                     Default
                                 </span>
                             )}
@@ -354,7 +354,7 @@ export function WebsitesApp({ manager: injectedManager }: WebsitesAppProps): JSX
                     <p className="section-intro">
                         Enable AlgoRecall highlights and spaced repetition reviews on any custom coding platform or documentation website.
                     </p>
-                    <div className="form-group" style={{ marginTop: '16px' }}>
+                    <div className="form-group websites-form-group">
                         <label htmlFor="domain-input">Website Domain or URL</label>
                         <div className="input-row">
                             <input
@@ -385,8 +385,7 @@ export function WebsitesApp({ manager: injectedManager }: WebsitesAppProps): JSX
                         </ul>
                         <button
                             id="restore-defaults-btn"
-                            className="btn btn-secondary"
-                            style={{ marginTop: '20px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                            className="btn btn-secondary restore-defaults-btn"
                             onClick={handleRestoreDefaults}
                         >
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
