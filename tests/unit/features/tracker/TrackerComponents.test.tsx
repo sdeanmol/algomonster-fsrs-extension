@@ -141,6 +141,8 @@ describe('Tracker Preact Components', () => {
 
             const buttons = container.querySelectorAll('.fsrs-card-tab-btn');
             expect(buttons.length).toBe(3); // 2 cards + 1 add card
+            expect(buttons[0].querySelector('.fsrs-card-tab-label')?.textContent).toBe('Card 1 (Array, Hash Table)');
+            expect(buttons[1].querySelector('.fsrs-card-tab-label')?.textContent).toBe('Card 2 (Two Pointers)');
 
             (buttons[1] as HTMLElement).click();
             expect(onSelectCard).toHaveBeenCalledWith('card-2');

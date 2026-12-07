@@ -434,7 +434,7 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({
                             onClick={() => onSelectCard && onSelectCard(c.id)}
                         >
                             {isDue ? <span class="fsrs-due-dot" aria-hidden="true" /> : null}
-                            <span>{cardTitleText}</span>
+                            <span class="fsrs-card-tab-label">{cardTitleText}</span>
                         </button>
                         <button
                             id={isActive ? 'fsrs-delete-card-btn' : undefined}
