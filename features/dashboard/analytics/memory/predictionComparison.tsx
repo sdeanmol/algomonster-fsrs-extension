@@ -131,14 +131,14 @@ export const PredictionComparisonLegend: FunctionalComponent<PredictionCompariso
         <Fragment>
             <div class="prediction-legend">
                 <div class="retention-legend-item">
-                    <span class="retention-legend-dot" style={{ background: 'transparent', border: '2px dashed #a8c7fa' }} />
+                    <span class="retention-legend-dot retention-legend-dot--predicted" />
                     Predicted Retention
                 </div>
                 <div class="retention-legend-item">
-                    <span class="retention-legend-dot" style={{ background: '#f28b82' }} />
+                    <span class="retention-legend-dot retention-legend-dot--actual" />
                     Actual Recall
                     {typeof sampleCount === 'number' && (
-                        <span class="prediction-sample-info" style={{ marginLeft: '6px', fontSize: '11px', color: 'var(--md-text-low)' }}>
+                        <span class="prediction-sample-info">
                             ({sampleCount} reviews{typeof activeBuckets === 'number' && typeof totalBuckets === 'number' ? `, ${activeBuckets}/${totalBuckets} buckets` : ''})
                         </span>
                     )}
@@ -223,7 +223,7 @@ export const PredictionComparisonChart: FunctionalComponent<PredictionComparison
 
     return (
         <Fragment>
-            <svg class="prediction-svg multi-line" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%', minHeight: '250px' }}>
+            <svg class="prediction-svg multi-line ana-svg-chart" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none">
                 {[0, 0.5, 1.0].map(r => {
                     const y = yScale(r);
                     return (
@@ -239,9 +239,9 @@ export const PredictionComparisonChart: FunctionalComponent<PredictionComparison
                         <text key={t} class="retention-axis-label" x={x} y={svgH - 10} text-anchor="middle">{t}d</text>
                     );
                 })}
-                <polyline points={data.predPoints.map(p => `${p.x},${p.y}`).join(' ')} stroke="#a8c7fa" stroke-dasharray="5,5" fill="none" stroke-width="2" />
+                <polyline points={data.predPoints.map(p => `${p.x},${p.y}`).join(' ')} stroke="var(--md-primary)" stroke-dasharray="5,5" fill="none" stroke-width="2" />
                 {data.actPoints.length >= 2 && (
-                    <polyline points={data.actPoints.map(p => `${p.x},${p.y}`).join(' ')} stroke="#f28b82" fill="none" stroke-width="2" />
+                    <polyline points={data.actPoints.map(p => `${p.x},${p.y}`).join(' ')} stroke="var(--md-danger)" fill="none" stroke-width="2" />
                 )}
                 {data.actPoints.map(p => (
                     <circle
@@ -250,7 +250,7 @@ export const PredictionComparisonChart: FunctionalComponent<PredictionComparison
                         cx={p.x}
                         cy={p.y}
                         r="4"
-                        fill="#f28b82"
+                        fill="var(--md-danger)"
                         data-day={p.t}
                         data-sample-size={p.sampleSize}
                     >

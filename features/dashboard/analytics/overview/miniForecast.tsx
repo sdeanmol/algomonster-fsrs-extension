@@ -40,8 +40,15 @@ export const ForecastDayTile: FunctionalComponent<ForecastDayTileProps> = ({
             title={`${count} card${count !== 1 ? 's' : ''} due`}
             data-date={dateStr}
             data-offset={offset}
-            style={{ cursor: 'pointer' }}
+            role="button"
+            tabIndex={0}
             onClick={() => onClick && onClick(dateStr, offset)}
+            onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && onClick) {
+                    e.preventDefault();
+                    onClick(dateStr, offset);
+                }
+            }}
         >
             <div class="forecast-day-name">{isToday ? 'Today' : dayName}</div>
             <div class="forecast-day-date">{formattedDate}</div>
@@ -71,10 +78,10 @@ export const MiniForecastStrip: FunctionalComponent<MiniForecastStripProps> = ({
     onDayClick
 }) => {
     return (
-        <div class="ana-panel-wide" style={{ marginTop: '24px' }}>
+        <div class="ana-panel-wide ana-panel-wide--spaced">
             <div class="ana-panel-header">
                 <span class="ana-panel-title">
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '16px', height: '16px', marginRight: '6px', stroke: 'currentColor', fill: 'none', verticalAlign: 'middle', strokeWidth: 2 }}>
+                    <svg class="svg-icon ana-panel-title-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                         <line x1="16" y1="2" x2="16" y2="6" />
                         <line x1="8" y1="2" x2="8" y2="6" />
@@ -86,21 +93,20 @@ export const MiniForecastStrip: FunctionalComponent<MiniForecastStripProps> = ({
                     id="full-forecast-link"
                     href="#"
                     class="ana-panel-link"
-                    style={{ color: 'var(--md-primary)', textDecoration: 'none', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                     onClick={(e) => {
                         e.preventDefault();
                         if (onFullForecastClick) onFullForecastClick();
                     }}
                 >
                     Full 30-Day Forecast
-                    <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '12px', height: '12px', stroke: 'currentColor', fill: 'none', strokeWidth: 2 }}>
+                    <svg class="svg-icon ana-link-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                         <polyline points="15 3 21 3 21 9" />
                         <line x1="10" y1="14" x2="21" y2="3" />
                     </svg>
                 </a>
             </div>
-            <div class="ana-forecast-strip" style={{ display: 'flex', gap: '12px', overflowX: 'auto', padding: '8px 0' }}>
+            <div class="ana-forecast-strip">
                 {days.map(d => (
                     <ForecastDayTile key={d.dateStr} {...d} onClick={onDayClick} />
                 ))}

@@ -281,6 +281,7 @@ export function PresetChips({ currentRetention, onSelectRetention }: PresetChips
                         type="button"
                         className={`preset-chip ${isActive ? 'active' : ''}`}
                         data-retention={p.value.toString()}
+                        aria-pressed={isActive}
                         onClick={() => onSelectRetention(p.value)}
                     >
                         {p.label}
@@ -928,9 +929,9 @@ export function FSRSConfigApp({ manager: initialManager }: FSRSConfigAppProps): 
                                 <span id="opt-progress-text" className="opt-progress-text">{reviewCount} / {threshold} Reviews</span>
                             </div>
                             <div className="opt-progress-track">
-                                <div id="opt-progress-fill" className={`opt-progress-fill${isTraining ? ' is-training' : ''}`} style={{ width: `${progressPercent}%`, backgroundColor: isEligible ? 'var(--md-primary)' : 'var(--md-primary-container)' }} />
+                                <div id="opt-progress-fill" className={`opt-progress-fill${isTraining ? ' is-training' : ''} ${isEligible ? 'opt-progress-fill--eligible' : 'opt-progress-fill--pending'}`} style={{ width: `${progressPercent}%` }} />
                             </div>
-                            <p id="opt-status-msg" className="opt-status-msg" style={{ color: isEligible ? 'var(--md-primary)' : 'var(--md-text-low)' }}>
+                            <p id="opt-status-msg" className={`opt-status-msg ${isEligible ? 'opt-status-msg--eligible' : 'opt-status-msg--pending'}`}>
                                 {isTraining
                                     ? 'Training in progress... This can take up to 5 minutes for very large histories. Please keep this tab open.'
                                     : (isEligible

@@ -374,3 +374,25 @@ button:disabled:hover {
         scroll-behavior: auto !important;
     }
 }
+
+.is-hidden {
+    display: none !important;
+}
+
+.slot-delete-icon {
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+}
+
+.settings-group--spaced {
+    margin-top: var(--space-4);
+}
+
+.add-slot-btn {
+    margin-top: var(--space-2);
+}
+
+.action-buttons--spaced {
+    margin-top: var(--space-5);
+}

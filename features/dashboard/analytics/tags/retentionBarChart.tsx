@@ -36,9 +36,16 @@ export const RetentionBarRow: FunctionalComponent<RetentionBarRowProps> = ({
                 <span
                     class={`tag-badge clickable-tag ${colorClass}`}
                     data-tag={tag}
-                    style={{ cursor: 'pointer' }}
+                    role="button"
+                    tabIndex={0}
                     title="View all cards for this tag"
                     onClick={() => onTagClick && onTagClick(tag)}
+                    onKeyDown={(e) => {
+                        if ((e.key === 'Enter' || e.key === ' ') && onTagClick) {
+                            e.preventDefault();
+                            onTagClick(tag);
+                        }
+                    }}
                 >
                     {tag}
                 </span>

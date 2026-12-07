@@ -89,9 +89,9 @@ export const RecoveryTable: FunctionalComponent<RecoveryTableProps> = ({ cards, 
                                     <td>{stab}</td>
                                     <td>
                                         {isRecovered ? (
-                                            <span style={{ color: 'var(--md-success)' }}>✓</span>
+                                            <span class="text-success" aria-label="Recovered">✓</span>
                                         ) : (
-                                            <span style={{ color: 'var(--md-danger)' }}>⚠</span>
+                                            <span class="text-danger" aria-label="Struggling">⚠</span>
                                         )}
                                     </td>
                                     <td>
@@ -99,14 +99,13 @@ export const RecoveryTable: FunctionalComponent<RecoveryTableProps> = ({ cards, 
                                             <a
                                                 href={buildEditorRemediationUrl(c)}
                                                 target="_blank"
-                                                class="btn btn-secondary rewrite-elaborate-link"
-                                                style={{ padding: '4px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                                                class="btn btn-secondary btn-compact rewrite-elaborate-link"
                                                 title="Rewrite mental model, trigger cue, and approach in Editor"
                                             >
                                                 Rewrite &amp; Elaborate
                                             </a>
                                         ) : (
-                                            <span style={{ color: 'var(--md-text-low)' }}>-</span>
+                                            <span class="text-muted">-</span>
                                         )}
                                     </td>
                                 </tr>
@@ -149,13 +148,13 @@ export const RecoveryTrackingComponent: FunctionalComponent<RecoveryTrackingProp
     return (
         <div class="recovery-sections">
             <div class="recovery-column">
-                <h4 class="recovery-title"><span style={{ color: 'var(--md-success)' }}>✓</span> Recovered</h4>
+                <h4 class="recovery-title"><span class="text-success" aria-hidden="true">✓</span> Recovered</h4>
                 <p class="recovery-desc">Cards that had multiple lapses but are now stable.</p>
                 <RecoveryTable cards={filteredRecovered.slice(0, 5)} isRecovered={true} />
             </div>
             
             <div class="recovery-column">
-                <h4 class="recovery-title"><span style={{ color: 'var(--md-danger)' }}>⚠</span> Still Struggling</h4>
+                <h4 class="recovery-title"><span class="text-danger" aria-hidden="true">⚠</span> Still Struggling</h4>
                 <p class="recovery-desc">Cards with recent/frequent lapses.</p>
                 <RecoveryTable cards={filteredLapsed.slice(0, 5)} isRecovered={false} />
             </div>

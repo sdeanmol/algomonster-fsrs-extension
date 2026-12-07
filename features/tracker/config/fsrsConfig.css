@@ -819,6 +819,26 @@ label {
     font-weight: 600;
 }
 
+.is-hidden {
+    display: none !important;
+}
+
+.opt-progress-fill--eligible {
+    background-color: var(--md-primary);
+}
+
+.opt-progress-fill--pending {
+    background-color: var(--md-primary-container);
+}
+
+.opt-status-msg--eligible {
+    color: var(--md-primary);
+}
+
+.opt-status-msg--pending {
+    color: var(--md-text-low);
+}
+
 @media (max-width: 768px) {
     .container {
         margin: 24px auto 40px;

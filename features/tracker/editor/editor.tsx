@@ -175,9 +175,8 @@ export function EditorHeader({
                     }}
                 >
                     <svg
-                        className="svg-icon"
+                        className="svg-icon editor-close-icon"
                         viewBox="0 0 24 24"
-                        style={{ marginRight: '4px', width: '12px', height: '12px' }}
                         aria-hidden="true"
                     >
                         <line x1="19" y1="12" x2="5" y2="12" />
@@ -208,14 +207,14 @@ export function EditorHeader({
                 >
                     {isPreviewMode ? (
                         <Fragment>
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px', stroke: 'currentColor' }} aria-hidden="true">
+                            <svg className="svg-icon editor-btn-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg> Edit
                         </Fragment>
                     ) : (
                         <Fragment>
-                            <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '13px', height: '13px', stroke: 'currentColor' }} aria-hidden="true">
+                            <svg className="svg-icon editor-btn-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                                 <circle cx="12" cy="12" r="3" />
                             </svg> Preview
@@ -329,7 +328,7 @@ export function EditorFooter({ isCardExisting = true, onSave, onSaveAndClose }: 
         <div className="editor-footer">
             <div className="footer-actions">
                 <button id="save-btn" className="btn btn-secondary" onClick={onSave}>
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', stroke: 'currentColor' }} aria-hidden="true">
+                    <svg className="svg-icon editor-btn-icon-md" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                         <polyline points="17 21 17 13 7 13 7 21" />
                         <polyline points="7 3 7 8 15 8" />
@@ -337,7 +336,7 @@ export function EditorFooter({ isCardExisting = true, onSave, onSaveAndClose }: 
                     {isCardExisting ? 'Save Progress' : 'Save Draft'}
                 </button>
                 <button id="save-close-btn" className="btn btn-primary" onClick={onSaveAndClose}>
-                    <svg className="svg-icon" viewBox="0 0 24 24" style={{ width: '14px', height: '14px', stroke: 'currentColor' }} aria-hidden="true">
+                    <svg className="svg-icon editor-btn-icon-md" viewBox="0 0 24 24" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12" />
                     </svg>
                     Save & Close
@@ -457,7 +456,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                 />
 
                 <div className="card-type-row">
-                    <label htmlFor="card-type-select" className="cognitive-field-label" style={{ marginBottom: 0 }}>
+                    <label htmlFor="card-type-select" className="cognitive-field-label cognitive-field-label--flush">
                         Card Type:
                     </label>
                     <select
@@ -514,7 +513,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
 
                         <div>
                             <div className="plain-summary-header">
-                                <label htmlFor="plain-summary-input" className="cognitive-field-label" style={{ marginBottom: 0 }}>
+                                <label htmlFor="plain-summary-input" className="cognitive-field-label cognitive-field-label--flush">
                                     1-Sentence Core Idea (Feynman Check Plain English):
                                 </label>
                                 <span
@@ -535,7 +534,7 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                         </div>
 
                         <div className="confusable-cards-section">
-                            <label htmlFor="confusable-search-input" className="cognitive-field-label" style={{ marginBottom: 0 }}>
+                            <label htmlFor="confusable-search-input" className="cognitive-field-label cognitive-field-label--flush">
                                 Confusable Counterparts:
                             </label>
                             {confusableIds.length > 0 ? (

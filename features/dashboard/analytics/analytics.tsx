@@ -116,7 +116,7 @@ export interface AnalyticsSidebarProps {
 
 export const AnalyticsSidebar: FunctionalComponent<AnalyticsSidebarProps> = ({ currentTab, onSelectTab }) => {
     return (
-        <nav class="sidebar">
+        <nav class="sidebar" aria-label="Analytics sections">
             <div class="sidebar-header">
                 <h2>
                     <svg class="svg-icon logo-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -133,6 +133,7 @@ export const AnalyticsSidebar: FunctionalComponent<AnalyticsSidebarProps> = ({ c
                     <button
                         class={`nav-btn ${currentTab === 'overview' ? 'active' : ''}`}
                         data-tab="overview"
+                        aria-current={currentTab === 'overview' ? 'page' : undefined}
                         onClick={() => onSelectTab('overview')}
                     >
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -148,6 +149,7 @@ export const AnalyticsSidebar: FunctionalComponent<AnalyticsSidebarProps> = ({ c
                     <button
                         class={`nav-btn ${currentTab === 'readiness' ? 'active' : ''}`}
                         data-tab="readiness"
+                        aria-current={currentTab === 'readiness' ? 'page' : undefined}
                         onClick={() => onSelectTab('readiness')}
                     >
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -165,6 +167,7 @@ export const AnalyticsSidebar: FunctionalComponent<AnalyticsSidebarProps> = ({ c
                     <button
                         class={`nav-btn ${currentTab === 'memory' ? 'active' : ''}`}
                         data-tab="memory"
+                        aria-current={currentTab === 'memory' ? 'page' : undefined}
                         onClick={() => onSelectTab('memory')}
                     >
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -179,6 +182,7 @@ export const AnalyticsSidebar: FunctionalComponent<AnalyticsSidebarProps> = ({ c
                     <button
                         class={`nav-btn ${currentTab === 'simulation' ? 'active' : ''}`}
                         data-tab="simulation"
+                        aria-current={currentTab === 'simulation' ? 'page' : undefined}
                         onClick={() => onSelectTab('simulation')}
                     >
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -194,6 +198,7 @@ export const AnalyticsSidebar: FunctionalComponent<AnalyticsSidebarProps> = ({ c
                     <button
                         class={`nav-btn ${currentTab === 'tags' ? 'active' : ''}`}
                         data-tab="tags"
+                        aria-current={currentTab === 'tags' ? 'page' : undefined}
                         onClick={() => onSelectTab('tags')}
                     >
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -211,6 +216,7 @@ export const AnalyticsSidebar: FunctionalComponent<AnalyticsSidebarProps> = ({ c
                     <button
                         class={`nav-btn ${currentTab === 'performance' ? 'active' : ''}`}
                         data-tab="performance"
+                        aria-current={currentTab === 'performance' ? 'page' : undefined}
                         onClick={() => onSelectTab('performance')}
                     >
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -224,6 +230,7 @@ export const AnalyticsSidebar: FunctionalComponent<AnalyticsSidebarProps> = ({ c
                     <button
                         class={`nav-btn ${currentTab === 'insights' ? 'active' : ''}`}
                         data-tab="insights"
+                        aria-current={currentTab === 'insights' ? 'page' : undefined}
                         onClick={() => onSelectTab('insights')}
                     >
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">

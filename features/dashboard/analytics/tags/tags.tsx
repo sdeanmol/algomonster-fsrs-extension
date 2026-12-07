@@ -23,7 +23,7 @@ export interface TagsNextActionBannerProps {
 export const TagsNextActionBanner: FunctionalComponent<TagsNextActionBannerProps> = ({ weakestTag, globalRetention }) => {
     if (weakestTag && weakestTag.trueRetention < (globalRetention - 5)) {
         return (
-            <div class="actionable-insight-banner warning" style={{ marginBottom: 0 }}>
+            <div class="actionable-insight-banner warning ana-banner-flush">
                 <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                     <line x1="7" y1="7" x2="7.01" y2="7" />
@@ -37,7 +37,7 @@ export const TagsNextActionBanner: FunctionalComponent<TagsNextActionBannerProps
     }
 
     return (
-        <div class="actionable-insight-banner success" style={{ marginBottom: 0 }}>
+        <div class="actionable-insight-banner success ana-banner-flush">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                 <line x1="7" y1="7" x2="7.01" y2="7" />
@@ -111,6 +111,12 @@ Tag Colors (Due Cards):
                 <div id="coverage-table-container">
                     <CoverageTableComponent stats={stats} totalCards={totalCards} onTagClick={handleTagClick} />
                 </div>
+                <details class="ana-disclosure">
+                    <summary>Tag Urgency Color Legend</summary>
+                    <div class="ana-disclosure-body">
+                        Green: 0 due · Light Blue: 1–5 due · Yellow: 6–10 due · Pink: 11–20 due · Red: 21+ due. Click any tag badge to open filtered cards.
+                    </div>
+                </details>
             </div>
             
             <div class="tags-panel ana-panel-wide">

@@ -24,7 +24,7 @@ export interface PerformanceNextActionBannerProps {
 export const PerformanceNextActionBanner: FunctionalComponent<PerformanceNextActionBannerProps> = ({ strugglingCount }) => {
     if (strugglingCount > 0) {
         return (
-            <div class="actionable-insight-banner warning" style={{ marginBottom: 0 }}>
+            <div class="actionable-insight-banner warning ana-banner-flush">
                 <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <line x1="12" y1="8" x2="12" y2="12" />
@@ -39,7 +39,7 @@ export const PerformanceNextActionBanner: FunctionalComponent<PerformanceNextAct
     }
 
     return (
-        <div class="actionable-insight-banner success" style={{ marginBottom: 0 }}>
+        <div class="actionable-insight-banner success ana-banner-flush">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
             </svg>

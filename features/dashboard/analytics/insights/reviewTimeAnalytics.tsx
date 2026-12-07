@@ -106,27 +106,27 @@ export const ReviewTimeAnalyticsView: FunctionalComponent<ReviewTimeAnalyticsVie
     return (
         <div>
             <ReviewTimeHighlightBanner highlightText={highlightText} />
-            <div style={{ display: 'flex', height: '180px', marginTop: '16px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', paddingBottom: '28px' }}>
-                    <div style={{ height: '150px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--md-text-med)', textAlign: 'right', paddingRight: '8px', borderRight: '1px solid var(--md-border)', width: '40px', boxSizing: 'border-box' }}>
-                        <span style={{ transform: 'translateY(-50%)' }}>100%</span>
-                        <span style={{ transform: 'translateY(-50%)' }}>75%</span>
-                        <span style={{ transform: 'translateY(-50%)' }}>50%</span>
-                        <span style={{ transform: 'translateY(-50%)' }}>25%</span>
-                        <span style={{ transform: 'translateY(-20%)' }}>0%</span>
+            <div class="rta-chart-wrap">
+                <div class="rta-y-axis">
+                    <div class="rta-y-labels">
+                        <span class="rta-y-label">100%</span>
+                        <span class="rta-y-label">75%</span>
+                        <span class="rta-y-label">50%</span>
+                        <span class="rta-y-label">25%</span>
+                        <span class="rta-y-label--zero">0%</span>
                     </div>
                 </div>
                 
-                <div style={{ flex: 1, position: 'relative', height: '100%' }}>
-                    <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '150px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pointerEvents: 'none', zIndex: 0 }}>
-                        <div style={{ borderTop: '1px dashed var(--md-border)', opacity: 0.3, width: '100%' }} />
-                        <div style={{ borderTop: '1px dashed var(--md-border)', opacity: 0.3, width: '100%' }} />
-                        <div style={{ borderTop: '1px dashed var(--md-border)', opacity: 0.3, width: '100%' }} />
-                        <div style={{ borderTop: '1px dashed var(--md-border)', opacity: 0.3, width: '100%' }} />
-                        <div style={{ borderTop: '1px solid var(--md-border)', opacity: 0.8, width: '100%' }} />
+                <div class="rta-plot-area">
+                    <div class="rta-grid-lines">
+                        <div class="rta-grid-line" />
+                        <div class="rta-grid-line" />
+                        <div class="rta-grid-line" />
+                        <div class="rta-grid-line" />
+                        <div class="rta-grid-line--base" />
                     </div>
                     
-                    <svg width="100%" height="150px" style={{ position: 'absolute', top: 0, left: 0, zIndex: 1, overflow: 'visible' }}>
+                    <svg width="100%" height="150px" class="rta-svg">
                         {points.slice(0, points.length - 1).map((p, i) => (
                             <line
                                 key={i}
@@ -152,30 +152,19 @@ export const ReviewTimeAnalyticsView: FunctionalComponent<ReviewTimeAnalyticsVie
                         ))}
                     </svg>
                     
-                    <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '180px', zIndex: 2 }}>
+                    <div class="rta-buckets-overlay">
                         {points.map((p, i) => {
                             const timeStr = (p.d.avgDurationMs !== null && p.d.avgDurationMs !== undefined) ? (p.d.avgDurationMs / 1000).toFixed(1) + 's' : 'N/A';
                             const bucketLabel = (TIME_OF_DAY_BUCKET_NAMES[p.d.bucket] || p.d.bucket).split(' ')[0];
                             return (
                                 <div
                                     key={i}
-                                    style={{
-                                        position: 'absolute',
-                                        left: `${p.x}%`,
-                                        top: 0,
-                                        height: '100%',
-                                        width: '25%',
-                                        marginLeft: '-12.5%',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        alignItems: 'center',
-                                        justifyContent: 'flex-end',
-                                        cursor: 'pointer'
-                                    }}
+                                    class="rta-bucket-col"
+                                    style={{ left: `${p.x}%` }}
                                     title={`Recall: ${p.d.retention}%, Avg Time: ${timeStr}, Reviews: ${p.d.reviews}`}
                                 >
-                                    <div style={{ flex: 1, width: '100%' }} title={`Recall: ${p.d.retention}%, Avg Time: ${timeStr}, Reviews: ${p.d.reviews}`} />
-                                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--md-text)', marginBottom: '5px', whiteSpace: 'nowrap' }}>
+                                    <div class="rta-bucket-spacer" title={`Recall: ${p.d.retention}%, Avg Time: ${timeStr}, Reviews: ${p.d.reviews}`} />
+                                    <div class="rta-bucket-label">
                                         {bucketLabel}
                                     </div>
                                 </div>

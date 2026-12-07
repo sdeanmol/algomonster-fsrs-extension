@@ -8,6 +8,7 @@
  */
 
 import { h, Fragment, FunctionalComponent, render as preactRender } from 'preact';
+import { useState } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { DataUtils, TagStats } from '../utils/dataUtils';
 import { resolveContainer } from '../utils/resolveContainer';
@@ -27,9 +28,15 @@ export const getTagColorClass = (dueCount: number): string => {
 };
 
 export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = ({ stats, totalCards, onTagClick }) => {
+    const [showAll, setShowAll] = useState(false);
+
     if (!stats || stats.length === 0) {
         return <div class="retention-empty">No tags found.</div>;
     }
+
+    const INITIAL_LIMIT = 12;
+    const hasMore = stats.length > INITIAL_LIMIT;
+    const visibleStats = hasMore && !showAll ? stats.slice(0, INITIAL_LIMIT) : stats;
 
     return (
         <div class="table-responsive">
@@ -45,7 +52,7 @@ export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = (
                     </tr>
                 </thead>
                 <tbody>
-                    {stats.map(s => {
+                    {visibleStats.map(s => {
                         const pct = totalCards > 0 ? Math.round((s.count / totalCards) * 100) : 0;
                         const retentionPct = Math.min(100, Math.max(0, Math.round(s.trueRetention)));
                         const colorClass = getTagColorClass(s.due);
@@ -56,9 +63,16 @@ export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = (
                                     <span
                                         class={`tag-badge clickable-tag ${colorClass}`}
                                         data-tag={s.tag}
-                                        style={{ cursor: 'pointer' }}
+                                        role="button"
+                                        tabIndex={0}
                                         title="View all cards for this tag"
                                         onClick={() => onTagClick && onTagClick(s.tag)}
+                                        onKeyDown={(e) => {
+                                            if ((e.key === 'Enter' || e.key === ' ') && onTagClick) {
+                                                e.preventDefault();
+                                                onTagClick(s.tag);
+                                            }
+                                        }}
                                     >
                                         {s.tag}
                                     </span>
@@ -85,6 +99,18 @@ export const CoverageTableComponent: FunctionalComponent<CoverageTableProps> = (
                     })}
                 </tbody>
             </table>
+            {hasMore && (
+                <div class="ana-show-more-wrap">
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-compact"
+                        aria-expanded={showAll}
+                        onClick={() => setShowAll(prev => !prev)}
+                    >
+                        {showAll ? 'Show Fewer Tags' : `Show All ${stats.length} Tags`}
+                    </button>
+                </div>
+            )}
         </div>
     );
 };
