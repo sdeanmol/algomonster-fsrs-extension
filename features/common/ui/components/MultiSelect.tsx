@@ -142,7 +142,7 @@ export function MultiSelect({
             </button>
 
             <div
-                className="multi-select-dropdown"
+                className={`multi-select-dropdown${isOpen ? ' is-open' : ''}`}
                 style={{ display: isOpen ? 'block' : 'none' }}
                 onClick={(e: MouseEvent) => e.stopPropagation()}
             >

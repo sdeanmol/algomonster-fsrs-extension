@@ -23,8 +23,24 @@
    Managed dynamically via features/common/theme-sync.ts
    ========================================================================== */
 :root {
-    --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color-scheme: dark;
+    accent-color: var(--md-primary);
+
+    --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Typography Hierarchy */
+    --text-xs: 11px;
+    --text-sm: 12px;
+    --text-base: 13px;
+    --text-md: 14px;
+    --text-lg: 16px;
+    --text-xl: 20px;
+    --text-2xl: 24px;
+    --leading-tight: 1.25;
+    --leading-normal: 1.5;
+    --leading-relaxed: 1.65;
+    --tracking-tight: -0.015em;
 
     /* Concentric Radii Scale */
     --radius-xs: 6px;
@@ -43,67 +59,90 @@
     --space-6: 24px;
     --space-8: 32px;
 
+    /* Accessible Hit Targets & Control Heights */
+    --control-height-sm: 30px;
+    --control-height-md: 36px;
+    --control-height-lg: 44px;
+    --hit-target-min: 36px;
+    --hit-target-comfortable: 44px;
+
     /* Motion Tokens */
-    --motion-fast: 150ms;
-    --motion-standard: 220ms;
+    --motion-fast: 140ms;
+    --motion-standard: 200ms;
+    --motion-slow: 280ms;
     --ease-standard: cubic-bezier(0.2, 0, 0, 1);
     --ease-decelerate: cubic-bezier(0, 0, 0, 1);
-    --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.15);
+    --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.12);
     --md-focus-ring-offset: 2px;
 
-    /* Core MD3 Dark Palette (Default) */
-    --md-bg: #0e0e11;
-    --md-surface-dim: #0b0b0e;
-    --md-surface: #17181c;
-    --md-surface-1: #17181c;
-    --md-surface-2: #1d1f25;
-    --md-surface-3: #252730;
-    --md-surface-variant: #22232a;
-    --md-surface-glass: rgba(23, 24, 28, 0.86);
+    /* Core MD3 + Apple HIG Dark Palette (Default) */
+    --md-bg: #0b0c0f;
+    --md-surface-dim: #08090c;
+    --md-surface: #141519;
+    --md-surface-1: #141519;
+    --md-surface-2: #1b1d23;
+    --md-surface-3: #23262e;
+    --md-surface-variant: #1e2027;
+    --md-surface-glass: rgba(20, 21, 25, 0.84);
 
-    --md-border: #2d2f39;
-    --md-border-subtle: rgba(255, 255, 255, 0.06);
-    --md-border-strong: rgba(255, 255, 255, 0.14);
-    --md-border-hover: #3d404f;
+    /* Subtle Hairlines & Borders */
+    --md-border-subtle: rgba(255, 255, 255, 0.07);
+    --md-border: rgba(255, 255, 255, 0.11);
+    --md-border-hover: rgba(255, 255, 255, 0.19);
+    --md-border-strong: rgba(255, 255, 255, 0.18);
+    --md-hairline: var(--md-border-subtle);
+    --hairline: 1px solid var(--md-border-subtle);
 
-    --md-primary: #a8c7fa;
-    /* Google Light Blue Accent */
+    /* Restrained Accent & Semantic Palette */
+    --md-primary: #9ec0fa;
+    /* Calm Google Blue Accent */
     --md-on-primary: #062e6f;
-    --md-primary-container: #1b3d75;
+    --md-primary-container: #1b3a6d;
     --md-on-primary-container: #d3e3fd;
 
     --md-secondary: #c4c6d0;
     --md-on-secondary: #2e3038;
-    --md-secondary-container: #44474e;
+    --md-secondary-container: #393c44;
     --md-on-secondary-container: #e2e2ec;
 
     --md-success: #81c995;
-    /* Light Green */
     --md-success-container: #143825;
     --md-on-success-container: #c4eed0;
     --md-warning: #fde293;
-    /* Light Yellow/Orange */
     --md-warning-container: #3d2b00;
     --md-on-warning-container: #fef0c7;
     --md-danger: #f28b82;
-    /* Light Red */
     --md-danger-container: #3d100c;
     --md-on-danger-container: #fad2cf;
     --md-danger-border: rgba(242, 139, 130, 0.28);
 
-    --md-text-high: #e3e2e6;
-    --md-text-med: #c7c6ca;
-    --md-text-low: #8e9099;
+    /* Text Contrast Hierarchy */
+    --md-text-high: #e6e6eb;
+    --md-text-med: #b8bac2;
+    --md-text-low: #868993;
 
     /* Tactile State Layers */
-    --md-state-hover: rgba(168, 199, 250, 0.08);
-    --md-state-pressed: rgba(168, 199, 250, 0.14);
-    --md-focus-ring: rgba(168, 199, 250, 0.32);
+    --md-state-hover: rgba(158, 192, 250, 0.08);
+    --md-state-pressed: rgba(158, 192, 250, 0.14);
+    --md-focus-ring: rgba(158, 192, 250, 0.34);
 
     /* Restrained Elevation Shadows */
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--md-border-subtle);
-    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.32), 0 1px 3px rgba(0, 0, 0, 0.22);
-    --shadow-3: 0 10px 28px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.28);
+    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.32), 0 1px 3px rgba(0, 0, 0, 0.2);
+    --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.28);
+
+    /* Compact Popover & Floating Surface Tokens */
+    --popover-bg: rgba(24, 26, 32, 0.92);
+    --popover-border: rgba(255, 255, 255, 0.12);
+    --popover-shadow: 0 8px 24px rgba(0, 0, 0, 0.44), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --popover-radius: var(--radius-md);
+    --popover-padding: var(--space-2);
+    --popover-blur: blur(14px) saturate(1.35);
+
+    /* Scrollbar Tokens */
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.18);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
 }
 
 /**
@@ -112,23 +151,28 @@
  * whenever the user selects light mode in options or system preferences trigger light mode.
  */
 :root.light-theme {
-    /* Core MD3 Light Palette */
-    --md-bg: #f8f9fc;
-    --md-surface-dim: #f1f3f8;
+    color-scheme: light;
+
+    /* Core MD3 + Apple HIG Light Palette */
+    --md-bg: #f6f8fb;
+    --md-surface-dim: #eef1f6;
     --md-surface: #ffffff;
     --md-surface-1: #ffffff;
-    --md-surface-2: #f5f7fb;
-    --md-surface-3: #eceff6;
-    --md-surface-variant: #f0f4f9;
+    --md-surface-2: #f4f6fa;
+    --md-surface-3: #ebeff6;
+    --md-surface-variant: #f0f3f8;
     --md-surface-glass: rgba(255, 255, 255, 0.88);
 
-    --md-border: #dbe2ef;
+    /* Subtle Hairlines & Borders */
     --md-border-subtle: rgba(15, 23, 42, 0.06);
-    --md-border-strong: rgba(15, 23, 42, 0.14);
-    --md-border-hover: #b9cadc;
+    --md-border: rgba(15, 23, 42, 0.11);
+    --md-border-hover: rgba(15, 23, 42, 0.2);
+    --md-border-strong: rgba(15, 23, 42, 0.16);
+    --md-hairline: var(--md-border-subtle);
+    --hairline: 1px solid var(--md-border-subtle);
 
+    /* Restrained Accent & Semantic Palette */
     --md-primary: #1a73e8;
-    /* Vibrant Blue */
     --md-on-primary: #ffffff;
     --md-primary-container: #d2e3fc;
     --md-on-primary-container: #0d1d3a;
@@ -139,22 +183,20 @@
     --md-on-secondary-container: #1b1d22;
 
     --md-success: #1e8e3e;
-    /* Vibrant Green */
     --md-success-container: #e6f4ea;
     --md-on-success-container: #0d4721;
-    --md-warning: #f9ab00;
-    /* Vibrant Orange/Yellow */
+    --md-warning: #e37400;
     --md-warning-container: #fef7e0;
     --md-on-warning-container: #5c3d00;
     --md-danger: #d93025;
-    /* Vibrant Red */
     --md-danger-container: #fce8e6;
     --md-on-danger-container: #7a1b14;
     --md-danger-border: rgba(217, 48, 37, 0.24);
 
-    --md-text-high: #1c1c1f;
-    --md-text-med: #45474a;
-    --md-text-low: #75777a;
+    /* Text Contrast Hierarchy */
+    --md-text-high: #181a1f;
+    --md-text-med: #494c54;
+    --md-text-low: #6d717c;
 
     /* Tactile State Layers */
     --md-state-hover: rgba(26, 115, 232, 0.06);
@@ -162,9 +204,22 @@
     --md-focus-ring: rgba(26, 115, 232, 0.24);
 
     /* Restrained Elevation Shadows */
-    --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 0 0 1px var(--md-border-subtle);
-    --shadow-2: 0 4px 12px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
-    --shadow-3: 0 10px 28px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(15, 23, 42, 0.05);
+    --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px var(--md-border-subtle);
+    --shadow-2: 0 4px 12px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+    --shadow-3: 0 12px 32px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(15, 23, 42, 0.05);
+
+    /* Compact Popover & Floating Surface Tokens */
+    --popover-bg: rgba(255, 255, 255, 0.94);
+    --popover-border: rgba(15, 23, 42, 0.1);
+    --popover-shadow: 0 8px 24px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.06);
+    --popover-radius: var(--radius-md);
+    --popover-padding: var(--space-2);
+    --popover-blur: blur(14px) saturate(1.25);
+
+    /* Scrollbar Tokens */
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: rgba(15, 23, 42, 0.18);
+    --scrollbar-thumb-hover: rgba(15, 23, 42, 0.3);
 }
 
 /* Shared Retention & Performance Fill Utility Classes (Theme Aware) */
@@ -205,7 +260,7 @@
 }
 
 /* Accessible Focus Rings */
-:is(button, a, input, select, textarea, [role="button"], [role="combobox"], .btn, .btn-text):focus-visible {
+:is(button, a, input, select, textarea, summary, [role="button"], [role="combobox"], [role="tab"], [tabindex]:not([tabindex="-1"]), .btn, .btn-text):focus-visible {
     outline: 2px solid var(--md-primary);
     outline-offset: var(--md-focus-ring-offset);
 }
@@ -216,8 +271,35 @@
     outline-offset: var(--md-focus-ring-offset);
 }
 
+@media (forced-colors: active) {
+    :is(button, a, input, select, textarea, summary, [role="button"], [role="combobox"], [role="tab"], [tabindex]:not([tabindex="-1"]), .btn, .btn-text):focus-visible {
+        outline: 2px solid Highlight;
+    }
+    .panel,
+    .card,
+    .toast,
+    .multi-select-dropdown {
+        border: 1px solid CanvasText;
+    }
+}
+
+/* Visually Hidden Utility (Screen-Reader Accessible) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+}
+
 /* Base resets */
-* {
+*,
+*::before,
+*::after {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
@@ -227,26 +309,36 @@ body {
     background-color: var(--md-bg);
     color: var(--md-text-high);
     font-family: var(--font-family);
-    line-height: 1.5;
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
-/* Scrollbars */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+/* Standard Scrollbars (with WebKit fallback) */
+:root {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: thin;
 }
 
-::-webkit-scrollbar-track {
-    background: var(--md-bg);
-}
+@supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
 
-::-webkit-scrollbar-thumb {
-    background: var(--md-border);
-    border-radius: 4px;
-}
+    ::-webkit-scrollbar-track {
+        background: var(--md-bg);
+    }
 
-::-webkit-scrollbar-thumb:hover {
-    background: var(--md-border-hover);
+    ::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: var(--radius-pill);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: var(--scrollbar-thumb-hover);
+    }
 }
 
 /* Utility icons styles */
@@ -267,9 +359,11 @@ body {
     background-color: var(--md-surface-variant);
     border: 1px solid var(--md-border);
     color: var(--md-text-high);
+    min-height: var(--control-height-md);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
-    font-size: 13px;
+    font-size: var(--text-base);
+    font-family: inherit;
     width: 100%;
 }
 
@@ -282,24 +376,59 @@ body {
     outline: none;
 }
 
-/* Material Design 3 Buttons */
+/* Material Design 3 + Apple HIG Buttons */
 .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    padding: 9px var(--space-4);
+    min-height: var(--control-height-md);
+    padding: 8px var(--space-4);
     border-radius: var(--radius-pill);
-    /* MD3 pill shape */
-    font-size: 13px;
+    font-size: var(--text-base);
     font-weight: 600;
+    line-height: 1;
     cursor: pointer;
     border: 1px solid transparent;
+    text-decoration: none;
+}
+
+.btn-sm {
+    min-height: var(--control-height-sm);
+    padding: 6px var(--space-3);
+    font-size: var(--text-sm);
+}
+
+.btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--hit-target-min);
+    min-height: var(--hit-target-min);
+    padding: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--md-text-med);
+    cursor: pointer;
+}
+
+@media (pointer: coarse) {
+    .btn,
+    .btn-icon,
+    .input-field,
+    .multi-select-trigger {
+        min-height: var(--hit-target-comfortable);
+    }
+    .btn-icon {
+        min-width: var(--hit-target-comfortable);
+    }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .btn:active {
-        transform: scale(0.98);
+    .btn:active:not(:disabled),
+    .btn-icon:active:not(:disabled) {
+        transform: scale(0.97);
     }
 }
 
@@ -358,6 +487,7 @@ body {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    min-height: var(--control-height-md);
     width: 100%;
 }
 
@@ -464,23 +594,41 @@ input:disabled + .slider {
     bottom: -60px;
     left: 50%;
     transform: translateX(-50%) scale(0.94);
-    background: var(--md-surface-glass);
-    backdrop-filter: blur(16px) saturate(1.4);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
-    border: 1px solid var(--md-border-strong);
-    border-radius: var(--radius-md);
+    background: var(--popover-bg);
+    backdrop-filter: var(--popover-blur);
+    -webkit-backdrop-filter: var(--popover-blur);
+    border: 1px solid var(--popover-border);
+    border-radius: var(--radius-pill);
     padding: 10px 18px;
-    font-size: 13px;
+    font-size: var(--text-base);
     font-weight: 500;
     color: var(--md-text-high);
     z-index: 10000;
-    box-shadow: var(--shadow-3);
+    box-shadow: var(--popover-shadow);
     opacity: 0;
     pointer-events: none;
     display: flex;
     align-items: center;
     gap: var(--space-2);
     max-width: min(420px, calc(100vw - 32px));
+}
+
+.toast--success {
+    border-color: rgba(129, 201, 149, 0.35);
+    color: var(--md-on-success-container);
+    background: var(--md-success-container);
+}
+
+.toast--warning {
+    border-color: rgba(253, 226, 147, 0.35);
+    color: var(--md-on-warning-container);
+    background: var(--md-warning-container);
+}
+
+.toast--danger {
+    border-color: var(--md-danger-border);
+    color: var(--md-on-danger-container);
+    background: var(--md-danger-container);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -655,6 +803,7 @@ canvas {
 
 .multi-select-trigger {
     width: 100%;
+    min-height: var(--control-height-md);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -664,7 +813,7 @@ canvas {
     color: var(--md-text-high);
     border: 1px solid var(--md-border);
     border-radius: var(--radius-sm);
-    font-size: 13px;
+    font-size: var(--text-base);
     font-family: inherit;
     cursor: pointer;
     text-align: left;
@@ -724,11 +873,30 @@ canvas {
     min-width: 220px;
     width: 100%;
     z-index: 1000;
-    background: var(--md-surface-1);
-    border: 1px solid var(--md-border-strong);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-2);
+    background: var(--popover-bg);
+    backdrop-filter: var(--popover-blur);
+    -webkit-backdrop-filter: var(--popover-blur);
+    border: 1px solid var(--popover-border);
+    border-radius: var(--popover-radius);
+    box-shadow: var(--popover-shadow);
     overflow: hidden;
+    transform-origin: top left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .multi-select-dropdown.is-open {
+        animation: algoPopoverIn var(--motion-fast) var(--ease-decelerate) both;
+    }
+    @keyframes algoPopoverIn {
+        from {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.98);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
 }
 
 .multi-select-search-wrap {

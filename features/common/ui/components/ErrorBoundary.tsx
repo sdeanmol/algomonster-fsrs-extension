@@ -116,12 +116,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                             type="button"
                             onClick={this.handleReset}
                             style={{
-                                padding: '4px 10px',
-                                borderRadius: 'var(--radius-xs, 6px)',
-                                border: '1px solid var(--md-danger-border, rgba(248, 113, 113, 0.5))',
-                                background: 'var(--md-danger, rgba(220, 38, 38, 0.85))',
+                                minHeight: '28px',
+                                padding: '5px 12px',
+                                borderRadius: 'var(--radius-pill, 9999px)',
+                                border: '1px solid var(--md-danger-border, rgba(242, 139, 130, 0.35))',
+                                background: 'var(--md-danger, #d93025)',
                                 color: 'var(--md-on-primary, #fff)',
-                                fontSize: '11px',
+                                fontSize: 'var(--text-sm, 12px)',
                                 fontWeight: 600,
                                 cursor: 'pointer'
                             }}
@@ -160,12 +161,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                             class="px-4 py-2 bg-red-600/40 hover:bg-red-600/60 text-white text-xs font-semibold rounded-lg transition-colors"
                             onClick={this.handleReset}
                             style={{
-                                padding: '6px 12px',
-                                borderRadius: 'var(--radius-sm, 8px)',
-                                border: '1px solid var(--md-danger-border, rgba(239, 68, 68, 0.45))',
-                                background: 'var(--md-surface-2, rgba(220, 38, 38, 0.35))',
+                                minHeight: 'var(--control-height-md, 36px)',
+                                padding: '7px 14px',
+                                borderRadius: 'var(--radius-pill, 9999px)',
+                                border: '1px solid var(--md-danger-border, rgba(242, 139, 130, 0.35))',
+                                background: 'var(--md-surface-2, rgba(220, 38, 38, 0.25))',
                                 color: 'var(--md-on-danger-container, #fff)',
-                                fontSize: '12px',
+                                fontSize: 'var(--text-sm, 12px)',
                                 fontWeight: 600,
                                 cursor: 'pointer'
                             }}
@@ -177,12 +179,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                             class="px-4 py-2 bg-red-600/40 hover:bg-red-600/60 text-white text-xs font-semibold rounded-lg transition-colors"
                             onClick={this.handleReload}
                             style={{
-                                padding: '6px 12px',
-                                borderRadius: 'var(--radius-sm, 8px)',
-                                border: '1px solid var(--md-danger-border, rgba(239, 68, 68, 0.45))',
-                                background: 'var(--md-danger, rgba(220, 38, 38, 0.55))',
+                                minHeight: 'var(--control-height-md, 36px)',
+                                padding: '7px 14px',
+                                borderRadius: 'var(--radius-pill, 9999px)',
+                                border: '1px solid var(--md-danger-border, rgba(242, 139, 130, 0.35))',
+                                background: 'var(--md-danger, #d93025)',
                                 color: 'var(--md-on-primary, #fff)',
-                                fontSize: '12px',
+                                fontSize: 'var(--text-sm, 12px)',
                                 fontWeight: 600,
                                 cursor: 'pointer'
                             }}

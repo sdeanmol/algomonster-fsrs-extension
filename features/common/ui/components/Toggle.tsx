@@ -26,6 +26,8 @@ export interface ToggleProps {
     disabled?: boolean;
     /** Optional additional CSS class names for styling customization */
     className?: string;
+    /** Optional accessible label when no visible label prop is provided */
+    ariaLabel?: string;
 }
 
 /**
@@ -41,7 +43,8 @@ export function Toggle({
     label,
     description,
     disabled = false,
-    className = ''
+    className = '',
+    ariaLabel
 }: ToggleProps): JSX.Element {
     const handleChange = (e: Event) => {
         const target = e.target as HTMLInputElement;
@@ -58,6 +61,7 @@ export function Toggle({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '12px',
+                minHeight: 'var(--control-height-md, 36px)',
                 width: '100%',
                 opacity: disabled ? 0.55 : 1
             }}
@@ -100,6 +104,7 @@ export function Toggle({
                     checked={checked}
                     aria-checked={checked ? 'true' : 'false'}
                     aria-disabled={disabled ? 'true' : undefined}
+                    aria-label={!label ? ariaLabel : undefined}
                     aria-describedby={descriptionId}
                     onChange={handleChange}
                     disabled={disabled}

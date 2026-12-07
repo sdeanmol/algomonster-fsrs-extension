@@ -8,12 +8,15 @@
 import { h, JSX } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 
+export type ToastVariant = 'default' | 'success' | 'warning' | 'danger';
+
 export interface ToastProps {
     id?: string;
     message?: string;
     isVisible?: boolean;
     durationMs?: number;
     className?: string;
+    variant?: ToastVariant;
 }
 
 export function Toast({
@@ -21,13 +24,19 @@ export function Toast({
     message: propMessage,
     isVisible: propVisible,
     durationMs = 2500,
-    className = 'toast'
+    className = 'toast',
+    variant: propVariant = 'default'
 }: ToastProps): JSX.Element {
     const [message, setMessage] = useState<string>(propMessage || '');
     const [visible, setVisible] = useState<boolean>(propVisible || false);
+    const [variant, setVariant] = useState<ToastVariant>(propVariant);
     const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const durationRef = useRef(durationMs);
     durationRef.current = durationMs;
+
+    useEffect(() => {
+        setVariant(propVariant);
+    }, [propVariant]);
 
     useEffect(() => {
         if (propMessage !== undefined) {
@@ -53,10 +62,11 @@ export function Toast({
 
     useEffect(() => {
         const handleToast = (event: Event) => {
-            const customEvent = event as CustomEvent<{ message: string; durationMs?: number }>;
+            const customEvent = event as CustomEvent<{ message: string; durationMs?: number; variant?: ToastVariant }>;
             if (customEvent.detail && typeof customEvent.detail.message === 'string') {
                 const text = customEvent.detail.message;
                 setMessage(text);
+                setVariant(customEvent.detail.variant ?? 'default');
                 setVisible(true);
 
                 if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
@@ -83,10 +93,12 @@ export function Toast({
         };
     }, []);
 
+    const variantClass = variant !== 'default' ? ` toast--${variant}` : '';
+
     return (
         <div
             id={id}
-            className={`${className}${visible ? ' show' : ''}`}
+            className={`${className}${variantClass}${visible ? ' show' : ''}`}
             role="status"
             aria-live="polite"
             aria-atomic="true"
