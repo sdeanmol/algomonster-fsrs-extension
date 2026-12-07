@@ -230,6 +230,13 @@
     overflow: hidden;
 }
 
+.fsrs-container-inner {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 40px);
+    min-height: 0;
+}
+
 @media (prefers-reduced-motion: no-preference) {
     #algo-fsrs-container {
         animation: fsrs-slide-up 0.2s cubic-bezier(0.2, 0, 0, 1);
@@ -322,8 +329,17 @@
     display: flex;
     flex-direction: column;
     gap: var(--fsrs-space-3, 12px);
-    overflow: visible;
+    flex: 1 1 auto;
     min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    overflow-anchor: none;
+}
+
+#fsrs-body > *,
+#fsrs-review-ui > * {
+    flex-shrink: 0;
 }
 
 #algo-fsrs-container .fsrs-cues-disclosure .fsrs-disclosure-content {
@@ -549,59 +565,102 @@
     transform: scale(0.98);
 }
 
-/* Progressive Disclosure (<details class="fsrs-disclosure">) */
-#algo-fsrs-container details.fsrs-disclosure {
+/* Progressive Disclosure (.fsrs-disclosure with CSS Grid 0fr -> 1fr Apple HIG transition) */
+#algo-fsrs-container .fsrs-disclosure {
     background: var(--w-surface);
     border: var(--w-hairline);
     border-radius: var(--fsrs-radius-card, 12px);
     overflow: hidden;
-    transition: border-color 0.15s ease;
+    transition: border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-#algo-fsrs-container details.fsrs-disclosure[open] {
+#algo-fsrs-container .fsrs-disclosure.is-open {
     border-color: var(--w-border-hover);
 }
 
-#algo-fsrs-container summary.fsrs-disclosure-summary {
-    list-style: none;
+#algo-fsrs-container .fsrs-disclosure-summary {
+    width: 100%;
+    background: transparent;
+    border: none;
+    text-align: left;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     min-height: 36px;
     padding: 8px 12px;
+    font-family: inherit;
     font-size: 12px;
     font-weight: 600;
     color: var(--w-text-med);
     cursor: pointer;
     user-select: none;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-#algo-fsrs-container summary.fsrs-disclosure-summary::-webkit-details-marker {
-    display: none;
+#algo-fsrs-container .fsrs-disclosure-summary-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
 }
 
-#algo-fsrs-container summary.fsrs-disclosure-summary::after {
+#algo-fsrs-container .fsrs-disclosure-summary::after {
     content: "";
     width: 6px;
     height: 6px;
     border-right: 1.5px solid currentColor;
     border-bottom: 1.5px solid currentColor;
     transform: rotate(-45deg);
-    transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     flex-shrink: 0;
     opacity: 0.7;
 }
 
-#algo-fsrs-container details.fsrs-disclosure[open] > summary.fsrs-disclosure-summary::after {
+#algo-fsrs-container .fsrs-disclosure.is-open > .fsrs-disclosure-summary::after {
     transform: rotate(45deg);
 }
 
 @media (hover: hover) {
-    #algo-fsrs-container summary.fsrs-disclosure-summary:hover {
+    #algo-fsrs-container .fsrs-disclosure-summary:hover {
         background: var(--w-surface-hover);
         color: var(--w-text);
+    }
+}
+
+#algo-fsrs-container .fsrs-disclosure-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear 0.26s;
+}
+
+#algo-fsrs-container .fsrs-disclosure.is-open > .fsrs-disclosure-panel {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    transition:
+        grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.04s,
+        visibility 0s linear 0s;
+}
+
+#algo-fsrs-container .fsrs-disclosure-panel-inner {
+    overflow: hidden;
+    min-height: 0;
+    contain: layout;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #algo-fsrs-container .fsrs-disclosure,
+    #algo-fsrs-container .fsrs-disclosure-summary,
+    #algo-fsrs-container .fsrs-disclosure-summary::after,
+    #algo-fsrs-container .fsrs-disclosure-panel {
+        transition: none;
     }
 }
 
@@ -1409,35 +1468,6 @@ input.algo-tag-inline-input::placeholder,
 .fsrs-history-list::-webkit-scrollbar-thumb {
     background: var(--w-border-strong);
     border-radius: 9999px;
-}
-
-.fsrs-lapse-disclosure {
-    margin: 6px 0 8px;
-}
-
-.fsrs-lapse-toggle-btn {
-    width: 100%;
-    min-height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 10px;
-    font-size: 11.5px;
-    font-weight: 500;
-    color: var(--w-text-med);
-    background: var(--w-bg-dark);
-    border: var(--w-hairline);
-    border-radius: var(--fsrs-radius-control, 8px);
-    cursor: pointer;
-    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
-}
-
-@media (hover: hover) {
-    .fsrs-lapse-toggle-btn:hover {
-        color: var(--w-text);
-        border-color: var(--w-border-hover);
-        background: var(--w-surface-hover);
-    }
 }
 
 .fsrs-lapse-reasons {
@@ -2341,7 +2371,7 @@ input.algo-tag-inline-input::placeholder,
         border: 1px solid ButtonText !important;
     }
 
-    #algo-fsrs-container details.fsrs-disclosure,
+    #algo-fsrs-container .fsrs-disclosure,
     #algo-fsrs-container .fsrs-problem-hero,
     #algo-fsrs-container .fsrs-solution-card,
     #algo-fsrs-container .fsrs-review-footer,
@@ -2630,7 +2660,6 @@ input.algo-tag-inline-input::placeholder,
 }
 
 #algo-fsrs-container .fsrs-lapse-reasons-wrap {
-    margin-top: 10px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -2793,7 +2822,7 @@ input.algo-tag-inline-input::placeholder,
     #algo-fsrs-container .fsrs-toolbar-btn,
     #algo-fsrs-container .fsrs-chip-btn,
     #algo-fsrs-container .fsrs-tag-chip,
-    #algo-fsrs-container summary.fsrs-disclosure-summary {
+    #algo-fsrs-container .fsrs-disclosure-summary {
         min-height: 44px;
     }
 

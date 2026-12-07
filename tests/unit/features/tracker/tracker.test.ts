@@ -1437,13 +1437,19 @@ describe('Tracker Floating Widget', () => {
         showAnswerBtn.click();
       }
 
+      const disclosure = document.querySelector('.fsrs-lapse-disclosure') as HTMLElement;
       const toggleBtn = document.querySelector('.fsrs-lapse-toggle-btn') as HTMLButtonElement;
+      const panel = disclosure?.querySelector('.fsrs-disclosure-panel') as HTMLElement;
+      expect(disclosure).not.toBeNull();
       expect(toggleBtn).not.toBeNull();
       expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
-      expect(document.querySelector('[data-lapse-reason="wrong_pattern"]')).toBeNull();
+      expect(disclosure.classList.contains('is-open')).toBe(false);
+      expect(panel?.getAttribute('aria-hidden')).toBe('true');
 
       toggleBtn.click();
       expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+      expect(disclosure.classList.contains('is-open')).toBe(true);
+      expect(panel?.getAttribute('aria-hidden')).toBe('false');
       const chip = document.querySelector('[data-lapse-reason="wrong_pattern"]') as HTMLButtonElement;
       expect(chip).not.toBeNull();
       chip.click();

@@ -11,7 +11,7 @@
  *   `TrackerCardReviewView`, `TrackerTagPicker`, `TrackerOverlay`, `TrackerApp`.
  */
 
-import { h, Fragment, FunctionalComponent, render, options, RefObject } from 'preact';
+import { h, Fragment, FunctionalComponent, ComponentChildren, render, options, RefObject } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl, getDraftKey, hasMeaningfulDraftContent, updateApproachDrafts } from '@common/utils/cardUtils';
@@ -75,6 +75,48 @@ function sanitizeRating(rating: number): 1 | 2 | 3 | 4 {
     if (rounded === 3) return 3;
     return 4;
 }
+
+interface SmoothDisclosureProps {
+    className?: string;
+    summaryClassName?: string;
+    open: boolean;
+    onToggle: (open: boolean) => void;
+    summary: ComponentChildren;
+    children: ComponentChildren;
+    contentClassName?: string;
+}
+
+/**
+ * Reusable accessible disclosure using CSS Grid row animation (0fr -> 1fr)
+ * so expand/collapse animates smoothly to natural content height without hardcoded px.
+ */
+const SmoothDisclosure: FunctionalComponent<SmoothDisclosureProps> = ({
+    className = '',
+    summaryClassName = '',
+    open,
+    onToggle,
+    summary,
+    children,
+    contentClassName = ''
+}) => (
+    <div class={`fsrs-disclosure${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}>
+        <button
+            type="button"
+            class={`fsrs-disclosure-summary${summaryClassName ? ` ${summaryClassName}` : ''}`}
+            aria-expanded={open}
+            onClick={() => onToggle(!open)}
+        >
+            <span class="fsrs-disclosure-summary-label">{summary}</span>
+        </button>
+        <div class="fsrs-disclosure-panel" aria-hidden={!open}>
+            <div class="fsrs-disclosure-panel-inner">
+                <div class={`fsrs-disclosure-content${contentClassName ? ` ${contentClassName}` : ''}`}>
+                    {children}
+                </div>
+            </div>
+        </div>
+    </div>
+);
 
 function sanitizePreConfidence(level: unknown): 1 | 2 | 3 | undefined {
     return level === 1 || level === 2 || level === 3 ? level : undefined;
@@ -544,6 +586,8 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
 }) => {
     const [showTriggerHint, setShowTriggerHint] = useState(false);
     const [showLapseReasons, setShowLapseReasons] = useState(Boolean(selectedLapseReason || preConfidence));
+    const [confusableOpen, setConfusableOpen] = useState(false);
+    const [historyOpen, setHistoryOpen] = useState(false);
     const [localNudge, setLocalNudge] = useState(false);
     const internalRecallRef = useRef<HTMLTextAreaElement>(null);
     const effectiveRecallRef = recallAttemptRef || internalRecallRef;
@@ -551,6 +595,8 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     useEffect(() => {
         setShowTriggerHint(false);
         setShowLapseReasons(Boolean(selectedLapseReason || preConfidence));
+        setConfusableOpen(false);
+        setHistoryOpen(false);
         setLocalNudge(false);
     }, [card.id]);
 
@@ -876,7 +922,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             ) : null}
             {isAnswerShown ? (
                 <div id="fsrs-approach-answer" class="fsrs-answer-stack">
-                    <div class="fsrs-answer-content" style={{ display: showLapseReasons ? 'none' : undefined }}>
+                    <div class="fsrs-answer-content">
                     {(!(isCloze && hasClozeBlanks) || card.plainSummary || card.timeComplexity || card.spaceComplexity || card.triggerCue || card.mentalModel) ? (
                         <div class="fsrs-solution-card">
                             {card.plainSummary ? (
@@ -924,28 +970,30 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         </div>
                     ) : null}
                     {confusableCards.length > 0 ? (
-                        <details class="fsrs-disclosure fsrs-confusable-disclosure">
-                            <summary class="fsrs-disclosure-summary">
-                                Compare with Counterpart ({confusableCards.length})
-                            </summary>
-                            <div class="fsrs-disclosure-content fsrs-confusable-comparison">
-                                <ul class="fsrs-confusable-list">
-                                    {confusableCards.map(cc => (
-                                        <li key={cc.id}>
-                                            <strong>{cc.problemTitle}</strong>
-                                            {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        </details>
+                        <SmoothDisclosure
+                            className="fsrs-confusable-disclosure"
+                            open={confusableOpen}
+                            onToggle={setConfusableOpen}
+                            summary={`Compare with Counterpart (${confusableCards.length})`}
+                            contentClassName="fsrs-confusable-comparison"
+                        >
+                            <ul class="fsrs-confusable-list">
+                                {confusableCards.map(cc => (
+                                    <li key={cc.id}>
+                                        <strong>{cc.problemTitle}</strong>
+                                        {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
+                                    </li>
+                                ))}
+                            </ul>
+                        </SmoothDisclosure>
                     ) : null}
                     {(card.reps > 0 || card.lapses > 0 || (card.historyLog && card.historyLog.length > 0)) ? (
-                        <details class="fsrs-disclosure fsrs-history-disclosure">
-                            <summary class="fsrs-disclosure-summary">
-                                Card Stats &amp; Lapse History ({card.reps || 0} reps · {card.lapses || 0} lapses)
-                            </summary>
-                            <div class="fsrs-disclosure-content">
+                        <SmoothDisclosure
+                            className="fsrs-history-disclosure"
+                            open={historyOpen}
+                            onToggle={setHistoryOpen}
+                            summary={`Card Stats & Lapse History (${card.reps || 0} reps · ${card.lapses || 0} lapses)`}
+                        >
                                 {card.historyLog && card.historyLog.length > 0 ? (
                                     <ul class="fsrs-history-list">
                                         {card.historyLog
@@ -973,81 +1021,76 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                                 ) : (
                                     <div class="fsrs-card-type-hint">No logged reviews yet.</div>
                                 )}
-                            </div>
-                        </details>
+                        </SmoothDisclosure>
                     ) : null}
                     </div>
-                    <div class="fsrs-lapse-disclosure">
-                        <button
-                            type="button"
-                            class="fsrs-lapse-toggle-btn"
-                            aria-expanded={showLapseReasons}
-                            onClick={() => setShowLapseReasons(prev => !prev)}
-                        >
-                            <span>
+                    <SmoothDisclosure
+                        className="fsrs-lapse-disclosure"
+                        summaryClassName="fsrs-lapse-toggle-btn"
+                        contentClassName="fsrs-lapse-reasons-wrap"
+                        open={showLapseReasons}
+                        onToggle={setShowLapseReasons}
+                        summary={
+                            <Fragment>
                                 Optional: Confidence &amp; Lapse Tag
                                 {preConfidence ? ` · ${confidenceLevels.find(c => c.level === preConfidence)?.label || preConfidence}` : ''}
                                 {selectedLapseReason ? ` · ${LAPSE_REASONS.find(r => r.id === selectedLapseReason)?.label || selectedLapseReason}` : ''}
-                            </span>
-                            <span aria-hidden="true">{showLapseReasons ? '▾' : '▸'}</span>
-                        </button>
-                        {showLapseReasons ? (
-                            <div class="fsrs-lapse-reasons-wrap">
-                                <div class="fsrs-confidence-selector">
-                                    <span class="fsrs-inline-label">Confidence:</span>
-                                    {confidenceLevels.map(c => {
-                                        const active = preConfidence === c.level;
-                                        return (
-                                            <button
-                                                key={c.level}
-                                                type="button"
-                                                data-confidence={String(c.level)}
-                                                class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-confidence-active' : ''}`}
-                                                aria-pressed={active}
-                                                disabled={Boolean(selectedLapseReason)}
-                                                onClick={() => onPreConfidenceChange && onPreConfidenceChange(active ? null : c.level)}
-                                            >
-                                                {c.label}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                <div class="fsrs-diagnostics-divider" />
-                                <div class="fsrs-lapse-section-label">If Again / Hard — why did it lapse?</div>
-                                <div class="fsrs-lapse-reasons">
-                                    {LAPSE_REASONS.map(reason => {
-                                        const active = selectedLapseReason === reason.id;
-                                        return (
-                                            <button
-                                                key={reason.id}
-                                                type="button"
-                                                data-lapse-reason={reason.id}
-                                                class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-lapse-chip-active' : ''}`}
-                                                aria-pressed={active}
-                                                disabled={Boolean(preConfidence)}
-                                                onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
-                                            >
-                                                {reason.label}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                {selectedLapseReason ? (
-                                    <input
-                                        id="fsrs-lapse-note-input"
-                                        type="text"
-                                        class="fsrs-input fsrs-lapse-note-input"
-                                        maxLength={MAX_LAPSE_NOTE_LENGTH}
-                                        placeholder="Optional diagnostic note (e.g. missed empty array case)..."
-                                        aria-label="Optional lapse diagnostic note"
-                                        value={lapseNote}
-                                        onInput={(e) => onLapseNoteChange?.((e.currentTarget as HTMLInputElement).value)}
-                                        onKeyDown={(e) => e.stopPropagation()}
-                                    />
-                                ) : null}
-                            </div>
+                            </Fragment>
+                        }
+                    >
+                        <div class="fsrs-confidence-selector">
+                            <span class="fsrs-inline-label">Confidence:</span>
+                            {confidenceLevels.map(c => {
+                                const active = preConfidence === c.level;
+                                return (
+                                    <button
+                                        key={c.level}
+                                        type="button"
+                                        data-confidence={String(c.level)}
+                                        class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-confidence-active' : ''}`}
+                                        aria-pressed={active}
+                                        disabled={Boolean(selectedLapseReason)}
+                                        onClick={() => onPreConfidenceChange && onPreConfidenceChange(active ? null : c.level)}
+                                    >
+                                        {c.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <div class="fsrs-diagnostics-divider" />
+                        <div class="fsrs-lapse-section-label">If Again / Hard — why did it lapse?</div>
+                        <div class="fsrs-lapse-reasons">
+                            {LAPSE_REASONS.map(reason => {
+                                const active = selectedLapseReason === reason.id;
+                                return (
+                                    <button
+                                        key={reason.id}
+                                        type="button"
+                                        data-lapse-reason={reason.id}
+                                        class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-lapse-chip-active' : ''}`}
+                                        aria-pressed={active}
+                                        disabled={Boolean(preConfidence)}
+                                        onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
+                                    >
+                                        {reason.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {selectedLapseReason ? (
+                            <input
+                                id="fsrs-lapse-note-input"
+                                type="text"
+                                class="fsrs-input fsrs-lapse-note-input"
+                                maxLength={MAX_LAPSE_NOTE_LENGTH}
+                                placeholder="Optional diagnostic note (e.g. missed empty array case)..."
+                                aria-label="Optional lapse diagnostic note"
+                                value={lapseNote}
+                                onInput={(e) => onLapseNoteChange?.((e.currentTarget as HTMLInputElement).value)}
+                                onKeyDown={(e) => e.stopPropagation()}
+                            />
                         ) : null}
-                    </div>
+                    </SmoothDisclosure>
                     <div class="fsrs-review-footer">
                         {!isDueNow ? (
                             <div class="fsrs-early-practice-bar">
@@ -2019,6 +2062,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 style={{ display: isOpen ? 'block' : 'none' }}
                 onKeyDown={handleContainerKeyDown}
             >
+                <div class="fsrs-container-inner">
                 <TrackerHeader
                     problemTitle={problem?.title}
                     globalDueCount={globalDueCount}
@@ -2096,7 +2140,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         />
                     </div>
 
-                    <div class="fsrs-approach-header" style={{ display: cuesOpen ? 'none' : undefined }}>
+                    <div class="fsrs-approach-header">
                         <div class="fsrs-approach-header-top">
                             <label htmlFor="fsrs-approach">Your Approach</label>
                             <div class="fsrs-approach-header-right">
@@ -2151,7 +2195,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             </div>
                         </div>
                     </div>
-                    <div class="fsrs-approach-wrapper" style={{ display: cuesOpen ? 'none' : undefined }}>
+                    <div class="fsrs-approach-wrapper">
                         <textarea
                             ref={approachRef}
                             id="fsrs-approach"
@@ -2279,15 +2323,16 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         </div>
                     </div>
 
-                    <details
-                        class="fsrs-disclosure fsrs-cues-disclosure"
+                    <SmoothDisclosure
+                        className="fsrs-cues-disclosure"
                         open={cuesOpen}
-                        onToggle={(e) => setCuesOpen((e.currentTarget as HTMLDetailsElement).open)}
+                        onToggle={setCuesOpen}
+                        summary={
+                            <Fragment>
+                                Cognitive Cues &amp; Complexity <span class="fsrs-optional-badge">(Optional)</span>
+                            </Fragment>
+                        }
                     >
-                        <summary class="fsrs-disclosure-summary">
-                            Cognitive Cues &amp; Complexity <span class="fsrs-optional-badge">(Optional)</span>
-                        </summary>
-                        <div class="fsrs-disclosure-content">
                             <div class="fsrs-form-group">
                                 <label htmlFor="fsrs-trigger-cue-input" class="fsrs-field-label">Trigger Cue</label>
                                 <input
@@ -2370,8 +2415,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                     />
                                 </div>
                             </div>
-                        </div>
-                    </details>
+                    </SmoothDisclosure>
 
                     {viewMode === 'edit' && existingCardId ? (
                         <div class="fsrs-edit-actions">
@@ -2480,6 +2524,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                     )}
                 </div>
                 ) : null}
+                </div>
             </div>
         </Fragment>
     );

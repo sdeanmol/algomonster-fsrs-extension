@@ -451,14 +451,16 @@ describe('Tracker Preact Components', () => {
             expect(historyItems[1]).toContain('· Rating 3');
             expect(historyItems[2]).toContain('· Rating 1');
 
-            const confusableDetails = container.querySelector('details.fsrs-confusable-disclosure') as HTMLDetailsElement;
-            const historyDetails = container.querySelector('details.fsrs-history-disclosure') as HTMLDetailsElement;
+            const confusableDetails = container.querySelector('.fsrs-confusable-disclosure') as HTMLElement;
+            const historyDetails = container.querySelector('.fsrs-history-disclosure') as HTMLElement;
             expect(confusableDetails).toBeTruthy();
-            expect(confusableDetails.open).toBe(false);
+            expect(confusableDetails.classList.contains('is-open')).toBe(false);
+            expect(confusableDetails.querySelector('.fsrs-disclosure-summary')?.getAttribute('aria-expanded')).toBe('false');
             expect(confusableDetails.textContent).toContain('Insert Interval');
 
             expect(historyDetails).toBeTruthy();
-            expect(historyDetails.open).toBe(false);
+            expect(historyDetails.classList.contains('is-open')).toBe(false);
+            expect(historyDetails.querySelector('.fsrs-disclosure-summary')?.getAttribute('aria-expanded')).toBe('false');
             expect(historyDetails.textContent).toContain('3 reps · 1 lapses');
         });
 
@@ -469,10 +471,12 @@ describe('Tracker Preact Components', () => {
             expect(container.querySelector('#fsrs-card-type-select')).toBeNull();
             expect(container.querySelector('details.fsrs-card-type-disclosure')).toBeNull();
 
-            const cuesDetails = container.querySelector('details.fsrs-cues-disclosure') as HTMLDetailsElement;
+            const cuesDetails = container.querySelector('.fsrs-cues-disclosure') as HTMLElement;
             expect(cuesDetails).toBeTruthy();
-            expect(cuesDetails.open).toBe(false);
-            expect(cuesDetails.querySelector('.fsrs-disclosure-summary')?.textContent).toContain('(Optional)');
+            expect(cuesDetails.classList.contains('is-open')).toBe(false);
+            const cuesSummary = cuesDetails.querySelector('.fsrs-disclosure-summary') as HTMLButtonElement;
+            expect(cuesSummary?.getAttribute('aria-expanded')).toBe('false');
+            expect(cuesSummary?.textContent).toContain('(Optional)');
             expect(cuesDetails.querySelector('#fsrs-trigger-cue-input')).toBeTruthy();
             expect(cuesDetails.querySelector('#fsrs-mental-model-input')).toBeTruthy();
             expect(cuesDetails.querySelector('#fsrs-plain-summary-input')).toBeTruthy();
@@ -496,16 +500,17 @@ describe('Tracker Preact Components', () => {
             const approachTextarea = container.querySelector('#fsrs-approach') as HTMLTextAreaElement;
             expect(approachTextarea.placeholder).toBe('Cloze: Wrap key phrases in {{c1::text}} to mask them during review.');
 
-            // Opening Cognitive Cues & Complexity hides approach section and keeps FSRS rating buttons visible while typing
-            cuesDetails.open = true;
-            cuesDetails.dispatchEvent(new Event('toggle'));
-            expect((container.querySelector('.fsrs-approach-header') as HTMLElement).style.display).toBe('none');
-            expect((container.querySelector('.fsrs-approach-wrapper') as HTMLElement).style.display).toBe('none');
+            // Opening Cognitive Cues & Complexity keeps Your Approach visible (no pop/crush) and keeps FSRS rating buttons visible while typing
+            cuesSummary.click();
+            expect(cuesDetails.classList.contains('is-open')).toBe(true);
+            expect(cuesSummary.getAttribute('aria-expanded')).toBe('true');
+            expect((container.querySelector('.fsrs-approach-header') as HTMLElement).style.display).not.toBe('none');
+            expect((container.querySelector('.fsrs-approach-wrapper') as HTMLElement).style.display).not.toBe('none');
 
             const triggerInput = container.querySelector('#fsrs-trigger-cue-input') as HTMLInputElement;
             triggerInput.value = 'Sorted array';
             triggerInput.dispatchEvent(new Event('input', { bubbles: true }));
-            expect(cuesDetails.open).toBe(true);
+            expect(cuesDetails.classList.contains('is-open')).toBe(true);
             const ratingSection = container.querySelector('.fsrs-rating-section') as HTMLElement;
             expect(ratingSection).toBeTruthy();
             expect(ratingSection.style.display).not.toBe('none');

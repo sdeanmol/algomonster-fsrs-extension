@@ -356,11 +356,15 @@ test.describe('New Features E2E Suite', () => {
     await page.locator('#fsrs-show-answer-btn').click();
     await expect(page.locator('#fsrs-approach-answer')).toBeVisible();
 
-    // Expand Optional: Confidence & Lapse Tag disclosure
+    // Expand Optional: Confidence & Lapse Tag SmoothDisclosure
+    const lapseDisclosure = page.locator('.fsrs-lapse-disclosure');
     const toggleBtn = page.locator('.fsrs-lapse-toggle-btn');
     await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(lapseDisclosure).not.toHaveClass(/is-open/);
     await toggleBtn.click();
     await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(lapseDisclosure).toHaveClass(/is-open/);
+    expect(await lapseDisclosure.locator('.fsrs-disclosure-panel').evaluate((el) => getComputedStyle(el).display)).toBe('grid');
     await expect(page.locator('.fsrs-lapse-reasons-wrap')).toBeVisible();
 
     // Select Confidence High (3) -> Lapse reason chips must become disabled
@@ -857,6 +861,60 @@ test.describe('New Features E2E Suite', () => {
     await expect(page.locator('#kpi-reviews')).toBeVisible();
     await expect(page.locator('a[href*="popup.html"]')).toHaveCount(0);
     await expect(page.getByText('Back to Dashboard')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
+  test('Tracker SmoothDisclosure: Cognitive Cues expands and collapses with CSS Grid transition and aria-expanded', async () => {
+    const context = await browser.newContext();
+    const { page, errors } = await setupMockedLeetCodePage(context, {
+      fsrsCards: []
+    });
+
+    await page.locator('#algo-fsrs-launcher').click();
+    await expect(page.locator('#algo-fsrs-container')).toBeVisible();
+
+    const disclosure = page.locator('.fsrs-cues-disclosure');
+    const summaryBtn = disclosure.locator('.fsrs-disclosure-summary');
+    const panel = disclosure.locator('.fsrs-disclosure-panel');
+    const approachHeader = page.locator('.fsrs-approach-header');
+    const approachInput = page.locator('#fsrs-approach');
+
+    await expect(summaryBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(disclosure).not.toHaveClass(/is-open/);
+    await expect(approachHeader).toBeVisible();
+    await expect(approachInput).toBeVisible();
+    const approachHeightBefore = (await approachInput.boundingBox()).height;
+    expect(await panel.evaluate((el) => getComputedStyle(el).display)).toBe('grid');
+    expect(await page.locator('#fsrs-body').evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+
+    // Expand
+    await summaryBtn.click();
+    await expect(summaryBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(disclosure).toHaveClass(/is-open/);
+
+    await page.waitForTimeout(320);
+    const expandedBox = await panel.boundingBox();
+    expect(expandedBox).not.toBeNull();
+    expect(expandedBox.height).toBeGreaterThan(20);
+    expect(await panel.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    await expect(approachHeader).toBeVisible();
+    await expect(approachInput).toBeVisible();
+    expect(Math.abs((await approachInput.boundingBox()).height - approachHeightBefore)).toBeLessThanOrEqual(2);
+
+    // Collapse
+    await summaryBtn.click();
+    await expect(summaryBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(disclosure).not.toHaveClass(/is-open/);
+
+    await page.waitForTimeout(320);
+    const collapsedBox = await panel.boundingBox();
+    expect(collapsedBox.height).toBeLessThanOrEqual(2);
+    expect(await panel.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+    await expect(approachHeader).toBeVisible();
+    await expect(approachInput).toBeVisible();
+    expect(Math.abs((await approachInput.boundingBox()).height - approachHeightBefore)).toBeLessThanOrEqual(2);
 
     expect(errors).toEqual([]);
     await context.close();

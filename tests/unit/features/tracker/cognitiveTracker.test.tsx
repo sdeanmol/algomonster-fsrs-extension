@@ -664,12 +664,15 @@ describe('Tracker Cognitive Enhancements', () => {
             expect(mediumBtn.disabled).toBe(false);
             expect(lapseBtn.disabled).toBe(false);
 
-            // Selecting Confidence disables Lapse Reason pills AND Again/Hard FSRS buttons, and hides .fsrs-answer-content
+            // Selecting Confidence disables Lapse Reason pills AND Again/Hard FSRS buttons, while keeping .fsrs-answer-content visible (no layout jump)
             mediumBtn.click();
             expect(mediumBtn.getAttribute('aria-pressed')).toBe('true');
             expect(mediumBtn.classList.contains('fsrs-confidence-active')).toBe(true);
             expect(lapseBtn.disabled).toBe(true);
-            expect((container.querySelector('.fsrs-answer-content') as HTMLElement).style.display).toBe('none');
+            const answerContent = container.querySelector('.fsrs-answer-content') as HTMLElement;
+            expect(answerContent).toBeTruthy();
+            expect(answerContent.style.display).not.toBe('none');
+            expect(container.querySelector('.fsrs-lapse-disclosure')?.classList.contains('is-open')).toBe(true);
             expect((container.querySelector('.fsrs-rating-buttons button[data-rating="1"]') as HTMLButtonElement).disabled).toBe(true);
             expect((container.querySelector('.fsrs-rating-buttons button[data-rating="2"]') as HTMLButtonElement).disabled).toBe(true);
             expect((container.querySelector('.fsrs-rating-buttons button[data-rating="3"]') as HTMLButtonElement).disabled).toBe(false);
@@ -682,6 +685,18 @@ describe('Tracker Cognitive Enhancements', () => {
             expect(lapseBtn.disabled).toBe(false);
             expect((container.querySelector('.fsrs-rating-buttons button[data-rating="1"]') as HTMLButtonElement).disabled).toBe(false);
             expect((container.querySelector('.fsrs-rating-buttons button[data-rating="2"]') as HTMLButtonElement).disabled).toBe(false);
+
+            // Collapsing Optional: Confidence & Lapse Tag closes disclosure smoothly without toggling .fsrs-answer-content display
+            diagToggle.click();
+            expect(diagToggle.getAttribute('aria-expanded')).toBe('false');
+            expect(container.querySelector('.fsrs-lapse-disclosure')?.classList.contains('is-open')).toBe(false);
+            expect(answerContent.style.display).not.toBe('none');
+
+            // Re-expanding restores open state while keeping .fsrs-answer-content visible
+            diagToggle.click();
+            expect(diagToggle.getAttribute('aria-expanded')).toBe('true');
+            expect(container.querySelector('.fsrs-lapse-disclosure')?.classList.contains('is-open')).toBe(true);
+            expect(answerContent.style.display).not.toBe('none');
 
             // Selecting Lapse Reason disables Confidence pills AND Good/Easy FSRS buttons
             lapseBtn.click();
