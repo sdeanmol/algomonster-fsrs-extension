@@ -695,7 +695,7 @@ describe('Tracker Cognitive Enhancements', () => {
             trackerInstance.handleRating(card, 99, 500, { preConfidence: 99 as any, lapseReason: 'malicious_value' });
             expect(reviewSpy).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), 4, null, expect.any(Number), 500);
             trackerInstance.handleRating(card, 1, 500, { preConfidence: 3, lapseReason: 'wrong_pattern' });
-            expect(reviewSpy).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), 1, null, expect.any(Number), 500, { lapseReason: 'wrong_pattern' });
+            expect(reviewSpy).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), 1, null, expect.any(Number), 500, { lapseReason: 'wrong_pattern', preConfidence: 3 });
             trackerInstance.handleRating(card, 3, 500, { preConfidence: 2, lapseReason: 'wrong_pattern' });
             expect(reviewSpy).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), 3, null, expect.any(Number), 500, { preConfidence: 2 });
             expect(lapseBtn.getAttribute('aria-pressed')).toBe('true');

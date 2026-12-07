@@ -142,7 +142,7 @@ test.describe('Highlighter Feature E2E Workflows', () => {
     // Verify hex display updated
     const hexDisplay = page.locator('#default-hex');
     if (await hexDisplay.isVisible()) {
-      await expect(hexDisplay).toContainText(/#ff6b6b/i);
+      await expect(hexDisplay).toHaveValue(/#ff6b6b/i);
     }
 
     await context.close();
@@ -249,9 +249,9 @@ test.describe('Highlighter Feature E2E Workflows', () => {
     const webpageSelect = page.locator('#webpage-select');
     await expect(webpageSelect).toBeVisible();
 
-    // Should have "All Pages" + individual source pages
-    const optionCount = await webpageSelect.locator('option').count();
-    expect(optionCount).toBeGreaterThanOrEqual(2); // At least "All Pages" + 1 page
+    await webpageSelect.locator('.multi-select-trigger').click();
+    const optionCount = await webpageSelect.locator('.multi-select-option').count();
+    expect(optionCount).toBeGreaterThanOrEqual(1); // At least 1 unique source page
 
     await context.close();
   });

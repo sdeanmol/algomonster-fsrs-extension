@@ -370,7 +370,7 @@ describe('Tracker Preact Components', () => {
 
             const navBar = container.querySelector('#fsrs-nav-bar') as HTMLElement;
             expect(navBar.getAttribute('role')).toBe('tablist');
-            expect(navBar.getAttribute('focusgroup')).toBe('tablist horizontal');
+            expect(navBar.getAttribute('focusgroup')).toBe('tablist inline');
 
             const tab1 = container.querySelector('.fsrs-card-tab-btn[data-card-id="c1"]') as HTMLElement;
             const tab2 = container.querySelector('.fsrs-card-tab-btn[data-card-id="c2"]') as HTMLElement;

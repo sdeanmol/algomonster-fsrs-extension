@@ -100,11 +100,13 @@ function sanitizeRatingMetadata(
         : '';
 
     if (rating === 1 || rating === 2) {
-        if (!cleanReason && !cleanNote) return undefined;
-        return {
+        if (!cleanReason && !cleanNote && !cleanConfidence) return undefined;
+        const result: { lapseReason?: string; preConfidence?: 1 | 2 | 3; lapseNote?: string } = {
+            ...(cleanConfidence ? { preConfidence: cleanConfidence } : {}),
             ...(cleanReason ? { lapseReason: cleanReason } : {}),
             ...(cleanReason && cleanNote ? { lapseNote: cleanNote } : {})
         };
+        return Object.keys(result).length > 0 ? result : undefined;
     }
 
     if (!cleanConfidence) return undefined;
@@ -364,7 +366,7 @@ export const TrackerNavBar: FunctionalComponent<TrackerNavBarProps> = ({
             class="fsrs-nav-bar"
             role="tablist"
             aria-label="Problem cards"
-            {...({ focusgroup: 'tablist horizontal' } as Record<string, string>)}
+            {...({ focusgroup: 'tablist inline' } as Record<string, string>)}
         >
             {cards.map((c, idx) => {
                 const isActive = (c.id === activeCardId);

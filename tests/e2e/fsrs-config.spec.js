@@ -58,6 +58,8 @@ test.describe('FSRS Parameters Customizer E2E Workflows', () => {
     await retentionSlider.dispatchEvent('input');
     await expect(retentionVal).toHaveText('85%');
 
+    await page.locator('#mode-advanced-btn').click();
+
     const decayInput = page.locator('#decay-input');
     await decayInput.fill('-0.6');
 
@@ -78,6 +80,8 @@ test.describe('FSRS Parameters Customizer E2E Workflows', () => {
 
     const configUrl = buildFileUrl('features/tracker/config/fsrsConfig.html');
     await page.goto(configUrl);
+
+    await page.locator('#mode-advanced-btn').click();
 
     const tagNameInput = page.locator('#new-tag-name');
     const tagWeightsInput = page.locator('#new-tag-weights');
@@ -134,7 +138,8 @@ test.describe('FSRS Parameters Customizer E2E Workflows', () => {
     const retentionVal = page.locator('#retention-val');
     await expect(retentionVal).toHaveText('92%');
 
-    // Save
+    // Save (switch to advanced mode where #save-global-btn lives)
+    await page.locator('#mode-advanced-btn').click();
     await page.locator('#save-global-btn').click();
     await page.waitForTimeout(300);
 
@@ -186,6 +191,8 @@ test.describe('FSRS Parameters Customizer E2E Workflows', () => {
 
     const configUrl = buildFileUrl('features/tracker/config/fsrsConfig.html');
     await page.goto(configUrl);
+
+    await page.locator('#mode-advanced-btn').click();
 
     const activeList = page.locator('#active-tag-profiles-list');
     await expect(activeList).toBeVisible();

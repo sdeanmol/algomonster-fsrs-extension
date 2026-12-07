@@ -11,6 +11,7 @@
  */
 
 const { test, expect } = require('@playwright/test');
+const fs = require('fs');
 const path = require('path');
 const { injectChromePolyfill } = require('./helpers/chrome-polyfill');
 const { launchBrowser, closeBrowser } = require('./helpers/browser-setup');
@@ -78,46 +79,40 @@ test.describe('Content Script Injection & Orchestrator E2E', () => {
       theme: 'dark'
     };
 
-    await page.addInitScript(injectChromePolyfill, storageData);
+    const distTarget = process.env.TARGET_BROWSER || 'chrome';
+    const distRoot = path.join(process.cwd(), 'dist', distTarget);
 
-    // Override window.location.hostname to simulate leetcode.com
-    await page.addInitScript(() => {
-      Object.defineProperty(window, 'location', {
-        value: {
-          ...window.location,
-          hostname: 'leetcode.com',
-          href: 'https://leetcode.com/problems/two-sum/',
-          pathname: '/problems/two-sum/',
-          origin: 'https://leetcode.com',
-          host: 'leetcode.com',
-          protocol: 'https:'
-        },
-        writable: true,
-        configurable: true
+    await page.route('https://leetcode.com/__ext__/**', async (route) => {
+      const reqUrl = new URL(route.request().url());
+      const relPath = reqUrl.pathname.replace(/^\/__ext__\//, '');
+      const filePath = path.join(distRoot, relPath);
+      if (!fs.existsSync(filePath)) {
+        await route.fulfill({ status: 404, body: 'Not found' });
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType =
+        ext === '.js' ? 'application/javascript' :
+        ext === '.css' ? 'text/css' :
+        ext === '.wasm' ? 'application/wasm' :
+        'application/octet-stream';
+      await route.fulfill({ status: 200, contentType, body: fs.readFileSync(filePath) });
+    });
+
+    await page.route('https://leetcode.com/problems/two-sum/', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: mockProblemPageHtml('leetcode.com', 'Two Sum')
       });
     });
 
-    // Write mock page and load
-    const htmlContent = mockProblemPageHtml('leetcode.com', 'Two Sum');
-    await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
+    await page.addInitScript(injectChromePolyfill, storageData);
+    await page.goto('https://leetcode.com/problems/two-sum/', { waitUntil: 'domcontentloaded' });
 
-    // Inject the content script bundle to simulate what manifest.json would do
-    // Try loading marked library first (non-critical if missing)
-    try {
-      await page.addScriptTag({ path: MARKED_LIB });
-    } catch { /* marked.min.js may not be at this path in build */ }
-
-    try {
-      await page.addScriptTag({ path: FSRS_SCHEDULER_BUNDLE });
-    } catch { /* scheduler bundle may not be at this path */ }
-
-    try {
-      await page.addScriptTag({ path: CONTENT_SCRIPT_BUNDLE });
-    } catch {
-      // Content script bundle may fail due to import dependencies in Webpack build
-      // In this case, verify the page setup is correct and skip DOM injection assertions
-      test.skip(true, 'Content script bundle requires full extension context to load');
-    }
+    await page.addScriptTag({ url: 'https://leetcode.com/__ext__/features/common/marked.min.js' });
+    await page.addScriptTag({ url: 'https://leetcode.com/__ext__/dist/fsrsScheduler.bundle.js' });
+    await page.addScriptTag({ url: 'https://leetcode.com/__ext__/content/content.js' });
 
     // Wait for DOMContentLoaded-triggered init to execute
     await page.waitForTimeout(500);

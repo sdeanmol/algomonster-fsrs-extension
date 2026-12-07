@@ -92,10 +92,12 @@ test.describe('Data Management & Backup E2E Workflows', () => {
     await searchInput.fill('Sliding Window');
 
     const statusSelect = page.locator('#status-select');
-    await statusSelect.selectOption('due');
+    await statusSelect.locator('.multi-select-trigger').click();
+    await statusSelect.locator('.multi-select-option', { hasText: 'Due' }).click();
 
     const stateSelect = page.locator('#state-select');
-    await stateSelect.selectOption('leech');
+    await stateSelect.locator('.multi-select-trigger').click();
+    await stateSelect.locator('.multi-select-option', { hasText: 'Leech' }).click();
 
     const clearBtn = page.locator('#clear-filters-btn');
     if (await clearBtn.isVisible()) {
@@ -205,7 +207,8 @@ test.describe('Data Management & Backup E2E Workflows', () => {
     await page.goto(dataUrl);
 
     const statusSelect = page.locator('#status-select');
-    await statusSelect.selectOption('due');
+    await statusSelect.locator('.multi-select-trigger').click();
+    await statusSelect.locator('.multi-select-option', { hasText: 'Due' }).click();
     await page.waitForTimeout(300);
 
     // Only due cards should be visible (data-card-101 is due)
