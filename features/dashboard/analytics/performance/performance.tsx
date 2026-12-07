@@ -12,6 +12,7 @@ import { Logger } from '@common/logger';
 import { Card } from '../../../../types/domain';
 import { RecoveryTracking, RecoveryTrackingComponent } from './recoveryTracking';
 import { ReviewStats, ReviewStatsComponent } from './reviewStats';
+import { LapseReasonBreakdownComponent } from './lapseReasonBreakdown';
 import { DataUtils } from '../utils/dataUtils';
 import { resolveContainer } from '../utils/resolveContainer';
 import { MultiSelect, MultiSelectOption } from '../../../common/ui/components/MultiSelect';
@@ -167,6 +168,21 @@ export const PerformanceTabComponent: FunctionalComponent<PerformanceTabProps> =
                         lapsed={lapsed}
                         recovered={recovered}
                         tagFilter={filterTags}
+                    />
+                </div>
+            </div>
+
+            <div class="performance-panel ana-panel-wide">
+                <div class="ana-panel-header">
+                    <span class="ana-panel-title">
+                        Diagnostic Lapse Reasons
+                        <span class="help-icon" data-tooltip="Breaks down why cards were missed (Again/Hard) so you can target root causes like edge cases, wrong patterns, or forgotten invariants.">?</span>
+                    </span>
+                </div>
+                <div id="lapse-reason-breakdown-container">
+                    <LapseReasonBreakdownComponent
+                        cards={dataUtils.cards || []}
+                        filterTags={filterTags}
                     />
                 </div>
             </div>

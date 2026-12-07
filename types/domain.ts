@@ -7,6 +7,8 @@
  */
 
 import { Rating, State } from 'ts-fsrs';
+import type { CardType } from '../features/tracker/utils/clozeParser';
+import type { ImageOcclusionData } from '../features/tracker/utils/imageOcclusion';
 
 /**
  * Re-exported core FSRS review rating enum directly from ts-fsrs.
@@ -45,6 +47,22 @@ export interface FSRSParameters {
 }
 
 /**
+ * Pre-reveal metacognitive confidence score (1=Low/Guessing, 2=Medium, 3=High/Certain).
+ */
+export type ConfidenceScore = 1 | 2 | 3;
+
+/**
+ * Structured diagnostic categories for failed/struggled recall attempts.
+ */
+export type LapseReasonCategory =
+    | 'wrong_pattern'
+    | 'edge_case'
+    | 'implementation'
+    | 'complexity'
+    | 'forgot_invariant'
+    | 'time_pressure';
+
+/**
  * Historical review log entry recording a single spaced repetition study event for a card.
  */
 export interface ReviewLog {
@@ -57,9 +75,11 @@ export interface ReviewLog {
     /** Card's learning state (`New`, `Learning`, `Review`, `Relearning`) at the time of review */
     state?: State;
     /** Diagnostic failure mode recorded when rating Again or Hard */
-    lapseReason?: 'wrong_pattern' | 'edge_case' | 'implementation' | 'complexity' | 'forgot_invariant' | string;
+    lapseReason?: LapseReasonCategory | string;
+    /** Optional short diagnostic note explaining what went wrong on a lapse */
+    lapseNote?: string;
     /** Pre-reveal metacognitive confidence rating (1=Low/Guessing, 2=Medium, 3=High/Certain) */
-    preConfidence?: 1 | 2 | 3;
+    preConfidence?: ConfidenceScore;
     /** Additional metadata or custom fields stored alongside the review */
     [key: string]: unknown;
 }
@@ -125,6 +145,12 @@ export interface Card extends FSRSCardState {
     confusableCardIds?: string[];
     /** Concise plain-English summary of the core insight without code syntax */
     plainSummary?: string;
+    /** Card format discriminator (basic, cloze) */
+    cardType?: CardType;
+    /** 1-based active cloze deletion index for cloze cards */
+    clozeIndex?: number;
+    /** Card-embedded diagram with normalized `[x%, y%, w%, h%]` occlusion masks */
+    imageOcclusions?: ImageOcclusionData;
     /** Extensible metadata key-value store */
     [key: string]: unknown;
 }
@@ -326,6 +352,14 @@ export interface ExtensionSettings {
     interleaveReviewQueue?: boolean;
     /** Whether to hide topic tags until the approach is revealed (Blind Mode) */
     hideTagsDuringReview?: boolean;
+    /** Local hour of day (0-23, default 4) when a new study day begins */
+    dayRolloverHour?: number;
+    /** Maximum new cards (`State.New`) allowed per study day (`null` = unlimited) */
+    dailyNewLimit?: number | null;
+    /** Maximum review/relearning cards allowed per study day (`null` = unlimited) */
+    dailyReviewLimit?: number | null;
+    /** Whether to defer sibling cards from the same problem until the next study day */
+    burySiblings?: boolean;
 }
 
 /**

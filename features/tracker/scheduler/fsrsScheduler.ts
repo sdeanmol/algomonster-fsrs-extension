@@ -66,6 +66,8 @@ function getLogger(): AppLogger {
 export interface ReviewLogMetadata {
     /** Diagnostic failure mode recorded when rating Again or Hard */
     lapseReason?: string;
+    /** Optional short diagnostic note explaining what went wrong on a lapse */
+    lapseNote?: string;
     /** Pre-reveal metacognitive confidence rating (1=Low, 2=Medium, 3=High) */
     preConfidence?: 1 | 2 | 3;
 }
@@ -319,14 +321,18 @@ export class FsrsScheduler extends AbstractScheduler {
             if (logger) {
                 logger.debug('FSRS', `Algorithmic Debounce: Suppressing duplicate rapid review rating (${rating}) for card ${card.id}`);
             }
-            const hasMetaUpdate = metadata?.lapseReason !== undefined || metadata?.preConfidence !== undefined;
+            const sanitizedMeta = this._sanitizeReviewMetadata(metadata);
+            const hasMetaUpdate = sanitizedMeta.lapseReason !== undefined
+                || sanitizedMeta.lapseNote !== undefined
+                || sanitizedMeta.preConfidence !== undefined;
             if ((timeTaken !== null || hasMetaUpdate) && typeof lastLog === 'object' && lastLog !== null) {
                 const updatedCard = { ...card };
                 const updatedLog: ReviewLog = {
                     ...lastLog,
                     ...(timeTaken !== null ? { duration: ((lastLog.duration as number) || 0) + timeTaken } : {}),
-                    ...(metadata?.lapseReason !== undefined ? { lapseReason: metadata.lapseReason } : {}),
-                    ...(metadata?.preConfidence !== undefined ? { preConfidence: metadata.preConfidence } : {})
+                    ...(sanitizedMeta.lapseReason !== undefined ? { lapseReason: sanitizedMeta.lapseReason } : {}),
+                    ...(sanitizedMeta.lapseNote !== undefined ? { lapseNote: sanitizedMeta.lapseNote } : {}),
+                    ...(sanitizedMeta.preConfidence !== undefined ? { preConfidence: sanitizedMeta.preConfidence } : {})
                 };
                 updatedCard.historyLog = [...(card.historyLog.slice(0, -1)), updatedLog];
                 return updatedCard;
@@ -375,6 +381,21 @@ export class FsrsScheduler extends AbstractScheduler {
         return this.reviewCard(baseCard, rating, customWeights, now, timeTaken, metadata);
     }
 
+    private _sanitizeReviewMetadata(metadata?: ReviewLogMetadata): ReviewLogMetadata {
+        if (!metadata) return {};
+        const result: ReviewLogMetadata = {};
+        if (typeof metadata.lapseReason === 'string' && metadata.lapseReason.trim()) {
+            result.lapseReason = metadata.lapseReason.trim();
+        }
+        if (typeof metadata.lapseNote === 'string' && metadata.lapseNote.trim()) {
+            result.lapseNote = metadata.lapseNote.trim().slice(0, 280);
+        }
+        if (metadata.preConfidence === 1 || metadata.preConfidence === 2 || metadata.preConfidence === 3) {
+            result.preConfidence = metadata.preConfidence;
+        }
+        return result;
+    }
+
     /**
      * Constructs a review history log entry containing rating, date, duration, optional metadata, and preState snapshot.
      * Storing preState allows seamless rollbacks/corrections if a user changes their rating within 1 minute.
@@ -405,11 +426,15 @@ export class FsrsScheduler extends AbstractScheduler {
         if (timeTaken !== null) {
             logEntry.duration = timeTaken;
         }
-        if (metadata?.lapseReason !== undefined) {
-            logEntry.lapseReason = metadata.lapseReason;
+        const sanitizedMeta = this._sanitizeReviewMetadata(metadata);
+        if (sanitizedMeta.lapseReason !== undefined) {
+            logEntry.lapseReason = sanitizedMeta.lapseReason;
         }
-        if (metadata?.preConfidence !== undefined) {
-            logEntry.preConfidence = metadata.preConfidence;
+        if (sanitizedMeta.lapseNote !== undefined) {
+            logEntry.lapseNote = sanitizedMeta.lapseNote;
+        }
+        if (sanitizedMeta.preConfidence !== undefined) {
+            logEntry.preConfidence = sanitizedMeta.preConfidence;
         }
         return logEntry;
     }

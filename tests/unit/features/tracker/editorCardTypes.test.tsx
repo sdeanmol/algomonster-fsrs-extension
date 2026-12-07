@@ -67,9 +67,9 @@ describe('Editor MF-09 & MF-11 Integration', () => {
         expect(container.querySelector('.cloze-preview-section')).not.toBeNull();
         expect(container.querySelector('[data-cloze-state="masked"]')?.textContent).toBe('[structure]');
 
-        select.value = 'type_answer';
+        select.value = 'basic';
         select.dispatchEvent(new Event('change', { bubbles: true }));
-        expect(onCardTypeChange).toHaveBeenCalledWith('type_answer');
+        expect(onCardTypeChange).toHaveBeenCalledWith('basic');
     });
 
     it('loads and saves cardType and imageOcclusions for an existing card via EditorApp', () => {
@@ -108,10 +108,11 @@ describe('Editor MF-09 & MF-11 Integration', () => {
 
         const select = container.querySelector('#card-type-select') as HTMLSelectElement;
         expect(select.value).toBe('cloze');
+        expect(select.disabled).toBe(true);
         expect(container.querySelectorAll('.occlusion-editor-mask')).toHaveLength(1);
 
-        // Switch cardType to reversed and save
-        select.value = 'reversed';
+        // Attempting to change cardType on an existing card is blocked
+        select.value = 'basic';
         select.dispatchEvent(new Event('change', { bubbles: true }));
 
         const saveBtn = container.querySelector('#save-btn') as HTMLButtonElement;
@@ -120,7 +121,27 @@ describe('Editor MF-09 & MF-11 Integration', () => {
         expect(chrome.storage.local.set).toHaveBeenCalled();
         const setCalls = (chrome.storage.local.set as jest.Mock).mock.calls;
         const lastSaved = setCalls[setCalls.length - 1][0] as { fsrsCards: any[] };
-        expect(lastSaved.fsrsCards[0].cardType).toBe('reversed');
+        expect(lastSaved.fsrsCards[0].cardType).toBe('cloze');
         expect(lastSaved.fsrsCards[0].imageOcclusions.masks).toHaveLength(1);
+    });
+
+    it('allows selecting cardType for a new draft via EditorApp', () => {
+        (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb: any) => {
+            cb({ fsrsCards: [], bookmarks: [], approachDrafts: {} });
+        });
+        (chrome.storage.local.set as jest.Mock).mockImplementation((_data: any, cb: any) => {
+            if (cb) cb();
+        });
+
+        window.history.replaceState({}, '', '?url=https://leetcode.com/problems/lru-cache/&mode=draft');
+
+        const manager = new EditorManager();
+        render(<EditorApp manager={manager} />, container);
+
+        const select = container.querySelector('#card-type-select') as HTMLSelectElement;
+        expect(select.disabled).toBe(false);
+        select.value = 'cloze';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(manager.cardType).toBe('cloze');
     });
 });

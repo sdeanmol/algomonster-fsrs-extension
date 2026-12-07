@@ -18,9 +18,18 @@ import { ensureCardIds, getCardsForUrl, generateCardId, cleanUrl, getDraftKey, h
 import { TagInputControl } from '@common/utils/tagInput';
 import { Card, StorageData, ExtensionSettings, TagEntry } from '../../types/domain';
 import { TagRegistry } from '@common/tags/tagRegistry';
-import { RATING_UI_DEBOUNCE_MS, MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD } from '@common/constants';
+import { RATING_UI_DEBOUNCE_MS, MASSED_PRACTICE_CONSECUTIVE_TAG_THRESHOLD, LAPSE_REASON_OPTIONS, MAX_LAPSE_NOTE_LENGTH } from '@common/constants';
 import FsrsScheduler from './scheduler/fsrsScheduler';
-import { interleaveDueCards } from '@tracker/scheduler/queueInterleaver';
+import { buildStudyQueue } from '@tracker/scheduler/queueInterleaver';
+import { ClozeRenderer } from './components/ClozeRenderer';
+import { ImageOcclusionViewer } from './components/ImageOcclusionViewer';
+import { CardType, parseClozeText } from './utils/clozeParser';
+import {
+    ReviewUndoStack,
+    applyReviewUndo,
+    getStudyDayKey,
+    DEFAULT_DAY_ROLLOVER_HOUR
+} from './utils/reviewUndo';
 import { Logger } from '@common/logger';
 import { Markdown } from '@common/markdown';
 import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
@@ -86,6 +95,7 @@ interface DraftEntry {
     mentalModel?: string;
     plainSummary?: string;
     confusableCardIds?: string[];
+    cardType?: CardType;
     [key: string]: unknown;
 }
 
@@ -140,13 +150,7 @@ function getRenderMarkdown(): ((text: string) => string) | undefined {
     }
 }
 
-export const LAPSE_REASONS: ReadonlyArray<{ id: string; label: string }> = [
-    { id: 'wrong_pattern', label: 'Wrong Pattern' },
-    { id: 'edge_case', label: 'Edge Case' },
-    { id: 'implementation', label: 'Implementation Bug' },
-    { id: 'complexity', label: 'Complexity/TLE' },
-    { id: 'forgot_invariant', label: 'Forgot Invariant' }
-];
+export const LAPSE_REASONS: ReadonlyArray<{ id: string; label: string }> = LAPSE_REASON_OPTIONS;
 
 export const SOLVE_IT_TEMPLATE = [
     '## Problem Signal',
@@ -405,6 +409,8 @@ export interface TrackerCardReviewViewProps {
     onPreConfidenceChange?: (level: 1 | 2 | 3 | null) => void;
     selectedLapseReason?: string | null;
     onSelectLapseReason?: (reason: string | null) => void;
+    lapseNote?: string;
+    onLapseNoteChange?: (note: string) => void;
     hideTagsUntilReveal?: boolean;
     isInterleaved?: boolean;
     allCards?: Card[];
@@ -430,6 +436,8 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     onPreConfidenceChange,
     selectedLapseReason = null,
     onSelectLapseReason,
+    lapseNote = '',
+    onLapseNoteChange,
     hideTagsUntilReveal = false,
     isInterleaved = true,
     allCards = [],
@@ -452,6 +460,11 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     }, [selectedLapseReason]);
 
     const progressPct = total > 0 ? Math.round((index / total) * 100) : 0;
+    const cardType: CardType = card.cardType || 'basic';
+    const isCloze = cardType === 'cloze';
+    const clozeParsed = isCloze ? parseClozeText(card.approach || '') : null;
+    const hasClozeBlanks = Boolean(clozeParsed?.hasCloze);
+    const hasImageOcclusion = Boolean(card.imageOcclusions?.imageDataUrl && card.imageOcclusions?.masks?.length);
     const renderFn = getRenderMarkdown();
     const approachHtml = typeof renderFn === 'function'
         ? renderFn(card.approach || '')
@@ -474,11 +487,13 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
         { level: 3, label: 'High / Certain' }
     ];
 
+    const headerTitle = card.problemTitle;
+
     return (
         <Fragment>
             <div class="fsrs-review-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
-                    <h4 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.problemTitle}</h4>
+                    <h4 style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{headerTitle}</h4>
                     {activeFilter ? (
                         <div class="fsrs-filter-badge">
                             <svg class="svg-icon" viewBox="0 0 24 24" style={{ width: '11px', height: '11px' }}>
@@ -564,6 +579,29 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                     Open Problem Page
                 </a>
             </p>
+            {isCloze && hasClozeBlanks ? (
+                <div class="fsrs-cloze-stage">
+                    <ClozeRenderer
+                        text={card.approach || ''}
+                        activeIndex={card.clozeIndex ?? 1}
+                        revealed={isAnswerShown}
+                        onRevealClick={onShowAnswer}
+                    />
+                </div>
+            ) : null}
+            {isCloze && !hasClozeBlanks && !isAnswerShown ? (
+                <div class="fsrs-card-type-hint" role="note">
+                    Cloze card has no {'{{c1::...}}'} blanks yet — showing as Basic prompt until reveal.
+                </div>
+            ) : null}
+            {hasImageOcclusion ? (
+                <div class="fsrs-image-occlusion-stage">
+                    <ImageOcclusionViewer
+                        data={card.imageOcclusions!}
+                        revealedAll={isAnswerShown}
+                    />
+                </div>
+            ) : null}
             {!isAnswerShown ? (
                 <div class="fsrs-pre-reveal-section">
                     {card.triggerCue ? (
@@ -602,7 +640,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             );
                         })}
                     </div>
-                    {requireGeneration ? (
+                    {requireGeneration && !(isCloze && hasClozeBlanks) ? (
                         <div class="fsrs-recall-gate">
                             <label htmlFor="fsrs-recall-attempt" class="fsrs-field-label">
                                 Your Recall Attempt:
@@ -644,7 +682,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
                     </div>
                 ) : null}
-                {requireGeneration && recallAttempt.trim() ? (
+                {(isCloze && hasClozeBlanks) ? null : (requireGeneration && recallAttempt.trim() ? (
                     <div class="fsrs-recall-comparison">
                         <div class="fsrs-recall-attempt-box">
                             <strong>Your Recall Attempt:</strong>
@@ -660,7 +698,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         <strong>Your Approach:</strong>
                         <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
                     </div>
-                )}
+                ))}
                 {confusableCards.length > 0 ? (
                     <div class="fsrs-confusable-comparison">
                         <strong>Compare with Counterpart (Why this instead?):</strong>
@@ -685,22 +723,37 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         <span aria-hidden="true">{showLapseReasons ? '▾' : '▸'}</span>
                     </button>
                     {showLapseReasons ? (
-                        <div class="fsrs-lapse-reasons">
-                            {LAPSE_REASONS.map(reason => {
-                                const active = selectedLapseReason === reason.id;
-                                return (
-                                    <button
-                                        key={reason.id}
-                                        type="button"
-                                        data-lapse-reason={reason.id}
-                                        class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-lapse-chip-active' : ''}`}
-                                        aria-pressed={active}
-                                        onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
-                                    >
-                                        {reason.label}
-                                    </button>
-                                );
-                            })}
+                        <div class="fsrs-lapse-reasons-wrap">
+                            <div class="fsrs-lapse-reasons">
+                                {LAPSE_REASONS.map(reason => {
+                                    const active = selectedLapseReason === reason.id;
+                                    return (
+                                        <button
+                                            key={reason.id}
+                                            type="button"
+                                            data-lapse-reason={reason.id}
+                                            class={`fsrs-secondary-btn fsrs-chip-btn${active ? ' fsrs-lapse-chip-active' : ''}`}
+                                            aria-pressed={active}
+                                            onClick={() => onSelectLapseReason && onSelectLapseReason(active ? null : reason.id)}
+                                        >
+                                            {reason.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            {selectedLapseReason ? (
+                                <input
+                                    id="fsrs-lapse-note-input"
+                                    type="text"
+                                    class="fsrs-input fsrs-lapse-note-input"
+                                    maxLength={MAX_LAPSE_NOTE_LENGTH}
+                                    placeholder="Optional diagnostic note (e.g. missed empty array case)..."
+                                    aria-label="Optional lapse diagnostic note"
+                                    value={lapseNote}
+                                    onInput={(e) => onLapseNoteChange?.((e.currentTarget as HTMLInputElement).value)}
+                                    onKeyDown={(e) => e.stopPropagation()}
+                                />
+                            ) : null}
                         </div>
                     ) : null}
                 </div>
@@ -1003,6 +1056,7 @@ interface TrackerAppControls {
     setMentalModelText: (text: string) => void;
     setPlainSummaryText: (text: string) => void;
     setConfusableCardIds: (ids: string[]) => void;
+    setCardType: (cardType: CardType) => void;
     setActionLabelText: (text: string) => void;
     setShowUpdateBtn: (show: boolean) => void;
     setApproachMode: (mode: 'edit' | 'preview') => void;
@@ -1060,6 +1114,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [mentalModelText, setMentalModelText] = useState('');
     const [plainSummaryText, setPlainSummaryText] = useState('');
     const [confusableCardIds, setConfusableCardIds] = useState<string[]>([]);
+    const [cardType, setCardType] = useState<CardType>('basic');
     const [actionLabelText, setActionLabelText] = useState('Save & Rate Initial Difficulty for New Card:');
     const [showUpdateBtn, setShowUpdateBtn] = useState(false);
     const [approachMode, setApproachMode] = useState<'edit' | 'preview'>('edit');
@@ -1086,6 +1141,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     const [recallAttempt, setRecallAttempt] = useState('');
     const [preConfidence, setPreConfidence] = useState<1 | 2 | 3 | null>(null);
     const [selectedLapseReason, setSelectedLapseReason] = useState<string | null>(null);
+    const [lapseNote, setLapseNote] = useState('');
     const [massedPracticeWarning, setMassedPracticeWarning] = useState(false);
 
     // 6. Post-review feedback banner state
@@ -1121,6 +1177,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             setMentalModelText,
             setPlainSummaryText,
             setConfusableCardIds,
+            setCardType,
             setActionLabelText,
             setShowUpdateBtn,
             setApproachMode,
@@ -1247,8 +1304,29 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 const active = document.activeElement as HTMLElement | null;
                 const target = e.target as HTMLElement | null;
                 const isTypingEl = (el: HTMLElement | null) =>
-                    Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable));
+                    Boolean(
+                        el && (
+                            el.tagName === 'INPUT' ||
+                            el.tagName === 'TEXTAREA' ||
+                            el.isContentEditable ||
+                            (typeof el.closest === 'function' && el.closest('[contenteditable], .monaco-editor, .ace_editor'))
+                        )
+                    );
                 if (isTypingEl(active) || isTypingEl(target)) return;
+
+                // Z for Undo last rating (must NOT be blocked by isRatingDebounced)
+                if (e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    e.preventDefault();
+                    tracker.undoLastReview();
+                    return;
+                }
+
+                // E for Quick-Edit / Open Fullscreen Editor
+                if (e.code === 'KeyE' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    e.preventDefault();
+                    tracker.openQuickEditForCard(reviewCard);
+                    return;
+                }
 
                 // Space or Enter to show answer
                 if ((e.code === 'Space' || e.code === 'Enter') && !isAnswerShown) {
@@ -1467,11 +1545,14 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     };
 
     const handleReviewBack = () => {
+        tracker._inReviewSession = false;
+        tracker._isPracticeSession = false;
+        tracker._practiceCardId = null;
         tracker._cleanupReviewKeyboard();
         tracker._resetApproachMode();
         setViewMode('edit');
         tracker.activeReviewFilter = null;
-        tracker.refreshWidgetState();
+        tracker.refreshWidgetState(true);
     };
 
     const handleReviewRate = (card: Card, rating: number) => {
@@ -1481,14 +1562,17 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
 
         const timeTaken = tracker.cardStartTime ? Date.now() - tracker.cardStartTime : 0;
         const hasLapse = Boolean(selectedLapseReason && (rating === 1 || rating === 2));
+        const trimmedLapseNote = lapseNote.trim();
         if (preConfidence || hasLapse) {
             tracker.handleRating(card, rating, timeTaken, {
                 ...(preConfidence ? { preConfidence } : {}),
-                ...(hasLapse && selectedLapseReason ? { lapseReason: selectedLapseReason } : {})
+                ...(hasLapse && selectedLapseReason ? { lapseReason: selectedLapseReason } : {}),
+                ...(hasLapse && trimmedLapseNote ? { lapseNote: trimmedLapseNote } : {})
             });
         } else {
             tracker.handleRating(card, rating, timeTaken);
         }
+        setLapseNote('');
         tracker.showCard();
     };
 
@@ -1641,6 +1725,46 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         />
                     </div>
 
+                    <div class="fsrs-card-type-row">
+                        <label htmlFor="fsrs-card-type-select" class="fsrs-field-label">Card Type:</label>
+                        <select
+                            id="fsrs-card-type-select"
+                            class="fsrs-select"
+                            aria-label="Card Type"
+                            value={cardType}
+                            disabled={Boolean(existingCardId)}
+                            title={existingCardId ? 'Card type cannot be changed after creation' : 'Select card type'}
+                            onChange={(e) => {
+                                if (existingCardId) return;
+                                const nextType = ((e.currentTarget as HTMLSelectElement).value || 'basic') as CardType;
+                                setCardType(nextType);
+                                tracker.currentCardType = nextType;
+                                tracker.saveDraft();
+                            }}
+                        >
+                            <option value="basic">Basic</option>
+                            <option value="cloze">Cloze Deletion</option>
+                        </select>
+                        {existingCardId ? (
+                            <button
+                                id="fsrs-practice-card-btn"
+                                type="button"
+                                class="fsrs-secondary-btn fsrs-practice-btn"
+                                title="Practice this card in Review Mode now"
+                                onClick={() => tracker.practiceCard(existingCardId)}
+                            >
+                                Practice
+                            </button>
+                        ) : null}
+                    </div>
+                    {cardType === 'cloze' ? (
+                        <div class="fsrs-card-type-hint" role="note">
+                            {parseClozeText(approachText).hasCloze
+                                ? 'Cloze: {{c1::...}} blanks will be masked as [...] during review.'
+                                : 'Cloze: Wrap key phrases in {{c1::text}} to mask them during review.'}
+                        </div>
+                    ) : null}
+
                     <div class="fsrs-approach-header">
                         <div class="fsrs-approach-header-top">
                             <label>Your Approach</label>
@@ -1681,8 +1805,19 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             <div
                                 id="fsrs-approach-preview"
                                 class="fsrs-approach-preview fsrs-markdown"
-                                dangerouslySetInnerHTML={{ __html: approachPreviewHtml }}
-                            />
+                            >
+                                {cardType === 'cloze' ? (
+                                    <div class="fsrs-cloze-preview-box">
+                                        <ClozeRenderer
+                                            text={approachText}
+                                            activeIndex={1}
+                                            revealed={false}
+                                        />
+                                    </div>
+                                ) : (
+                                    <div dangerouslySetInnerHTML={{ __html: approachPreviewHtml }} />
+                                )}
+                            </div>
                         ) : null}
                         <div class="fsrs-approach-toolbar">
                             <button
@@ -1728,6 +1863,37 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                     </Fragment>
                                 )}
                             </button>
+                            {cardType === 'cloze' ? (
+                                <button
+                                    id="fsrs-wrap-cloze-btn"
+                                    type="button"
+                                    class="fsrs-toolbar-btn"
+                                    title="Wrap selected text in {{c1::...}} cloze deletion"
+                                    aria-label="Wrap selected text in cloze deletion"
+                                    onClick={() => {
+                                        const textarea = approachRef.current;
+                                        const currentVal = textarea ? textarea.value : approachText;
+                                        let nextVal = currentVal;
+                                        if (textarea && textarea.selectionStart !== textarea.selectionEnd) {
+                                            const start = textarea.selectionStart;
+                                            const end = textarea.selectionEnd;
+                                            const selected = currentVal.slice(start, end);
+                                            const wrapped = selected.startsWith('{{c') ? selected : `{{c1::${selected}}}`;
+                                            nextVal = currentVal.slice(0, start) + wrapped + currentVal.slice(end);
+                                        } else {
+                                            const sep = currentVal.trim().length > 0 ? ' ' : '';
+                                            nextVal = `${currentVal}${sep}{{c1::key idea}}`;
+                                        }
+                                        setApproachText(nextVal);
+                                        tracker.currentApproachText = nextVal;
+                                        if (textarea) textarea.value = nextVal;
+                                        setApproachMode('edit');
+                                        tracker.saveDraft();
+                                    }}
+                                >
+                                    + Cloze
+                                </button>
+                            ) : null}
                             <button
                                 id="fsrs-fullscreen-btn"
                                 type="button"
@@ -1793,6 +1959,8 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                             onPreConfidenceChange={setPreConfidence}
                             selectedLapseReason={selectedLapseReason}
                             onSelectLapseReason={setSelectedLapseReason}
+                            lapseNote={lapseNote}
+                            onLapseNoteChange={setLapseNote}
                             hideTagsUntilReveal={hideTagsDuringReview}
                             isInterleaved={tracker.state?.extensionSettings?.interleaveReviewQueue !== false}
                             allCards={tracker.state?.cards || []}
@@ -1835,6 +2003,12 @@ export class Tracker {
     reviewIndex: number;
     /** Total cards queued for review in the active session. */
     totalToReview: number;
+    /** Optional single card ID when practicing a specific card on demand. */
+    _practiceCardId: string | null = null;
+    /** True when the active review session is a single-card practice run. */
+    _isPracticeSession: boolean = false;
+    /** True while a review session is actively displayed so background storage syncs don't kick back to edit. */
+    _inReviewSession: boolean = false;
     /** Document keydown event handler for review hotkeys (1-4, Space, Enter). */
     _reviewKeyHandler: ((e: KeyboardEvent) => void) | null;
     /** Flag tracking whether event listeners are registered. */
@@ -1863,6 +2037,12 @@ export class Tracker {
     currentPlainSummary: string;
     /** In-memory cache of confusable card IDs preserved from draft/editor. */
     currentConfusableCardIds: string[];
+    /** In-memory cache of selected card type (`basic | cloze`). */
+    currentCardType: CardType;
+    /** Bounded in-memory undo stack for the active review session. */
+    undoStack: ReviewUndoStack;
+    /** 1-based reviewIndex values captured alongside each undo snapshot. */
+    private _undoReviewIndices: number[];
     /** Consecutive review count sharing the same primary tag in the current session. */
     consecutiveSameTagCount: number;
     /** Primary tag ID of the most recently rated card in the current session. */
@@ -1919,6 +2099,9 @@ export class Tracker {
         this.currentMentalModel = '';
         this.currentPlainSummary = '';
         this.currentConfusableCardIds = [];
+        this.currentCardType = 'basic';
+        this.undoStack = new ReviewUndoStack();
+        this._undoReviewIndices = [];
         this.consecutiveSameTagCount = 0;
         this.lastReviewedPrimaryTag = null;
         this.approachInputRef = null;
@@ -2072,8 +2255,8 @@ export class Tracker {
                         return;
                     }
                     const activity = result.fsrsActivity || {};
-                    const today = new Date();
-                    const dateString = new Date(today.getTime() - (today.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+                    const rolloverHour = this.state.extensionSettings?.dayRolloverHour ?? DEFAULT_DAY_ROLLOVER_HOUR;
+                    const dateString = getStudyDayKey(Date.now(), rolloverHour);
                     activity[dateString] = (activity[dateString] || 0) + 1;
                     chrome.storage.local.set({ fsrsActivity: activity }, () => {
                         try {
@@ -2105,7 +2288,7 @@ export class Tracker {
      * 
      * @returns {void}
      */
-    refreshWidgetState(): void {
+    refreshWidgetState(forceResetToEdit = false): void {
         try {
             if (!isExtensionContextValid()) {
                 if (!this.staleContextNotified) {
@@ -2123,7 +2306,21 @@ export class Tracker {
             }
             this.staleContextNotified = false;
 
+            if (!forceResetToEdit && this._inReviewSession) {
+                ensureCardIds(this.state.cards);
+                const targetCleanUrl = cleanUrl(window.location.href);
+                const urlCards = getCardsForUrl(this.state.cards, targetCleanUrl);
+                safeFlushSync(() => {
+                    if (this._appControls) {
+                        this._appControls.setUrlCards(urlCards);
+                        this._appControls.setHideTagsDuringReview(Boolean(this.state.extensionSettings?.hideTagsDuringReview));
+                    }
+                });
+                return;
+            }
+
             // Reset to default edit view on SPA navigation
+            this._inReviewSession = false;
             this._cleanupReviewKeyboard();
             this.activeReviewFilter = null;
 
@@ -2167,6 +2364,7 @@ export class Tracker {
                         this.currentMentalModel = activeCard.mentalModel || '';
                         this.currentPlainSummary = activeCard.plainSummary || '';
                         this.currentConfusableCardIds = Array.isArray(activeCard.confusableCardIds) ? [...activeCard.confusableCardIds] : [];
+                        this.currentCardType = activeCard.cardType || 'basic';
                         this._appControls.setApproachText(this.currentApproachText);
                         this._appControls.setTagsText(this.currentTagsText);
                         this._appControls.setTimeComplexityText(this.currentTimeComplexity);
@@ -2175,6 +2373,7 @@ export class Tracker {
                         this._appControls.setMentalModelText(this.currentMentalModel);
                         this._appControls.setPlainSummaryText(this.currentPlainSummary);
                         this._appControls.setConfusableCardIds(this.currentConfusableCardIds);
+                        this._appControls.setCardType(this.currentCardType);
                         if (this.approachInputRef?.current && this.approachInputRef.current.value !== this.currentApproachText) {
                             this.approachInputRef.current.value = this.currentApproachText;
                         }
@@ -2231,6 +2430,7 @@ export class Tracker {
                                 let draftModel = '';
                                 let draftPlainSummary = '';
                                 let draftConfusables: string[] = [];
+                                let draftCardType: CardType = 'basic';
                                 if (typeof draft === 'object' && draft !== null) {
                                     draftApproach = draft.approach || '';
                                     draftTc = draft.timeComplexity || '';
@@ -2239,6 +2439,7 @@ export class Tracker {
                                     draftModel = draft.mentalModel || '';
                                     draftPlainSummary = typeof draft.plainSummary === 'string' ? draft.plainSummary : '';
                                     draftConfusables = Array.isArray(draft.confusableCardIds) ? [...draft.confusableCardIds] : [];
+                                    draftCardType = draft.cardType || 'basic';
                                     if (draft.tags !== undefined) {
                                         draftTags = draft.tags;
                                     } else if (this.utils && typeof this.utils.getAutoTags === 'function') {
@@ -2262,6 +2463,7 @@ export class Tracker {
                                     this.currentMentalModel = draftModel;
                                     this.currentPlainSummary = draftPlainSummary;
                                     this.currentConfusableCardIds = draftConfusables;
+                                    this.currentCardType = draftCardType;
                                     if (this._appControls) {
                                         this._appControls.setApproachText(draftApproach);
                                         this._appControls.setTagsText(draftTags);
@@ -2271,6 +2473,7 @@ export class Tracker {
                                         this._appControls.setMentalModelText(draftModel);
                                         this._appControls.setPlainSummaryText(draftPlainSummary);
                                         this._appControls.setConfusableCardIds(draftConfusables);
+                                        this._appControls.setCardType(draftCardType);
                                         if (shouldSyncDefaultMode) {
                                             this._lastApproachModeKey = modeKey;
                                             this._appControls.setApproachMode(draftApproach.trim().length > 0 ? 'preview' : 'edit');
@@ -2443,6 +2646,7 @@ export class Tracker {
                     card.spaceComplexity = this.currentSpaceComplexity.trim();
                     card.triggerCue = this.currentTriggerCue.trim();
                     card.mentalModel = this.currentMentalModel.trim();
+                    card.cardType = this.currentCardType || 'basic';
                     this.saveCards();
                 }
             } else {
@@ -2498,7 +2702,8 @@ export class Tracker {
                 timeComplexity: this.currentTimeComplexity.trim(),
                 spaceComplexity: this.currentSpaceComplexity.trim(),
                 triggerCue: this.currentTriggerCue.trim(),
-                mentalModel: this.currentMentalModel.trim()
+                mentalModel: this.currentMentalModel.trim(),
+                cardType: this.currentCardType || 'basic'
             };
             const cachedPlainSummary = this.currentPlainSummary.trim();
             const cachedConfusables = this.currentConfusableCardIds.length > 0 ? [...this.currentConfusableCardIds] : undefined;
@@ -2548,16 +2753,25 @@ export class Tracker {
      */
     getDueCards(filterTag?: string | null): Card[] {
         try {
-            const now = new Date().getTime();
-            let due = (this.state.cards || []).filter((c: Card) => c && c.due <= now);
-            if (filterTag && filterTag !== '__all__') {
+            const now = Date.now();
+            const allCards = this.state.cards || [];
+            let due = allCards.filter((c: Card) => c && c.due <= now);
+            const isFiltered = Boolean(filterTag && filterTag !== '__all__');
+            if (isFiltered && filterTag) {
                 due = due.filter((c: Card) => c.tags && c.tags.includes(filterTag));
-                return due.sort((a: Card, b: Card) => a.due - b.due);
             }
-            if (this.state.extensionSettings?.interleaveReviewQueue !== false) {
-                return interleaveDueCards(due, this.state.tagRegistry);
-            }
-            return due.sort((a: Card, b: Card) => a.due - b.due);
+            const settings = this.state.extensionSettings;
+            const result = buildStudyQueue(due, {
+                tagRegistry: this.state.tagRegistry,
+                allCards,
+                now,
+                rolloverHour: settings?.dayRolloverHour ?? DEFAULT_DAY_ROLLOVER_HOUR,
+                dailyNewLimit: settings?.dailyNewLimit,
+                dailyReviewLimit: settings?.dailyReviewLimit,
+                burySiblings: settings?.burySiblings,
+                interleave: isFiltered ? false : settings?.interleaveReviewQueue !== false
+            });
+            return result.queue;
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to compute due cards: ${errorMessage}`, { filterTag, err });
@@ -2648,11 +2862,37 @@ export class Tracker {
     }
 
     /**
+     * Launches Review Mode immediately for a single existing card (even if not yet due),
+     * letting users test Basic, Cloze, and Type-the-Answer flows on demand.
+     */
+    practiceCard(cardId: string): void {
+        try {
+            const target = (this.state.cards || []).find((c: Card) => c.id === cardId);
+            if (!target) return;
+            this.saveDraft(true);
+            this._practiceCardId = cardId;
+            this._isPracticeSession = true;
+            this.totalToReview = 1;
+            this.reviewIndex = 0;
+            this.consecutiveSameTagCount = 0;
+            this.lastReviewedPrimaryTag = null;
+            this.undoStack.clear();
+            this._undoReviewIndices = [];
+            this.showCard();
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to practice card: ${errorMessage}`, { err });
+        }
+    }
+
+    /**
      * Begins an active card review session with the specified filter.
      * @internal
      */
     _startReviewSession(): void {
         try {
+            this._practiceCardId = null;
+            this._isPracticeSession = false;
             const dueCards = this.getDueCards(this.activeReviewFilter);
             if (dueCards.length === 0) {
                 const notifier = (this.notifier as any) || (getAlgoRecallGlobal() as any)?.Notifier || Notifier;
@@ -2667,6 +2907,8 @@ export class Tracker {
             this.reviewIndex = 0;
             this.consecutiveSameTagCount = 0;
             this.lastReviewedPrimaryTag = null;
+            this.undoStack.clear();
+            this._undoReviewIndices = [];
             if (this._appControls) {
                 this._appControls.setMassedPracticeWarning(false);
                 this._appControls.setPendingLapseCardId(null);
@@ -2686,9 +2928,22 @@ export class Tracker {
     showCard(): void {
         try {
             this.isRatingDebounced = false;
-            const remaining = this.getDueCards(this.activeReviewFilter);
+            let remaining: Card[];
+            if (this._practiceCardId) {
+                const match = (this.state.cards || []).find((c: Card) => c.id === this._practiceCardId);
+                remaining = match ? [match] : [];
+                this._practiceCardId = null;
+            } else if (this._isPracticeSession && this.reviewIndex >= 1) {
+                this._isPracticeSession = false;
+                remaining = [];
+            } else {
+                remaining = this.getDueCards(this.activeReviewFilter);
+            }
 
             if (remaining.length === 0) {
+                this._inReviewSession = false;
+                this._isPracticeSession = false;
+                this._practiceCardId = null;
                 this._cleanupReviewKeyboard();
                 this.activeReviewFilter = null;
                 safeFlushSync(() => {
@@ -2698,10 +2953,11 @@ export class Tracker {
                         this._appControls.setIsAnswerShown(false);
                     }
                 });
-                this.refreshWidgetState();
+                this.refreshWidgetState(true);
                 return;
             }
 
+            this._inReviewSession = true;
             this.reviewIndex++;
             const currentCard = remaining[0];
             this.cardStartTime = Date.now();
@@ -2804,8 +3060,8 @@ export class Tracker {
                 try {
                     const activity = (res?.fsrsActivity || {}) as Record<string, number>;
                     const target = typeof res?.dailyGoalTarget === 'number' ? res.dailyGoalTarget : 10;
-                    const today = new Date();
-                    const dateString = new Date(today.getTime() - (today.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+                    const rolloverHour = this.state.extensionSettings?.dayRolloverHour ?? DEFAULT_DAY_ROLLOVER_HOUR;
+                    const dateString = getStudyDayKey(Date.now(), rolloverHour);
                     const todayCount = activity[dateString] || 1;
 
                     let msg = `✨ Review saved • ${todayCount} today`;
@@ -2888,9 +3144,15 @@ export class Tracker {
                 }
             }
 
+            const now = Date.now();
+            const rolloverHour = this.state.extensionSettings?.dayRolloverHour ?? DEFAULT_DAY_ROLLOVER_HOUR;
+            const activityDateKey = getStudyDayKey(now, rolloverHour);
+            this.undoStack.push(card, activityDateKey, now);
+            this._undoReviewIndices.push(this.reviewIndex);
+
             this.state.cards[index] = metadata !== undefined
-                ? this.state.scheduler.reviewCard(card, rating, customWeightsToApply, Date.now(), timeTaken, metadata)
-                : this.state.scheduler.reviewCard(card, rating, customWeightsToApply, Date.now(), timeTaken);
+                ? this.state.scheduler.reviewCard(card, rating, customWeightsToApply, now, timeTaken, metadata)
+                : this.state.scheduler.reviewCard(card, rating, customWeightsToApply, now, timeTaken);
             (this.state.cards[index] as Card & { lastRating?: number }).lastRating = rating;
 
             // Track consecutive same-tag reviews for massed-practice alert (TASK-012)
@@ -2918,6 +3180,91 @@ export class Tracker {
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to handle card rating: ${errorMessage}`, { cardId: card.id, rating, err });
+        }
+    }
+
+    /**
+     * Undoes the most recent review rating in the active session, restoring the exact
+     * pre-review `Card` snapshot (FSRS state + `historyLog`) and decrementing `fsrsActivity`.
+     */
+    undoLastReview(): boolean {
+        try {
+            const entry = this.undoStack.pop();
+            if (!entry) {
+                if (this._appControls) {
+                    safeFlushSync(() => {
+                        this._appControls?.setFeedbackMsg('Nothing to undo');
+                        this._appControls?.setFeedbackVisible(true);
+                    });
+                }
+                return false;
+            }
+
+            const { cards: nextCards, restoredCard } = applyReviewUndo(this.state.cards || [], {}, entry);
+            this.state.cards = nextCards;
+            this.saveCards();
+
+            if (isExtensionContextValid() && chrome.storage?.local) {
+                chrome.storage.local.get(['fsrsActivity'], (result: StorageData & { fsrsActivity?: Record<string, number> }) => {
+                    try {
+                        if (chrome.runtime.lastError) return;
+                        const currentActivity = (result?.fsrsActivity || {}) as Record<string, number>;
+                        const { activity: nextActivity } = applyReviewUndo([], currentActivity, entry);
+                        chrome.storage.local.set({ fsrsActivity: nextActivity });
+                    } catch { }
+                });
+            }
+
+            this.isRatingDebounced = false;
+            const prevReviewIndex = this._undoReviewIndices.pop();
+            this.reviewIndex = typeof prevReviewIndex === 'number' && prevReviewIndex >= 1
+                ? prevReviewIndex
+                : Math.max(1, this.reviewIndex - 1);
+            this.cardStartTime = Date.now();
+
+            safeFlushSync(() => {
+                if (this._appControls) {
+                    this._appControls.setPendingLapseCardId(null);
+                    this._appControls.setViewMode('review');
+                    this._appControls.setReviewCard(restoredCard);
+                    this._appControls.setReviewIndex(this.reviewIndex);
+                    this._appControls.setTotalToReview(Math.max(this.totalToReview, this.reviewIndex));
+                    this._appControls.setIsAnswerShown(false);
+                    this._appControls.setRecallAttempt('');
+                    this._appControls.setPreConfidence(null);
+                    this._appControls.setSelectedLapseReason(null);
+                    this._appControls.setFeedbackMsg(`↩ Undid rating for ${restoredCard.problemTitle}`);
+                    this._appControls.setFeedbackVisible(true);
+                }
+            });
+            return true;
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to undo last review: ${errorMessage}`, { err });
+            return false;
+        }
+    }
+
+    /**
+     * Opens the fullscreen Markdown editor for a card during review (`E` shortcut / quick-edit).
+     */
+    openQuickEditForCard(card: Card): void {
+        try {
+            if (!isExtensionContextValid() || typeof chrome.runtime?.sendMessage !== 'function') return;
+            const targetUrl = cleanUrl(card.problemUrl || window.location.href);
+            chrome.runtime.sendMessage({
+                action: 'open_fullscreen_editor',
+                url: targetUrl,
+                cardId: card.id
+            }, () => {
+                if (chrome.runtime?.lastError) {
+                    const errorMessage = chrome.runtime.lastError.message || String(chrome.runtime.lastError);
+                    Logger.error('Tracker', `Chrome runtime error sending open_fullscreen_editor message: ${errorMessage}`, { error: chrome.runtime.lastError });
+                }
+            });
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Tracker', `Failed to open quick edit for card: ${errorMessage}`, { cardId: card?.id, err });
         }
     }
 
@@ -2990,6 +3337,7 @@ export class Tracker {
                     this.state.cards[index].spaceComplexity = this.currentSpaceComplexity.trim();
                     this.state.cards[index].triggerCue = this.currentTriggerCue.trim();
                     this.state.cards[index].mentalModel = this.currentMentalModel.trim();
+                    this.state.cards[index].cardType = this.currentCardType || 'basic';
                     this.saveCards();
 
                     safeFlushSync(() => {
@@ -3038,6 +3386,7 @@ export class Tracker {
                     this.state.cards[index].spaceComplexity = this.currentSpaceComplexity.trim();
                     this.state.cards[index].triggerCue = this.currentTriggerCue.trim();
                     this.state.cards[index].mentalModel = this.currentMentalModel.trim();
+                    this.state.cards[index].cardType = this.currentCardType || 'basic';
                     this.saveCards();
                 }
                 if (!isExtensionContextValid() || typeof chrome.runtime.sendMessage !== 'function') return;
@@ -3127,6 +3476,7 @@ export class Tracker {
                     this.state.cards[index].spaceComplexity = this.currentSpaceComplexity.trim();
                     this.state.cards[index].triggerCue = this.currentTriggerCue.trim();
                     this.state.cards[index].mentalModel = this.currentMentalModel.trim();
+                    this.state.cards[index].cardType = this.currentCardType || 'basic';
                     this.state.cards[index] = this.state.scheduler.reviewCard(this.state.cards[index], rating, customWeights);
                     (this.state.cards[index] as Card & { lastRating?: number }).lastRating = rating;
                     this.activeCardId = existingId;
@@ -3138,6 +3488,7 @@ export class Tracker {
                 newCard.spaceComplexity = this.currentSpaceComplexity.trim();
                 newCard.triggerCue = this.currentTriggerCue.trim();
                 newCard.mentalModel = this.currentMentalModel.trim();
+                newCard.cardType = this.currentCardType || 'basic';
                 if (this.currentPlainSummary.trim()) {
                     newCard.plainSummary = this.currentPlainSummary.trim();
                 }

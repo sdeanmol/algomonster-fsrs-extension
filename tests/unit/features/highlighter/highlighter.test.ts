@@ -1269,7 +1269,7 @@ describe('Highlighter Component', () => {
     expect(highlighter.tooltipState.isCaretBottom).toBe(true);
   });
 
-  it('TASK-014: createRetrievalCue appends {{c1::...}} cloze snippet to active card approach', () => {
+  it('TASK-014: createRetrievalCue appends {{c1::...}} to selected Cloze card and creates a new Cloze card when none exists', () => {
     const cleanUrl = window.location.href.split('?')[0].split('#')[0];
     const mark = {
       id: 'mark-cue-1',
@@ -1282,9 +1282,13 @@ describe('Highlighter Component', () => {
     };
     highlighter.state.marks = [mark as any];
 
-    const savedCards = [{ id: 'card-1', problemTitle: 'Daily Temps', problemUrl: cleanUrl, approach: 'Initial notes' }];
+    // Case 1: Selected card is Cloze Deletion -> appends cue to that card
+    const clozeCard = { id: 'card-cloze', problemTitle: 'Daily Temps', problemUrl: cleanUrl, cardType: 'cloze', approach: 'Initial notes' };
+    (window as any).AlgoRecall = {
+      orchestrator: { tracker: { activeCardId: 'card-cloze', refreshWidgetState: jest.fn() } }
+    };
     (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
-      if (typeof cb === 'function') cb({ fsrsCards: savedCards, approachDrafts: {} });
+      if (typeof cb === 'function') cb({ fsrsCards: [{ ...clozeCard }] });
     });
     (chrome.storage.local.set as jest.Mock).mockImplementation((_data: any, cb?: any) => {
       if (typeof cb === 'function') cb();
@@ -1293,9 +1297,102 @@ describe('Highlighter Component', () => {
     highlighter.createRetrievalCue('mark-cue-1');
 
     expect(chrome.storage.local.set).toHaveBeenCalled();
-    const setPayload = (chrome.storage.local.set as jest.Mock).mock.calls[0][0] as any;
-    expect(setPayload.fsrsCards[0].approach).toContain('**Retrieval Cue:** [Pattern] Next greater element in O(n)');
-    expect(setPayload.fsrsCards[0].approach).toContain('{{c1::monotonic stack}}');
+    const setPayload1 = (chrome.storage.local.set as jest.Mock).mock.calls[0][0] as any;
+    expect(setPayload1.fsrsCards).toHaveLength(1);
+    expect(setPayload1.fsrsCards[0].approach).toContain('**Retrieval Cue:** [Pattern] Next greater element in O(n)');
+    expect(setPayload1.fsrsCards[0].approach).toContain('{{c1::monotonic stack}}');
+
+    // Case 2: Selected card is Basic and no Cloze card exists -> leaves Basic untouched and creates new Cloze card
+    jest.clearAllMocks();
+    const basicCard = { id: 'card-basic', problemTitle: 'Daily Temps', problemUrl: cleanUrl, cardType: 'basic', approach: 'Basic notes' };
+    (window as any).AlgoRecall = {
+      orchestrator: { tracker: { activeCardId: 'card-basic', refreshWidgetState: jest.fn() } }
+    };
+    (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
+      if (typeof cb === 'function') cb({ fsrsCards: [{ ...basicCard }] });
+    });
+    (chrome.storage.local.set as jest.Mock).mockImplementation((_data: any, cb?: any) => {
+      if (typeof cb === 'function') cb();
+    });
+
+    highlighter.createRetrievalCue('mark-cue-1');
+
+    const setPayload2 = (chrome.storage.local.set as jest.Mock).mock.calls[0][0] as any;
+    expect(setPayload2.fsrsCards).toHaveLength(2);
+    expect(setPayload2.fsrsCards[0].approach).toBe('Basic notes');
+    expect(setPayload2.fsrsCards[1].cardType).toBe('cloze');
+    expect(setPayload2.fsrsCards[1].approach).toContain('{{c1::monotonic stack}}');
+  });
+
+  it('positionTooltip makes tooltip visible before measuring so wide tooltips clamp inside right viewport edge', () => {
+    highlighter.createHighlighterUI();
+    highlighter.renderTooltipColors('mark-1', '#f1c40f');
+
+    const tooltipEl = document.getElementById('algo-highlight-tooltip') as HTMLElement;
+    expect(tooltipEl).not.toBeNull();
+
+    // Mock real rendered size only once visible (display !== 'none')
+    tooltipEl.getBoundingClientRect = () => {
+      if (tooltipEl.style.display === 'none') {
+        return { width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      }
+      return { width: 320, height: 112, top: 0, left: 0, right: 320, bottom: 112, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    };
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+
+    // Anchor near right edge (x = 1150)
+    highlighter.positionTooltip(1150, 200, 180);
+
+    // 1200 - 320 - 8 = 872 (tooltip fits inside viewport without clipping)
+    expect(highlighter.tooltipState.left).toBe(872);
+    expect(highlighter.tooltipState.left + 320).toBeLessThanOrEqual(1200 - 8);
+  });
+
+  it('re-clamps tooltip position when opening the note drawer widens the tooltip near the right edge', () => {
+    highlighter.createHighlighterUI();
+    highlighter.state.marks = [{
+      id: 'mark-clamp-1',
+      url: window.location.href.split('?')[0].split('#')[0],
+      text: 'sample',
+      color: '#f1c40f',
+      createdAt: 1234
+    } as any];
+    highlighter.renderTooltipColors('mark-clamp-1', '#f1c40f');
+
+    const tooltipEl = document.getElementById('algo-highlight-tooltip') as HTMLElement;
+    let currentWidth = 220;
+    tooltipEl.getBoundingClientRect = () => {
+      const left = parseFloat(tooltipEl.style.left || '0');
+      const top = parseFloat(tooltipEl.style.top || '0');
+      return {
+        width: currentWidth,
+        height: 110,
+        left,
+        top,
+        right: left + currentWidth,
+        bottom: top + 110,
+        x: left,
+        y: top,
+        toJSON: () => ({})
+      } as DOMRect;
+    };
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+
+    // Initially positioned for 220px width -> left = 972
+    highlighter.positionTooltip(1150, 200, 180);
+    expect(highlighter.tooltipState.left).toBe(972);
+
+    // Drawer opens and widens tooltip to 320px -> right = 972 + 320 = 1292 > 1192
+    currentWidth = 320;
+    const toggleBtn = tooltipEl.querySelector('.algo-note-toggle-btn') as HTMLButtonElement;
+    toggleBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+    // Auto-reclamped to 1200 - 320 - 8 = 872
+    expect(highlighter.tooltipState.left).toBe(872);
   });
 
   it('removeHighlighterUI() removes window pointerup, keyup, keydown, and scroll listeners', () => {

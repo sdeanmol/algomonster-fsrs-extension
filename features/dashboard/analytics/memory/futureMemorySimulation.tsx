@@ -134,105 +134,105 @@ export const SimulationTab: FunctionalComponent<SimulationTabProps> = ({
 
     return (
         <div class="memory-panel ana-panel-wide future-sim-panel">
-                <div class="ana-panel-header">
-                    <div>
-                        <span class="ana-panel-title">
-                            Future Memory Simulation
-                            <span class="help-icon" data-tooltip="Simulates how your overall retention percentage decays over time if you stop reviewing today.">?</span>
-                        </span>
-                        <p class="sim-subtitle">Predict: <strong>&ldquo;What if I stop studying?&rdquo;</strong></p>
-                    </div>
+            <div class="ana-panel-header">
+                <div>
+                    <span class="ana-panel-title">
+                        Future Memory Simulation
+                        <span class="help-icon" data-tooltip="Simulates how your overall retention percentage decays over time if you stop reviewing today.">?</span>
+                    </span>
+                    <p class="sim-subtitle">Predict: <strong>&ldquo;What if I stop studying?&rdquo;</strong></p>
                 </div>
+            </div>
 
-                <SimulationStepsGrid data={data} />
+            <SimulationStepsGrid data={data} />
 
-                <div class="sim-interactive-box">
-                    <div class="sim-slider-row">
-                        <div class="slider-header-wrap">
-                            <span class="slider-title">Simulate zero reviews for:</span>
-                            <span class="slider-days-pill"><strong>{data.custom.days}</strong> days</span>
-                        </div>
-                        <input
-                            type="range"
-                            id="sim-days-range"
-                            class="sim-range-slider"
-                            min="0"
-                            max="180"
-                            step="5"
-                            value={data.custom.days}
-                            aria-label="Simulated days"
-                            onInput={(e) => {
-                                try {
-                                    const val = parseInt((e.target as HTMLInputElement).value, 10);
-                                    if (!isNaN(val)) {
-                                        handleSliderChange(val);
-                                    }
-                                } catch (err) {
-                                    UIUtils.catchError('FutureMemorySimulation', 'Error handling slider input', err);
+            <div class="sim-interactive-box">
+                <div class="sim-slider-row">
+                    <div class="slider-header-wrap">
+                        <span class="slider-title">Simulate zero reviews for:</span>
+                        <span class="slider-days-pill"><strong>{data.custom.days}</strong> days</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="sim-days-range"
+                        class="sim-range-slider"
+                        min="0"
+                        max="180"
+                        step="5"
+                        value={data.custom.days}
+                        aria-label="Simulated days"
+                        onInput={(e) => {
+                            try {
+                                const val = parseInt((e.target as HTMLInputElement).value, 10);
+                                if (!isNaN(val)) {
+                                    handleSliderChange(val);
                                 }
-                            }}
-                        />
-                    </div>
-
-                    <div class="sim-output-row">
-                        <div class="sim-stat-pill">
-                            <span class="stat-lbl">Projected Retention</span>
-                            <span class={`stat-val ${retentionClass}`}>{data.custom.retention}%</span>
-                        </div>
-                        <div class="sim-stat-pill">
-                            <span class="stat-lbl">Patterns at High Risk (&lt;70%)</span>
-                            <span class={`stat-val ${data.custom.forgottenCount > 0 ? 'text-danger' : 'text-success'}`}>
-                                {data.custom.forgottenCount} / {data.totalCards} cards
-                            </span>
-                        </div>
-                    </div>
+                            } catch (err) {
+                                UIUtils.catchError('FutureMemorySimulation', 'Error handling slider input', err);
+                            }
+                        }}
+                    />
                 </div>
 
-                <div class="sim-chart-section">
-                    <div class="chart-title-wrap">
-                        <span class="chart-heading">FSRS Memory Decay Trajectory</span>
-                        <span class="target-ref-legend"><span class="legend-line"></span> 90% Target Retention Line</span>
+                <div class="sim-output-row">
+                    <div class="sim-stat-pill">
+                        <span class="stat-lbl">Projected Retention</span>
+                        <span class={`stat-val ${retentionClass}`}>{data.custom.retention}%</span>
                     </div>
-                    <div class="ana-chart-area sim-svg-wrapper">
-                        <svg class="retention-curve-svg multi-line" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%', minHeight: '250px' }}>
-                            <defs>
-                                <linearGradient id="simDecayGrad" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stop-color="#a8c7fa" stop-opacity="0.25" />
-                                    <stop offset="100%" stop-color="#a8c7fa" stop-opacity="0.0" />
-                                </linearGradient>
-                            </defs>
-
-                            <line class="retention-grid-line" x1="50" y1="20" x2="880" y2="20" />
-                            <text class="retention-axis-label" x="40" y="24" text-anchor="end">100%</text>
-
-                            <line class="retention-grid-line" x1="50" y1="67.5" x2="880" y2="67.5" />
-                            <text class="retention-axis-label" x="40" y="71.5" text-anchor="end">75%</text>
-
-                            <line class="retention-grid-line" x1="50" y1="115" x2="880" y2="115" />
-                            <text class="retention-axis-label" x="40" y="119" text-anchor="end">50%</text>
-
-                            <line class="retention-grid-line" x1="50" y1="162.5" x2="880" y2="162.5" />
-                            <text class="retention-axis-label" x="40" y="166.5" text-anchor="end">25%</text>
-
-                            <line class="retention-grid-line" x1="50" y1="210" x2="880" y2="210" />
-                            <text class="retention-axis-label" x="40" y="214" text-anchor="end">0%</text>
-
-                            <line x1="50" y1="39" x2="880" y2="39" stroke="#81c995" stroke-width="1.5" stroke-dasharray="5 5" />
-
-                            <path d={areaPathD} fill="url(#simDecayGrad)" />
-                            <path d={svgPathD} fill="none" stroke="#a8c7fa" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
-                            <circle cx={currentX} cy={currentY} r="6" fill="#a8c7fa" class="retention-dot" />
-
-                            <text class="retention-axis-label" x="50" y="240" text-anchor="middle">Now</text>
-                            <text class="retention-axis-label" x="188" y="240" text-anchor="middle">30d</text>
-                            <text class="retention-axis-label" x="326" y="240" text-anchor="middle">60d</text>
-                            <text class="retention-axis-label" x="465" y="240" text-anchor="middle">90d</text>
-                            <text class="retention-axis-label" x="603" y="240" text-anchor="middle">120d</text>
-                            <text class="retention-axis-label" x="741" y="240" text-anchor="middle">150d</text>
-                            <text class="retention-axis-label" x="880" y="240" text-anchor="middle">180d</text>
-                        </svg>
+                    <div class="sim-stat-pill">
+                        <span class="stat-lbl">Patterns at High Risk (&lt;70%)</span>
+                        <span class={`stat-val ${data.custom.forgottenCount > 0 ? 'text-danger' : 'text-success'}`}>
+                            {data.custom.forgottenCount} / {data.totalCards} cards
+                        </span>
                     </div>
                 </div>
+            </div>
+
+            <div class="sim-chart-section">
+                <div class="chart-title-wrap">
+                    <span class="chart-heading">Memory Decay Trajectory</span>
+                    <span class="target-ref-legend"><span class="legend-line"></span> 90% Target Retention Line</span>
+                </div>
+                <div class="ana-chart-area sim-svg-wrapper">
+                    <svg class="retention-curve-svg multi-line" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%', minHeight: '250px' }}>
+                        <defs>
+                            <linearGradient id="simDecayGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#a8c7fa" stop-opacity="0.25" />
+                                <stop offset="100%" stop-color="#a8c7fa" stop-opacity="0.0" />
+                            </linearGradient>
+                        </defs>
+
+                        <line class="retention-grid-line" x1="50" y1="20" x2="880" y2="20" />
+                        <text class="retention-axis-label" x="40" y="24" text-anchor="end">100%</text>
+
+                        <line class="retention-grid-line" x1="50" y1="67.5" x2="880" y2="67.5" />
+                        <text class="retention-axis-label" x="40" y="71.5" text-anchor="end">75%</text>
+
+                        <line class="retention-grid-line" x1="50" y1="115" x2="880" y2="115" />
+                        <text class="retention-axis-label" x="40" y="119" text-anchor="end">50%</text>
+
+                        <line class="retention-grid-line" x1="50" y1="162.5" x2="880" y2="162.5" />
+                        <text class="retention-axis-label" x="40" y="166.5" text-anchor="end">25%</text>
+
+                        <line class="retention-grid-line" x1="50" y1="210" x2="880" y2="210" />
+                        <text class="retention-axis-label" x="40" y="214" text-anchor="end">0%</text>
+
+                        <line x1="50" y1="39" x2="880" y2="39" stroke="#81c995" stroke-width="1.5" stroke-dasharray="5 5" />
+
+                        <path d={areaPathD} fill="url(#simDecayGrad)" />
+                        <path d={svgPathD} fill="none" stroke="#a8c7fa" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+                        <circle cx={currentX} cy={currentY} r="6" fill="#a8c7fa" class="retention-dot" />
+
+                        <text class="retention-axis-label" x="50" y="240" text-anchor="middle">Now</text>
+                        <text class="retention-axis-label" x="188" y="240" text-anchor="middle">30d</text>
+                        <text class="retention-axis-label" x="326" y="240" text-anchor="middle">60d</text>
+                        <text class="retention-axis-label" x="465" y="240" text-anchor="middle">90d</text>
+                        <text class="retention-axis-label" x="603" y="240" text-anchor="middle">120d</text>
+                        <text class="retention-axis-label" x="741" y="240" text-anchor="middle">150d</text>
+                        <text class="retention-axis-label" x="880" y="240" text-anchor="middle">180d</text>
+                    </svg>
+                </div>
+            </div>
         </div>
     );
 };
@@ -470,7 +470,7 @@ export class FutureMemorySimulation {
         return `
             <div class="sim-chart-section">
                 <div class="chart-title-wrap">
-                    <span class="chart-heading">FSRS Memory Decay Trajectory</span>
+                    <span class="chart-heading">Memory Decay Trajectory</span>
                     <span class="target-ref-legend"><span class="legend-line"></span> 90% Target Retention Line</span>
                 </div>
                 <div class="ana-chart-area sim-svg-wrapper">

@@ -8,7 +8,7 @@
 /**
  * Supported spaced repetition card types (MF-09).
  */
-export type CardType = 'basic' | 'reversed' | 'cloze' | 'type_answer';
+export type CardType = 'basic' | 'cloze';
 
 /**
  * A parsed segment of a cloze-formatted text string.
@@ -54,34 +54,6 @@ export interface ClozeTokenDisplay {
     displayText: string;
     /** Optional hint associated with the token. */
     hint?: string;
-}
-
-/**
- * Word-level diff token for Type-the-Answer comparison.
- */
-export interface DiffToken {
-    /** Token text. */
-    text: string;
-    /** Comparison status: matched word, missing expected word, or extra typed word. */
-    status: 'match' | 'missing' | 'extra';
-}
-
-/**
- * Result of comparing a user's typed answer against the expected answer.
- */
-export interface TypeAnswerResult {
-    /** True if trimmed strings match character-for-character. */
-    isExactMatch: boolean;
-    /** True if case-insensitive, whitespace-normalized strings match. */
-    isNormalizedMatch: boolean;
-    /** Similarity score in `[0, 1]`. */
-    score: number;
-    /** Normalized user input. */
-    normalizedInput: string;
-    /** Normalized expected answer. */
-    normalizedExpected: string;
-    /** Word-level diff tokens for visual feedback. */
-    tokens: DiffToken[];
 }
 
 /**
@@ -352,89 +324,5 @@ export function computeClozeTokenDisplay(
         isHighlighted: true,
         displayText: answer,
         hint: segment.hint
-    };
-}
-
-/**
- * Normalizes an answer string for lenient comparison (trimmed, lowercased, collapsed whitespace).
- */
-export function normalizeAnswer(text: string): string {
-    if (typeof text !== 'string') return '';
-    return text.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-/**
- * Scores a user's typed answer against the expected answer and produces a word-level diff.
- */
-export function scoreTypeAnswer(userInput: string, expectedAnswer: string): TypeAnswerResult {
-    const safeInput = typeof userInput === 'string' ? userInput : '';
-    const safeExpected = typeof expectedAnswer === 'string' ? expectedAnswer : '';
-
-    const normalizedInput = normalizeAnswer(safeInput);
-    const normalizedExpected = normalizeAnswer(safeExpected);
-    const isExactMatch = safeInput.trim() === safeExpected.trim();
-    const isNormalizedMatch = normalizedInput === normalizedExpected;
-
-    const inputWords = normalizedInput ? normalizedInput.split(' ') : [];
-    const expectedWords = normalizedExpected ? normalizedExpected.split(' ') : [];
-
-    if (expectedWords.length === 0 && inputWords.length === 0) {
-        return {
-            isExactMatch,
-            isNormalizedMatch: true,
-            score: 1,
-            normalizedInput,
-            normalizedExpected,
-            tokens: []
-        };
-    }
-
-    // Standard LCS DP table on normalized words
-    const m = inputWords.length;
-    const n = expectedWords.length;
-    const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
-
-    for (let i = 1; i <= m; i++) {
-        for (let j = 1; j <= n; j++) {
-            if (inputWords[i - 1] === expectedWords[j - 1]) {
-                dp[i][j] = dp[i - 1][j - 1] + 1;
-            } else {
-                dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
-            }
-        }
-    }
-
-    // Backtrack to emit ordered diff tokens
-    const reversedTokens: DiffToken[] = [];
-    let i = m;
-    let j = n;
-    let matchedCount = 0;
-
-    while (i > 0 || j > 0) {
-        if (i > 0 && j > 0 && inputWords[i - 1] === expectedWords[j - 1]) {
-            reversedTokens.push({ text: expectedWords[j - 1], status: 'match' });
-            matchedCount++;
-            i--;
-            j--;
-        } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-            reversedTokens.push({ text: expectedWords[j - 1], status: 'missing' });
-            j--;
-        } else {
-            reversedTokens.push({ text: inputWords[i - 1], status: 'extra' });
-            i--;
-        }
-    }
-
-    const tokens = reversedTokens.reverse();
-    const denom = Math.max(m, n);
-    const score = isNormalizedMatch ? 1 : (denom === 0 ? 0 : Number((matchedCount / denom).toFixed(4)));
-
-    return {
-        isExactMatch,
-        isNormalizedMatch,
-        score,
-        normalizedInput,
-        normalizedExpected,
-        tokens
     };
 }

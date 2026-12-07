@@ -82,7 +82,7 @@ export interface DraftEntry {
     plainSummary?: string;
     /** Linked confusable counterpart card IDs. */
     confusableCardIds?: string[];
-    /** Spaced repetition card format (`basic | reversed | cloze | type_answer`). */
+    /** Spaced repetition card format (`basic | cloze`). */
     cardType?: CardType;
     /** Active cloze index for cloze cards. */
     clozeIndex?: number;
@@ -404,6 +404,7 @@ export interface EditorWorkspaceProps {
     onInsertTemplate?: () => void;
     onInsertThinkingPrompt?: (title: string, prompt: string) => void;
     cardType?: CardType;
+    isCardTypeLocked?: boolean;
     onCardTypeChange?: (cardType: CardType) => void;
     imageOcclusions?: ImageOcclusionData | null;
     onImageOcclusionsChange?: (next: ImageOcclusionData | undefined) => void;
@@ -470,15 +471,16 @@ export function EditorWorkspace(props: EditorWorkspaceProps): VNode {
                         id="card-type-select"
                         className="input-field card-type-select"
                         value={props.cardType ?? 'basic'}
+                        disabled={Boolean(props.isCardTypeLocked)}
+                        title={props.isCardTypeLocked ? 'Card type cannot be changed after creation' : 'Select card type'}
                         onChange={(e) => {
+                            if (props.isCardTypeLocked) return;
                             const nextType = (e.target as HTMLSelectElement).value as CardType;
                             props.onCardTypeChange?.(nextType);
                         }}
                     >
                         <option value="basic">Basic (Prompt → Approach)</option>
-                        <option value="reversed">Reversed (Bidirectional)</option>
                         <option value="cloze">Cloze Deletion ({'{{c1::...}}'})</option>
-                        <option value="type_answer">Type the Answer (Diff Check)</option>
                     </select>
                 </div>
 
@@ -659,15 +661,15 @@ Supports Markdown: **bold**, *italic*, `code`, ```code blocks```, ## headings, -
                     >
                         {props.cardType === 'cloze' ? (
                             <div className="cloze-preview-section">
-                                <div className="cloze-preview-label">Cloze Prompt Preview (Masked):</div>
                                 <ClozeRenderer
                                     text={props.approach}
                                     activeIndex={1}
                                     revealed={false}
                                 />
                             </div>
-                        ) : null}
-                        <MarkdownViewer content={props.approach} />
+                        ) : (
+                            <MarkdownViewer content={props.approach} />
+                        )}
                     </div>
                 </div>
 
@@ -1399,6 +1401,7 @@ export function EditorApp({ manager: initialManager }: EditorAppProps): VNode {
             onInsertTemplate={handleInsertTemplate}
             onInsertThinkingPrompt={handleInsertThinkingPrompt}
             cardType={cardType}
+            isCardTypeLocked={isCardExisting}
             onCardTypeChange={handleCardTypeChange}
             imageOcclusions={imageOcclusions}
             onImageOcclusionsChange={handleImageOcclusionsChange}
@@ -1453,7 +1456,7 @@ export class EditorManager {
     plainSummary: string;
     /** Current linked confusable counterpart card IDs. */
     confusableCardIds: string[];
-    /** Current card type (`basic | reversed | cloze | type_answer`). */
+    /** Current card type (`basic | cloze`). */
     cardType: CardType;
     /** Current card-embedded image occlusion masks. */
     imageOcclusions?: ImageOcclusionData;

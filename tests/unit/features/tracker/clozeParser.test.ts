@@ -1,16 +1,14 @@
 /**
  * @file tests/unit/features/tracker/clozeParser.test.ts
  * @description Unit tests for cloze deletion parsing, code-block exclusion,
- * malformed tokens, display state computation, and Type-the-Answer diff scoring.
+ * malformed tokens, and display state computation.
  */
 
 import { describe, it, expect } from '@jest/globals';
 import {
     parseClozeText,
     getClozeIndices,
-    computeClozeTokenDisplay,
-    normalizeAnswer,
-    scoreTypeAnswer
+    computeClozeTokenDisplay
 } from '../../../../features/tracker/utils/clozeParser';
 
 describe('clozeParser', () => {
@@ -110,33 +108,6 @@ describe('clozeParser', () => {
                 hint: 'algo'
             });
             expect(computeClozeTokenDisplay(c2, 0, false).displayText).toBe('[...]');
-        });
-    });
-
-    describe('normalizeAnswer & scoreTypeAnswer', () => {
-        it('normalizes whitespace and casing', () => {
-            expect(normalizeAnswer('  Monotonic   Stack \n ')).toBe('monotonic stack');
-        });
-
-        it('scores exact and normalized matches as 1', () => {
-            const exact = scoreTypeAnswer('Hash Map', 'Hash Map');
-            expect(exact.isExactMatch).toBe(true);
-            expect(exact.isNormalizedMatch).toBe(true);
-            expect(exact.score).toBe(1);
-
-            const normalized = scoreTypeAnswer('  hash   map ', 'Hash Map');
-            expect(normalized.isExactMatch).toBe(false);
-            expect(normalized.isNormalizedMatch).toBe(true);
-            expect(normalized.score).toBe(1);
-        });
-
-        it('computes word-level diff tokens for partial and wrong answers', () => {
-            const partial = scoreTypeAnswer('use monotonic queue', 'use monotonic stack');
-            expect(partial.isNormalizedMatch).toBe(false);
-            expect(partial.score).toBeCloseTo(2 / 3, 2);
-            expect(partial.tokens.some((t) => t.status === 'match' && t.text === 'monotonic')).toBe(true);
-            expect(partial.tokens.some((t) => t.status === 'extra' && t.text === 'queue')).toBe(true);
-            expect(partial.tokens.some((t) => t.status === 'missing' && t.text === 'stack')).toBe(true);
         });
     });
 });

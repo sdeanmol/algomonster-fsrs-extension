@@ -12,7 +12,7 @@
   - **UI Framework**: Preact 11 (`preact: ^11.3.0`, `jsx: "react-jsx"`, `jsxImportSource: "preact"`). Migration from Vanilla JS → TypeScript → Preact is **complete**.
   - **Language**: TypeScript 6 (`typescript: ^6.0.3`, `strict: true`, `noImplicitAny: true`, `strictNullChecks: true`, `noImplicitThis: true`, `target: ES2022`). Custom ambient types in `types/chrome.d.ts` plus `@types/chrome` (`^0.3.10`).
   - **Spaced Repetition & Optimizer**: `ts-fsrs` (`^6.0.1`, using `FSRS6Model` and `migrateFSRS6Parameters` in `features/tracker/scheduler/fsrsScheduler.ts` with 17-weight `DEFAULT_FSRS_W`), `@open-spaced-repetition/binding` + `@open-spaced-repetition/binding-wasm32-wasip1` (`^0.6.3`) WASM optimizer, and `FsrsOptimizerFast` pure-TS SGD fallback (`features/tracker/scheduler/fsrsOptimizerFast.ts`).
-  - **Content & Sanitization**: `marked.min.js` (vendored static asset) + `dompurify` (`^3.5.1`) via `features/common/markdown.ts`.
+  - **Content & Sanitization**: `marked.min.js` (vendored static asset) + `dompurify` (`^3.5.1`) + `katex` (`^0.19.1` offline MathML/LaTeX via `features/common/mathRenderer.ts`) via `features/common/markdown.ts`.
   - **Bundler**: Webpack 5 (`^5.113.0`) with `ts-loader`, `CopyPlugin` (`copy-webpack-plugin: ^14.0.0`), and `DefinePlugin`.
   - **Testing**:
     - **Unit / Integration**: Jest 30 (`jest: ^30.5.2`, `ts-jest: ^29.4.15`, `jsdom` via `tests/mocks/jsdomEnv.js`), roots in `tests/unit/` and `tests/integration/`. Coverage thresholds enforced (`jest.config.js`: global ≥ 65% statements/functions/lines, 55% branches; critical schedulers ≥ 90–95%).
@@ -83,7 +83,8 @@ algomonster-fsrs-extension/
 │   │   ├── constants.ts            # FSRS defaults, 10 default platforms, ACTION_URL_MAP, thresholds
 │   │   ├── firebase.ts             # Firebase app/auth/firestore init with non-fatal stubs (offline resilient)
 │   │   ├── logger.ts               # Structured Logger with ring buffer
-│   │   ├── markdown.ts             # marked.js + DOMPurify XSS-sanitized renderer
+│   │   ├── markdown.ts             # marked.js + DOMPurify XSS-sanitized renderer + KaTeX math
+│   │   ├── mathRenderer.ts         # Offline KaTeX LaTeX math tokenizer & MathML renderer (MF-12)
 │   │   ├── marked.min.js           # Vendored static Markdown parser (copied to dist/)
 │   │   ├── theme-sync.ts           # Pre-paint head script toggling .light-theme & .safari-build
 │   │   ├── services/actionService.ts # Unified command/navigation/export dispatcher (popup + background)
@@ -109,10 +110,12 @@ algomonster-fsrs-extension/
 │   │
 │   ├── tracker/                    # Problem tracker widget, FSRS engine, editor & drafts
 │   │   ├── tracker.tsx             # Floating launcher + card review/creation overlay (#algo-tracker-host)
+│   │   ├── components/             # ClozeRenderer, TypeAnswerInput, ImageOcclusionEditor, ImageOcclusionViewer
 │   │   ├── config/                 # FSRS parameter & WASM optimizer UI (fsrsConfig.{html,css,tsx})
 │   │   ├── drafts/                 # Approach drafts manager (drafts.{html,css,tsx})
 │   │   ├── editor/                 # Fullscreen Markdown editor & SOLVE_IT_TEMPLATE (editor.{html,css,tsx})
-│   │   └── scheduler/              # scheduler.ts (abstract), fsrsScheduler.ts, fsrsOptimizer.ts, fsrsOptimizerFast.ts, fsrsEligibility.ts, queueInterleaver.ts
+│   │   ├── scheduler/              # scheduler.ts (abstract), fsrsScheduler.ts, fsrsOptimizer.ts, fsrsOptimizerFast.ts, fsrsEligibility.ts, queueInterleaver.ts
+│   │   └── utils/                  # clozeParser.ts, imageOcclusion.ts, reviewUndo.ts
 │   │
 │   ├── highlighter/                # CSS Custom Highlights API highlighter & manager
 │   │   ├── highlighter.tsx         # Selection tooltip, color swatches, cloze cue generator (#algo-highlighter-host)
@@ -194,7 +197,7 @@ AlgoRecall uses **`chrome.storage.local` exclusively** (no `chrome.storage.sync`
 | Key | Type | Owner / Purpose |
 | :--- | :--- | :--- |
 | `schemaVersion` | `number` | Idempotent storage migration watermark (`background.ts`) |
-| `fsrsCards` | `Card[]` | Tracked problems with FSRS state (`due`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `state`, `last_review`, `historyLog`, `previousDue`, `triggerCue`, `mentalModel`, `confusableCardIds`, `plainSummary`) |
+| `fsrsCards` | `Card[]` | Tracked problems with FSRS state (`due`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `state`, `last_review`, `historyLog`, `previousDue`, `triggerCue`, `mentalModel`, `confusableCardIds`, `plainSummary`, `cardType`, `clozeIndex`, `imageOcclusions`) |
 | `approachDrafts` | `Record<string, DraftEntry \| string>` | Uncommitted drafts keyed by normalized URL or `url::__new__` |
 | `tagRegistry` | `TagEntry[]` | Canonical `{ id, name }` UUID-to-tag-name registry (`TagRegistry`) |
 | `fsrsActivity` | `{ [date: string]: number }` | Daily review counts keyed by `"YYYY-MM-DD"` |
@@ -202,7 +205,7 @@ AlgoRecall uses **`chrome.storage.local` exclusively** (no `chrome.storage.sync`
 | `fsrsGlobalParams` | `FSRSParameters \| Partial<FSRSParameters>` | Global FSRS parameters (`w`, `decay`, `factor`, `requestRetention`, `version`, `timestamp`) |
 | `notificationSettings` | `NotificationSettings` | `enabled`, `frequency`, `priority`, `requireInteraction`, `quietHoursEnabled`, `quietHoursStart`, `quietHoursEnd`, `badgeEnabled`, `showDueBadge` |
 | `whitelistedWebsites` | `WhitelistedWebsite[]` | Active domains (`domain`, `isDefault`, `name`) |
-| `extensionSettings` | `ExtensionSettings` | Palettes, `defaultHighlightColor`, `recentColors`, `showCharts`, `showDailyFocus`, `showMarkerPopup`, `showLauncher`, `requireGenerationBeforeReveal`, `interleaveReviewQueue`, `hideTagsDuringReview`, `developerMode` |
+| `extensionSettings` | `ExtensionSettings` | Palettes, `defaultHighlightColor`, `recentColors`, `showCharts`, `showDailyFocus`, `showMarkerPopup`, `showLauncher`, `requireGenerationBeforeReveal`, `interleaveReviewQueue`, `hideTagsDuringReview`, `dayRolloverHour`, `dailyNewLimit`, `dailyReviewLimit`, `burySiblings`, `developerMode` |
 | `theme` | `string` | `'dark'` (default) or `'light'` |
 | `marks` | `HighlightMark[]` | Persistent text highlights (`id`, `url`, `text`, `color`, `type`, `createdAt`, `note`, `category`, `highlightSource: { startMeta, endMeta }`) |
 | `bookmarks` | `BookmarkItem[]` | Saved page URLs & titles |

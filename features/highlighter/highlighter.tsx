@@ -21,11 +21,11 @@
  */
 
 import { h, Fragment, render, ComponentChildren, VNode, JSX } from 'preact';
-import { useState, useRef, useEffect } from 'preact/hooks';
+import { useState, useRef, useEffect, useLayoutEffect } from 'preact/hooks';
 import { flushSync } from 'preact/compat';
 import { Logger } from '@common/logger';
 import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
-import { cleanUrl, normalizeDraftUrl, extractDraftBaseUrl, getMeaningfulDraftEntries, getDraftKey, updateApproachDrafts } from '@common/utils/cardUtils';
+import { cleanUrl, normalizeDraftUrl, extractDraftBaseUrl, getMeaningfulDraftEntries, getDraftKey, updateApproachDrafts, generateCardId } from '@common/utils/cardUtils';
 import { HighlightMark, DOMMeta, ExtensionSettings, BookmarkItem, Card } from '../../types/domain';
 import { DEFAULT_EXTENSION_SETTINGS, DEFAULT_PALETTES, DEFAULT_HIGHLIGHT_COLOR } from '../common/constants';
 import { Utils } from '../../content/utils';
@@ -326,6 +326,12 @@ export function HighlighterDeleteButton({ onDelete }: HighlighterDeleteButtonPro
             title="Delete Highlight"
             onMouseDown={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
+                onDelete();
+            }}
+            onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 onDelete();
             }}
             onKeyDown={(e) => {
@@ -348,6 +354,7 @@ export interface HighlighterNotesSectionProps {
     onSaveNote: (note: string) => void;
     onLinkCard: () => void;
     onCreateRetrievalCue?: () => void;
+    onClampPosition?: (width: number, height: number) => void;
 }
 
 /**
@@ -472,6 +479,7 @@ export interface HighlighterTooltipViewProps {
     onSaveNote: (note: string) => void;
     onLinkCard: () => void;
     onCreateRetrievalCue?: () => void;
+    onClampPosition?: (width: number, height: number) => void;
 }
 
 /**
@@ -489,6 +497,30 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
 
     const hasDrawer = Boolean(props.existingMarkId && notesOpen);
     const hasNoteContent = Boolean(props.mark?.note || props.mark?.category);
+    const tooltipRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        if (!isVisible || !tooltipRef.current || !props.onClampPosition) return;
+        const rect = tooltipRef.current.getBoundingClientRect();
+        const effectiveWidth = Math.max(rect.width, tooltipRef.current.scrollWidth || 0);
+        const effectiveHeight = Math.max(rect.height, tooltipRef.current.scrollHeight || 0);
+        if (effectiveWidth <= 0 || effectiveHeight <= 0) return;
+        const viewportWidth = (typeof document !== 'undefined' && document.documentElement?.clientWidth)
+            ? document.documentElement.clientWidth
+            : window.innerWidth;
+        const viewportHeight = (typeof document !== 'undefined' && document.documentElement?.clientHeight)
+            ? document.documentElement.clientHeight
+            : window.innerHeight;
+        const margin = 8;
+        if (
+            rect.left + effectiveWidth > viewportWidth - margin ||
+            rect.left < margin ||
+            rect.top + effectiveHeight > viewportHeight - margin ||
+            rect.top < margin
+        ) {
+            props.onClampPosition(effectiveWidth, effectiveHeight);
+        }
+    }, [isVisible, hasDrawer, props.existingMarkId, props.left, props.top]);
     const tooltipStyle = `display: ${isVisible ? 'flex' : 'none'};${props.left !== undefined ? ` left: ${props.left}px;` : ''}${props.top !== undefined ? ` top: ${props.top}px;` : ''}${props.caretLeft !== undefined ? ` --tooltip-caret-left: ${props.caretLeft}px;` : ''} /* ${props.renderCount || 0} */;`;
     const classNames = [
         'algo-highlight-tooltip',
@@ -499,6 +531,7 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
 
     return (
         <div
+            ref={tooltipRef}
             id="algo-highlight-tooltip"
             role="toolbar"
             aria-label="Highlight actions"
@@ -963,18 +996,24 @@ export class Highlighter {
         let x: number;
         let y: number;
         let fallback: number;
-        let width = 220;
-        let height = 36;
+        let width = 300;
+        let height = 110;
 
         if (typeof tooltipOrX === 'number') {
             x = tooltipOrX;
             y = xOrY || 0;
             fallback = yOrFallbackTop || 0;
+            if (!this.tooltipState.visible) {
+                this.tooltipState = { ...this.tooltipState, visible: true };
+                this.renderTooltip();
+            }
             const tooltipEl = typeof document !== 'undefined' ? document.getElementById('algo-highlight-tooltip') : null;
             if (tooltipEl && typeof tooltipEl.getBoundingClientRect === 'function') {
                 const rect = tooltipEl.getBoundingClientRect();
-                if (rect.width > 0) width = rect.width;
-                if (rect.height > 0) height = rect.height;
+                const measuredWidth = Math.max(rect.width, tooltipEl.scrollWidth || 0);
+                const measuredHeight = Math.max(rect.height, tooltipEl.scrollHeight || 0);
+                if (measuredWidth > 0) width = measuredWidth;
+                if (measuredHeight > 0) height = measuredHeight;
             }
         } else {
             if (tooltipOrX && typeof tooltipOrX.getBoundingClientRect === 'function') {
@@ -988,19 +1027,25 @@ export class Highlighter {
         }
 
         const margin = 8;
+        const viewportWidth = (typeof document !== 'undefined' && document.documentElement?.clientWidth)
+            ? document.documentElement.clientWidth
+            : window.innerWidth;
+        const viewportHeight = (typeof document !== 'undefined' && document.documentElement?.clientHeight)
+            ? document.documentElement.clientHeight
+            : window.innerHeight;
         const minLeft = window.scrollX + margin;
-        const maxLeft = Math.max(minLeft, window.scrollX + window.innerWidth - width - margin);
-        let left = Math.min(Math.max(x, minLeft), maxLeft);
+        const maxLeft = Math.max(minLeft, window.scrollX + viewportWidth - width - margin);
+        const left = Math.min(Math.max(x, minLeft), maxLeft);
 
         let top = y;
         let isFlippedAbove = false;
 
-        if (top + height > window.scrollY + window.innerHeight - margin) {
+        if (top + height > window.scrollY + viewportHeight - margin) {
             top = fallback - height - margin;
             isFlippedAbove = true;
         }
         const minTop = window.scrollY + margin;
-        const maxTop = Math.max(minTop, window.scrollY + window.innerHeight - height - margin);
+        const maxTop = Math.max(minTop, window.scrollY + viewportHeight - height - margin);
         top = Math.min(Math.max(top, minTop), maxTop);
 
         const relativeX = x - left;
@@ -1190,6 +1235,30 @@ export class Highlighter {
                 if (existingMarkId) this.createRetrievalCue(existingMarkId);
             };
 
+            const handleClampPosition = (width: number, height: number) => {
+                const margin = 8;
+                const viewportWidth = (typeof document !== 'undefined' && document.documentElement?.clientWidth)
+                    ? document.documentElement.clientWidth
+                    : window.innerWidth;
+                const viewportHeight = (typeof document !== 'undefined' && document.documentElement?.clientHeight)
+                    ? document.documentElement.clientHeight
+                    : window.innerHeight;
+                const minLeft = window.scrollX + margin;
+                const maxLeft = Math.max(minLeft, window.scrollX + viewportWidth - width - margin);
+                const minTop = window.scrollY + margin;
+                const maxTop = Math.max(minTop, window.scrollY + viewportHeight - height - margin);
+                const nextLeft = Math.min(Math.max(this.tooltipState.left ?? minLeft, minLeft), maxLeft);
+                const nextTop = Math.min(Math.max(this.tooltipState.top ?? minTop, minTop), maxTop);
+                if (nextLeft !== this.tooltipState.left || nextTop !== this.tooltipState.top) {
+                    this.tooltipState = {
+                        ...this.tooltipState,
+                        left: nextLeft,
+                        top: nextTop
+                    };
+                    this.renderTooltip();
+                }
+            };
+
             safeFlushSync(() => {
                 render(
                     <ErrorBoundary name="HighlighterTooltipView" compact fallbackTitle="Highlighter unavailable">
@@ -1219,6 +1288,7 @@ export class Highlighter {
                             onSaveNote={handleSaveNote}
                             onLinkCard={handleLinkCard}
                             onCreateRetrievalCue={handleCreateRetrievalCue}
+                            onClampPosition={handleClampPosition}
                         />
                     </ErrorBoundary>,
                     host
@@ -1417,17 +1487,146 @@ export class Highlighter {
      * @returns {void}
      */
     createRetrievalCue(markId: string): void {
-        this.appendSnippetToActiveCardOrDraft(
-            markId,
-            (mark) => {
-                const categoryPrefix = mark.category ? `[${mark.category}] ` : '';
-                const cuePrompt = mark.note ? `${categoryPrefix}${mark.note}\n` : categoryPrefix;
-                return `\n\n**Retrieval Cue:** ${cuePrompt}{{c1::${mark.text}}}`;
-            },
-            'Retrieval Cue Added',
-            'Cloze retrieval cue appended to active FSRS card approach.',
-            'Cloze retrieval cue appended to active unsaved card draft.'
-        );
+        try {
+            const clean = cleanUrl(window.location.href);
+            const mark = this.state.marks?.find((m: HighlightMark) => m.id === markId);
+            if (!mark) return;
+
+            const categoryPrefix = mark.category ? `[${mark.category}] ` : '';
+            const cuePrompt = mark.note ? `${categoryPrefix}${mark.note}\n` : categoryPrefix;
+            const cueText = `\n\n**Retrieval Cue:** ${cuePrompt}{{c1::${mark.text}}}`;
+
+            if (!isExtensionContextValid() || !chrome.storage?.local) return;
+            chrome.storage.local.get(['fsrsCards'], (result: { fsrsCards?: Card[] }) => {
+                try {
+                    const lastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
+                    if (lastError) {
+                        const errorMessage = lastError.message || String(lastError);
+                        Logger.error('Highlighter', `Storage error fetching cards for retrieval cue: ${errorMessage}`, { error: lastError });
+                        return;
+                    }
+
+                    const cards: Card[] = Array.isArray(result.fsrsCards) ? [...result.fsrsCards] : [];
+                    const win = window as unknown as {
+                        AlgoRecall?: {
+                            state?: {
+                                cards?: Card[];
+                                scheduler?: {
+                                    createCard?: (title: string, url: string, difficulty: string, approach: string, tags?: string[]) => Card;
+                                };
+                            };
+                            orchestrator?: { tracker?: { activeCardId?: string | null; refreshWidgetState?: () => void } };
+                            trackerInstance?: { activeCardId?: string | null; refreshWidgetState?: () => void };
+                            Notifier?: { showPageNotification: (title: string, message: string, type?: string) => void };
+                        };
+                    };
+
+                    const tracker = win.AlgoRecall?.orchestrator?.tracker || win.AlgoRecall?.trackerInstance;
+                    const trackerActiveId = tracker?.activeCardId;
+                    const domActiveId = (this.utils?.getActiveCardIdFromDOM ? this.utils.getActiveCardIdFromDOM() : null) || (Utils as any).getActiveCardIdFromDOM?.() || null;
+                    const activeId = trackerActiveId || domActiveId;
+
+                    const pageCards = cards.filter((c: Card) => cleanUrl(c.problemUrl) === clean);
+                    const selectedCard = activeId && activeId !== '__new__'
+                        ? cards.find((c: Card) => c.id === activeId) || null
+                        : null;
+
+                    let targetClozeCard: Card | null = null;
+                    let createdNewCard = false;
+
+                    if (selectedCard && selectedCard.cardType === 'cloze') {
+                        targetClozeCard = selectedCard;
+                    } else {
+                        targetClozeCard = pageCards.find((c: Card) => c.cardType === 'cloze') || null;
+                    }
+
+                    if (targetClozeCard) {
+                        targetClozeCard.approach = ((targetClozeCard.approach || '') + cueText).trim();
+                        if (this.state.cards) {
+                            const stateCard = (this.state.cards as Card[]).find((c: Card) => c.id === targetClozeCard!.id);
+                            if (stateCard) stateCard.approach = targetClozeCard.approach;
+                        }
+                    } else {
+                        createdNewCard = true;
+                        const problemTitle = (this.utils?.getExtractedProblemTitle ? this.utils.getExtractedProblemTitle() : null)
+                            || (Utils as any).getExtractedProblemTitle?.()
+                            || document.title
+                            || clean;
+                        const schedulerCreate = win.AlgoRecall?.state?.scheduler?.createCard;
+                        const now = Date.now();
+                        const newCard: Card = typeof schedulerCreate === 'function'
+                            ? schedulerCreate.call(win.AlgoRecall?.state?.scheduler, problemTitle, clean, '', cueText.trim(), [])
+                            : {
+                                id: generateCardId(),
+                                problemTitle,
+                                problemUrl: clean,
+                                approach: cueText.trim(),
+                                tags: [],
+                                due: now,
+                                stability: 0,
+                                difficulty: 0,
+                                elapsed_days: 0,
+                                scheduled_days: 0,
+                                learning_steps: 0,
+                                reps: 0,
+                                lapses: 0,
+                                state: 0,
+                                last_review: null,
+                                historyLog: []
+                            };
+                        if (!newCard.id) newCard.id = generateCardId();
+                        newCard.cardType = 'cloze';
+                        cards.push(newCard);
+                        targetClozeCard = newCard;
+
+                        if (win.AlgoRecall?.state?.cards) {
+                            win.AlgoRecall.state.cards.push(newCard);
+                        }
+                    }
+
+                    if (tracker && targetClozeCard) {
+                        tracker.activeCardId = targetClozeCard.id;
+                    }
+
+                    chrome.storage.local.set({ fsrsCards: cards }, () => {
+                        try {
+                            const setLastError = typeof chrome !== 'undefined' ? chrome.runtime?.lastError : undefined;
+                            if (setLastError) {
+                                const errorMessage = setLastError.message || String(setLastError);
+                                Logger.error('Highlighter', `Storage set error saving retrieval cue: ${errorMessage}`, { error: setLastError });
+                                return;
+                            }
+
+                            if (targetClozeCard) {
+                                (this.utils?.updateApproachAreaValue || (Utils as any).updateApproachAreaValue)?.(targetClozeCard.id, targetClozeCard.approach || '');
+                            }
+                            if (tracker?.refreshWidgetState) {
+                                tracker.refreshWidgetState();
+                            }
+
+                            if (win.AlgoRecall?.Notifier) {
+                                win.AlgoRecall.Notifier.showPageNotification(
+                                    createdNewCard ? 'Cloze Card Created' : 'Retrieval Cue Added',
+                                    createdNewCard
+                                        ? 'Created a new Cloze Deletion card with your retrieval cue.'
+                                        : 'Cloze retrieval cue appended to Cloze Deletion card.',
+                                    'test'
+                                );
+                            }
+                        } catch (setCbErr) {
+                            const errorMessage = setCbErr instanceof Error ? setCbErr.message : String(setCbErr);
+                            Logger.error('Highlighter', `Error in storage set callback for retrieval cue: ${errorMessage}`, { setCbErr });
+                        }
+                    });
+                } catch (getInnerErr) {
+                    const errorMessage = getInnerErr instanceof Error ? getInnerErr.message : String(getInnerErr);
+                    Logger.error('Highlighter', `Error inside storage get callback for createRetrievalCue: ${errorMessage}`, { getInnerErr });
+                }
+            });
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.error('Highlighter', `Error creating retrieval cue for ${markId}: ${errorMessage}`, { markId, err });
+        }
     }
 
     /**

@@ -80,6 +80,14 @@ module.exports = (env) => {
     clean: true
   },
   devtool: 'inline-source-map',
+  optimization: {
+    minimizeOptions: {
+      javascript: {
+        compress: { passes: 2 },
+        format: { asciiOnly: true },
+      },
+    },
+  },
   module: {
     rules: [
       {

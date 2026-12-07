@@ -589,8 +589,7 @@ export class AlgoRecallOrchestrator {
                             if (lastRect) {
                                 this.highlighter.renderTooltipColors(null, null);
                                 tooltip.style.display = 'flex';
-                                tooltip.style.left = `${lastRect.right + window.scrollX}px`;
-                                tooltip.style.top = `${lastRect.bottom + window.scrollY}px`;
+                                this.highlighter.positionTooltip(lastRect.right + window.scrollX, lastRect.bottom + window.scrollY + 6, lastRect.top + window.scrollY);
                             }
                         }
                     }

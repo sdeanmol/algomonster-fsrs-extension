@@ -314,3 +314,23 @@ export const DEFAULT_FIREBASE_CONFIG: FirebaseOptions = {
     messagingSenderId: '123456789012',
     appId: '1:123456789012:web:abcdef1234567890'
 };
+
+/** Pre-reveal metacognitive confidence rating options */
+export const CONFIDENCE_LEVELS: ReadonlyArray<{ level: 1 | 2 | 3; label: string; expectedRecall: number }> = [
+    { level: 1, label: 'Low / Guessing', expectedRecall: 0.35 },
+    { level: 2, label: 'Medium', expectedRecall: 0.70 },
+    { level: 3, label: 'High / Certain', expectedRecall: 0.92 }
+];
+
+/** Structured diagnostic categories for review lapses (Again / Hard) */
+export const LAPSE_REASON_OPTIONS: ReadonlyArray<{ id: string; label: string }> = [
+    { id: 'wrong_pattern', label: 'Wrong Pattern' },
+    { id: 'edge_case', label: 'Edge Case' },
+    { id: 'implementation', label: 'Implementation Bug' },
+    { id: 'complexity', label: 'Complexity/TLE' },
+    { id: 'forgot_invariant', label: 'Forgot Invariant' },
+    { id: 'time_pressure', label: 'Time Pressure / Distraction' }
+];
+
+/** Maximum character length for optional diagnostic lapse notes */
+export const MAX_LAPSE_NOTE_LENGTH = 280;

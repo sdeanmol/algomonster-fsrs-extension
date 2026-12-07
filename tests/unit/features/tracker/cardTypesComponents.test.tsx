@@ -1,6 +1,6 @@
 /**
  * @file tests/unit/features/tracker/cardTypesComponents.test.tsx
- * @description Component tests for ClozeRenderer, TypeAnswerInput, ImageOcclusionEditor,
+ * @description Component tests for ClozeRenderer, ImageOcclusionEditor,
  * and ImageOcclusionViewer using real Preact rendering and DOM events.
  */
 
@@ -8,7 +8,6 @@ import { h, render, options } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { ClozeRenderer } from '../../../../features/tracker/components/ClozeRenderer';
-import { TypeAnswerInput } from '../../../../features/tracker/components/TypeAnswerInput';
 import { ImageOcclusionEditor } from '../../../../features/tracker/components/ImageOcclusionEditor';
 import { ImageOcclusionViewer } from '../../../../features/tracker/components/ImageOcclusionViewer';
 
@@ -71,50 +70,6 @@ describe('MF-09 & MF-11 Preact Card Type Components', () => {
             const masked = container.querySelector('[data-cloze-state="masked"]') as HTMLElement;
             masked.click();
             expect(onRevealClick).toHaveBeenCalledTimes(1);
-        });
-    });
-
-    describe('TypeAnswerInput', () => {
-        it('evaluates typed answer on Enter and displays word-level diff', () => {
-            const onSubmit = jest.fn();
-            render(
-                <TypeAnswerInput
-                    expectedAnswer="monotonic stack"
-                    onSubmit={onSubmit}
-                />,
-                container
-            );
-
-            const input = container.querySelector('.type-answer-input') as HTMLInputElement;
-            act(() => {
-                input.value = 'monotonic queue';
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-            });
-            act(() => {
-                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-            });
-
-            expect(onSubmit).toHaveBeenCalledTimes(1);
-            const diff = container.querySelector('.type-answer-diff');
-            expect(diff).not.toBeNull();
-            expect(diff?.textContent).toContain('50% Match');
-            expect(container.querySelector('.diff-match')?.textContent).toBe('monotonic');
-            expect(container.querySelector('.diff-extra')?.textContent).toBe('queue');
-            expect(container.querySelector('.diff-missing')?.textContent).toBe('stack');
-        });
-
-        it('shows Exact Match when input matches expected answer', () => {
-            render(<TypeAnswerInput expectedAnswer="binary search" />, container);
-            const input = container.querySelector('.type-answer-input') as HTMLInputElement;
-            act(() => {
-                input.value = 'binary search';
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-            });
-            act(() => {
-                (container.querySelector('.type-answer-check-btn') as HTMLButtonElement).click();
-            });
-
-            expect(container.querySelector('.type-answer-score-badge')?.textContent).toBe('Exact Match');
         });
     });
 

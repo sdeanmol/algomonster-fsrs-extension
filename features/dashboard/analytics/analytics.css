@@ -1804,3 +1804,58 @@ html.light-theme .tag-badge.tag-color-6 {
     overflow: hidden;
     background-color: transparent;
 }
+
+.lapse-breakdown-empty {
+    font-size: 13px;
+    color: var(--md-text-med);
+    padding: 12px 0;
+}
+
+.lapse-breakdown-summary {
+    font-size: 13px;
+    color: var(--md-text-med);
+    margin-bottom: 12px;
+}
+
+.lapse-breakdown-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.lapse-breakdown-row-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.lapse-breakdown-label {
+    font-weight: 500;
+    color: var(--md-text-high);
+}
+
+.lapse-breakdown-count {
+    color: var(--md-text-med);
+    font-variant-numeric: tabular-nums;
+}
+
+.lapse-breakdown-bar-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--md-surface-2);
+    overflow: hidden;
+}
+
+.lapse-breakdown-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--md-warning);
+}
+
+.lapse-breakdown-notes {
+    margin: 6px 0 0 16px;
+    padding: 0;
+    font-size: 12px;
+    color: var(--md-text-med);
+}

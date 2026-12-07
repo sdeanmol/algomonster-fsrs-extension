@@ -19,6 +19,39 @@ import {
 } from '../utils/cardUtils';
 import { Card, DraftEntry, StorageData, UserSettings, WhitelistedWebsite, HighlightMark, BookmarkItem, TagEntry, OcclusionBoxSettings } from '../../../types/domain';
 import { normalizeOcclusionSettings } from '../../occlusion/occlusionUtils';
+
+/**
+ * Validates and preserves diagnostic review metadata (`preConfidence`, `lapseReason`, `lapseNote`)
+ * across backup imports while maintaining backward compatibility with legacy numeric historyLog entries.
+ */
+export function sanitizeCardHistoryLogs(cards: Card[]): Card[] {
+    return cards.map((card) => {
+        if (!Array.isArray(card.historyLog)) return card;
+        const sanitizedLog = card.historyLog.map((entry) => {
+            if (typeof entry !== 'object' || entry === null) return entry;
+            const cleaned: Record<string, unknown> = { ...entry };
+            if (cleaned.preConfidence !== undefined && cleaned.preConfidence !== 1 && cleaned.preConfidence !== 2 && cleaned.preConfidence !== 3) {
+                delete cleaned.preConfidence;
+            }
+            if (cleaned.lapseReason !== undefined) {
+                if (typeof cleaned.lapseReason === 'string' && cleaned.lapseReason.trim()) {
+                    cleaned.lapseReason = cleaned.lapseReason.trim();
+                } else {
+                    delete cleaned.lapseReason;
+                }
+            }
+            if (cleaned.lapseNote !== undefined) {
+                if (typeof cleaned.lapseNote === 'string' && cleaned.lapseNote.trim()) {
+                    cleaned.lapseNote = cleaned.lapseNote.trim().slice(0, 280);
+                } else {
+                    delete cleaned.lapseNote;
+                }
+            }
+            return cleaned;
+        });
+        return { ...card, historyLog: sanitizedLog as Card['historyLog'] };
+    });
+}
 import {
     BackupRecord,
     BackupRecordType,
@@ -709,7 +742,7 @@ export class BackupManager {
 
             // Hydrate local storage atomically
             const storageUpdate: StorageData & Record<string, unknown> = {
-                fsrsCards: reconstructedCards,
+                fsrsCards: sanitizeCardHistoryLogs(reconstructedCards),
                 tagRegistry,
                 fsrsActivity: activity,
                 fsrsTopicWeights: weights,
@@ -901,9 +934,10 @@ export class BackupManager {
                     }
 
                     ensureCardIds(rawImportedCards);
+                    const sanitizedLegacyCards = sanitizeCardHistoryLogs(rawImportedCards);
 
                     const storageUpdate: StorageData & Record<string, unknown> = {
-                        fsrsCards: rawImportedCards,
+                        fsrsCards: sanitizedLegacyCards,
                         fsrsActivity: Array.isArray(imported) ? {} : (imported.activity || {}),
                         fsrsTopicWeights: Array.isArray(imported) ? {} : (imported.weights || {})
                     };

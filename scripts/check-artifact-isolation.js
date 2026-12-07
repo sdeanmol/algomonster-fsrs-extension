@@ -356,6 +356,47 @@ function run() {
     console.warn('  ⚠ SKIP: Safari manifest.json not found — build with npm run build:safari to include');
   }
 
+  // ── 7. Strict UTF-8 & Chromium-safe character validation for all JS bundles ─
+  console.log('\n── Checking Strict UTF-8 Encoding across JS Artifacts ──');
+  const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+  const targetSets = [
+    { name: 'Chrome', files: chromeFiles },
+    { name: 'Firefox', files: firefoxFiles },
+    ...(safariBuilt ? [{ name: 'Safari', files: safariFiles }] : []),
+  ];
+  for (const { name, files } of targetSets) {
+    const invalidFiles = [];
+    for (const file of files) {
+      const buf = fs.readFileSync(file);
+      let decoded;
+      try {
+        decoded = utf8Decoder.decode(buf);
+      } catch (err) {
+        invalidFiles.push(`${path.relative(process.cwd(), file)} (invalid UTF-8: ${err.message})`);
+        continue;
+      }
+      for (let i = 0; i < decoded.length; i++) {
+        const cp = decoded.codePointAt(i);
+        if (cp > 0xFFFF) i++;
+        if (
+          (cp >= 0xD800 && cp <= 0xDFFF) ||
+          (cp >= 0xFDD0 && cp <= 0xFDEF) ||
+          (cp & 0xFFFE) === 0xFFFE
+        ) {
+          invalidFiles.push(`${path.relative(process.cwd(), file)} (disallowed code point U+${cp.toString(16).toUpperCase()} at char ${i})`);
+          break;
+        }
+      }
+    }
+    if (invalidFiles.length === 0) {
+      console.log(`  ✓ PASS: All ${files.length} ${name} JS files are valid strict UTF-8 with no noncharacters/surrogates`);
+      passed++;
+    } else {
+      console.error(`  ✗ FAIL: ${name} has invalid UTF-8 / noncharacter JS files:\n    - ${invalidFiles.join('\n    - ')}`);
+      failed++;
+    }
+  }
+
   // ── Summary ────────────────────────────────────────────────────────────────
   console.log(`\n${'═'.repeat(60)}`);
   console.log(`ARTIFACT ISOLATION AUDIT COMPLETE`);
