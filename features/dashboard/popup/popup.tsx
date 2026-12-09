@@ -1790,7 +1790,7 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                         {/* 3. Header Analytics Button: Opens dedicated analytics tab */}
                         <button
                             id="header-analytics-btn"
-                            className="icon-btn analytics-header-btn"
+                            className="icon-btn"
                             title="Open Analytics Dashboard"
                             aria-label="Open Analytics Dashboard"
                             onClick={() => openTab('features/dashboard/analytics/analytics.html')}

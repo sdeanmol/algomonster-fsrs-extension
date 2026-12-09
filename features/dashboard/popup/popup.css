@@ -138,21 +138,6 @@ body {
     outline-offset: 2px;
 }
 
-/* Header Analytics Button Highlight */
-.analytics-header-btn {
-    background: var(--md-primary-container);
-    border-color: transparent;
-    color: var(--md-on-primary-container);
-}
-
-@media (hover: hover) {
-    .analytics-header-btn:hover {
-        background: var(--md-primary);
-        color: var(--md-on-primary);
-        border-color: transparent;
-    }
-}
-
 /* Theme Toggle */
 .theme-toggle-btn .sun-icon {
     stroke: var(--md-warning);
@@ -385,14 +370,17 @@ body {
     justify-content: center;
     padding: 0;
     border-radius: 8px;
-    border: 1px solid var(--md-primary);
-    background: rgba(138, 180, 248, 0.14);
-    color: var(--md-primary);
+    border: var(--hairline, 1px solid var(--md-border-subtle));
+    background: var(--md-surface-2, var(--md-surface-variant));
+    color: var(--md-text-med);
     cursor: pointer;
+    transition: background-color var(--motion-fast, 0.15s) var(--ease-standard, ease), border-color var(--motion-fast, 0.15s) var(--ease-standard, ease), color var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
 .popup-interleaved-icon-btn:hover {
-    background: rgba(138, 180, 248, 0.24);
+    background-color: var(--md-border);
+    color: var(--md-text-high);
+    border-color: var(--md-border-hover);
 }
 
 .popup-interleaved-icon-btn::after {
