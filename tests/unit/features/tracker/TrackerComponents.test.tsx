@@ -449,9 +449,9 @@ describe('Tracker Preact Components', () => {
 
             const historyItems = Array.from(container.querySelectorAll('.fsrs-history-item')).map(el => el.textContent || '');
             expect(historyItems).toHaveLength(3);
-            expect(historyItems[0]).toContain('· Rating 4');
-            expect(historyItems[1]).toContain('· Rating 3');
-            expect(historyItems[2]).toContain('· Rating 1');
+            expect(historyItems[0]).toContain(`${new Date('2026-03-15T10:00:00Z').toLocaleDateString()} · Rating 4`);
+            expect(historyItems[1]).toContain(`${new Date('2026-02-10T10:00:00Z').toLocaleDateString()} · Rating 3`);
+            expect(historyItems[2]).toContain(`${new Date('2026-01-01T10:00:00Z').toLocaleDateString()} · Rating 1`);
 
             const confusableDetails = container.querySelector('.fsrs-confusable-disclosure') as HTMLElement;
             const historyDetails = container.querySelector('.fsrs-history-disclosure') as HTMLElement;
@@ -464,6 +464,46 @@ describe('Tracker Preact Components', () => {
             expect(historyDetails.classList.contains('is-open')).toBe(false);
             expect(historyDetails.querySelector('.fsrs-disclosure-summary')?.getAttribute('aria-expanded')).toBe('false');
             expect(historyDetails.textContent).toContain('3 reps · 1 lapses');
+        });
+
+        it('TrackerCardReviewView formats ReviewLog.date in local time and falls back to Unknown date for missing timestamps', () => {
+            const tsOld = new Date(2025, 10, 5, 22, 30, 0).getTime();
+            const tsNew = new Date(2026, 0, 12, 8, 15, 0).getTime();
+            const card: Card = {
+                id: 'c-dates',
+                problemTitle: 'Two Sum',
+                problemUrl: 'https://leetcode.com/problems/two-sum',
+                approach: 'Hash map',
+                tags: ['Array'],
+                reps: 2,
+                lapses: 1,
+                historyLog: [
+                    { rating: 0, date: tsOld },
+                    { rating: 1, date: tsNew, lapseReason: 'Off-by-one' },
+                    { rating: 3 } as any
+                ],
+                state: 2
+            } as any;
+
+            render(
+                <TrackerCardReviewView
+                    card={card}
+                    allCards={[card]}
+                    index={0}
+                    total={1}
+                    isAnswerShown={true}
+                    onShowAnswer={jest.fn() as any}
+                    onBack={jest.fn() as any}
+                    onRate={jest.fn() as any}
+                />,
+                container
+            );
+
+            const historyItems = Array.from(container.querySelectorAll('.fsrs-history-item')).map(el => el.textContent || '');
+            expect(historyItems).toHaveLength(3);
+            expect(historyItems[0]).toBe(`${new Date(tsNew).toLocaleDateString()} · Rating 1 · Off-by-one`);
+            expect(historyItems[1]).toBe(`${new Date(tsOld).toLocaleDateString()} · Rating 0`);
+            expect(historyItems[2]).toBe('Unknown date · Rating 3');
         });
 
         it('TrackerApp omits #fsrs-card-type-select, provides 1-click Basic/Cloze segmented control, and marks Cognitive Cues & Complexity (Optional)', () => {

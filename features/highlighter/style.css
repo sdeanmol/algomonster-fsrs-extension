@@ -1454,8 +1454,9 @@ input.algo-tag-inline-input::placeholder,
 }
 
 .fsrs-history-list {
-    margin: 4px 0 0;
-    padding: 0 6px 0 18px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
     max-height: 128px;
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -1463,9 +1464,17 @@ input.algo-tag-inline-input::placeholder,
     scrollbar-color: var(--w-border-strong) transparent;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     font-size: 11.5px;
     color: var(--w-text-med);
+}
+
+.fsrs-history-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
 }
 
 .fsrs-history-list::-webkit-scrollbar {

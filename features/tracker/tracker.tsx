@@ -998,21 +998,29 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                                     <ul class="fsrs-history-list">
                                         {card.historyLog
                                             .map((entry, idx) => {
-                                                const rawTs = (entry as unknown as { review?: string | number | Date; timestamp?: string | number | Date }).review
-                                                    ?? (entry as unknown as { timestamp?: string | number | Date }).timestamp
-                                                    ?? 0;
+                                                const rawTs = typeof entry === 'number' || typeof entry === 'string'
+                                                    ? entry
+                                                    : (entry?.date
+                                                        ?? (entry as unknown as { review?: string | number | Date }).review
+                                                        ?? (entry as unknown as { timestamp?: string | number | Date }).timestamp
+                                                        ?? 0);
                                                 const parsedTs = new Date(rawTs).getTime();
                                                 const ts = Number.isFinite(parsedTs) ? parsedTs : 0;
                                                 return { entry, idx, ts };
                                             })
                                             .sort((a, b) => (b.ts !== a.ts ? b.ts - a.ts : b.idx - a.idx))
                                             .map(({ entry, idx, ts }) => {
-                                                const dateStr = ts > 0 ? new Date(ts).toLocaleDateString() : new Date().toLocaleDateString();
+                                                const dateStr = ts > 0 ? new Date(ts).toLocaleDateString() : 'Unknown date';
+                                                const ratingLabel = typeof entry === 'object' && entry !== null && entry.rating !== undefined
+                                                    ? ` · Rating ${entry.rating}`
+                                                    : '';
+                                                const lapseLabel = typeof entry === 'object' && entry !== null && entry.lapseReason
+                                                    ? ` · ${entry.lapseReason}`
+                                                    : '';
                                                 return (
                                                     <li key={idx} class="fsrs-history-item">
                                                         <span>
-                                                            {dateStr} · Rating {entry.rating}
-                                                            {entry.lapseReason ? ` · ${entry.lapseReason}` : ''}
+                                                            {dateStr}{ratingLabel}{lapseLabel}
                                                         </span>
                                                     </li>
                                                 );
@@ -1113,7 +1121,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                         class="fsrs-primary-btn"
                         onClick={handleAttemptReveal}
                     >
-                        <span>Show Approach</span>
+                        <span>Review &amp; Show Approach</span>
                         <kbd class="fsrs-kbd-hint">Space</kbd>
                     </button>
                     {needsRecallGate ? (
