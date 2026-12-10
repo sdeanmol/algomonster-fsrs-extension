@@ -1426,6 +1426,7 @@ interface TrackerAppControls {
     setPendingLapseCardId: (cardId: string | null) => void;
     setFeedbackMsg: (msg: string) => void;
     setFeedbackVisible: (visible: boolean) => void;
+    setFeedbackLeaving: (leaving: boolean) => void;
     approachRef: RefObject<HTMLTextAreaElement | null>;
     tagsRef: RefObject<HTMLInputElement | null>;
     launcherRef: RefObject<HTMLDivElement | null>;
@@ -1504,6 +1505,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
     // 6. Post-review feedback banner state
     const [feedbackMsg, setFeedbackMsg] = useState('');
     const [feedbackVisible, setFeedbackVisible] = useState(false);
+    const [feedbackLeaving, setFeedbackLeaving] = useState(false);
     const [pendingLapseCardId, setPendingLapseCardId] = useState<string | null>(null);
 
     // Refs
@@ -1565,15 +1567,28 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
             setPendingLapseCardId,
             setFeedbackMsg,
             setFeedbackVisible,
+            setFeedbackLeaving,
             approachRef,
             tagsRef,
             launcherRef,
             containerRef
         });
+        const onPageHide = () => {
+            tracker.clearFeedbackBanner();
+        };
+        window.addEventListener('pagehide', onPageHide);
         return () => {
+            window.removeEventListener('pagehide', onPageHide);
             tracker._unregisterApp();
         };
     }, [tracker]);
+
+    // Clear any pending feedback banner timers when the tracker is closed or minimized
+    useEffect(() => {
+        if (!isOpen) {
+            tracker.clearFeedbackBanner();
+        }
+    }, [isOpen, tracker]);
 
     // Focus approach textarea after switching to Edit mode
     useEffect(() => {
@@ -2101,7 +2116,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                     </div>
                     <div
                         id="fsrs-feedback-banner"
-                        class={`fsrs-feedback-banner${feedbackVisible ? ' fsrs-feedback-visible' : ''}`}
+                        class={`fsrs-feedback-banner${feedbackVisible ? ' fsrs-feedback-visible' : ''}${feedbackLeaving ? ' fsrs-feedback-leaving' : ''}`}
                         style={{ display: feedbackVisible ? 'block' : 'none' }}
                         role="status"
                         aria-live="polite"
@@ -2609,6 +2624,9 @@ export class Tracker {
     /** Timer ID for auto-hiding the post-review feedback banner. */
     _feedbackTimeout: ReturnType<typeof setTimeout> | null;
 
+    /** Timer ID for starting the Apple HIG exit transition before hiding the banner. */
+    _feedbackLeaveTimeout: ReturnType<typeof setTimeout> | null;
+
     /** Tracks the last hydrated URL+card key for default approach mode selection. */
     _lastApproachModeKey: string | null;
 
@@ -2663,6 +2681,7 @@ export class Tracker {
         this.containerRef = null;
         this._appControls = null;
         this._feedbackTimeout = null;
+        this._feedbackLeaveTimeout = null;
         this._lastApproachModeKey = null;
         this._draftSaveTimer = null;
         this._draftRefreshGeneration = 0;
@@ -2725,6 +2744,7 @@ export class Tracker {
      * @internal
      */
     _unregisterApp(): void {
+        this._clearFeedbackTimers();
         this._appControls = null;
         this.approachInputRef = null;
         this.tagsInputRef = null;
@@ -2932,20 +2952,9 @@ export class Tracker {
                     this._appControls.setRecallAttempt('');
                     this._appControls.setPreConfidence(null);
                     this._appControls.setSelectedLapseReason(null);
-                    this._appControls.setFeedbackMsg('Practice completed (schedule unchanged)');
-                    this._appControls.setFeedbackVisible(true);
+                    this._showFeedbackBanner('Practice completed (schedule unchanged)', 2500);
                 }
             });
-            if (this._feedbackTimeout) {
-                clearTimeout(this._feedbackTimeout);
-            }
-            this._feedbackTimeout = setTimeout(() => {
-                try {
-                    safeFlushSync(() => {
-                        this._appControls?.setFeedbackVisible(false);
-                    });
-                } catch { }
-            }, 2500);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Tracker', `Failed to finish practice pass: ${errorMessage}`, { err });
@@ -3016,6 +3025,7 @@ export class Tracker {
             }
 
             if (forceReset) {
+                this.clearFeedbackBanner();
                 this._inReviewSession = false;
                 this._inEditMode = false;
                 this._isPracticeSession = false;
@@ -3806,6 +3816,99 @@ export class Tracker {
         }
     }
 
+    private _clearFeedbackTimers(): void {
+        if (this._feedbackLeaveTimeout) {
+            clearTimeout(this._feedbackLeaveTimeout);
+            this._feedbackLeaveTimeout = null;
+        }
+        if (this._feedbackTimeout) {
+            clearTimeout(this._feedbackTimeout);
+            this._feedbackTimeout = null;
+        }
+    }
+
+    /**
+     * Immediately cancels any active feedback banner timers and resets the banner visibility.
+     */
+    clearFeedbackBanner(): void {
+        this._clearFeedbackTimers();
+        try {
+            if (this._appControls) {
+                safeFlushSync(() => {
+                    this._appControls?.setFeedbackVisible?.(false);
+                    this._appControls?.setFeedbackLeaving?.(false);
+                });
+            } else {
+                const banner = document.getElementById('fsrs-feedback-banner');
+                if (banner) {
+                    banner.classList.remove('fsrs-feedback-visible', 'fsrs-feedback-leaving');
+                    banner.style.display = 'none';
+                }
+            }
+        } catch {
+            // Non-fatal banner cleanup catch
+        }
+    }
+
+    /**
+     * Shows the feedback banner with an Apple HIG entrance animation and schedules a smooth exit before hiding.
+     */
+    private _showFeedbackBanner(msg: string, durationMs: number): void {
+        this._clearFeedbackTimers();
+
+        if (this._appControls) {
+            safeFlushSync(() => {
+                this._appControls?.setFeedbackLeaving?.(false);
+                this._appControls?.setFeedbackMsg(msg);
+                this._appControls?.setFeedbackVisible(true);
+            });
+        } else {
+            const banner = document.getElementById('fsrs-feedback-banner');
+            if (!banner) return;
+            banner.classList.remove('fsrs-feedback-leaving');
+            banner.textContent = msg;
+            banner.style.display = 'block';
+            banner.classList.add('fsrs-feedback-visible');
+        }
+
+        const exitLeadMs = 260;
+        if (durationMs > exitLeadMs) {
+            this._feedbackLeaveTimeout = setTimeout(() => {
+                try {
+                    if (this._appControls) {
+                        safeFlushSync(() => {
+                            this._appControls?.setFeedbackLeaving?.(true);
+                        });
+                    } else {
+                        const banner = document.getElementById('fsrs-feedback-banner');
+                        banner?.classList.add('fsrs-feedback-leaving');
+                    }
+                } catch {
+                    // Non-fatal banner leave transition catch
+                }
+            }, durationMs - exitLeadMs);
+        }
+
+        this._feedbackTimeout = setTimeout(() => {
+            try {
+                if (this._appControls) {
+                    safeFlushSync(() => {
+                        this._appControls?.setFeedbackVisible(false);
+                        this._appControls?.setFeedbackLeaving?.(false);
+                    });
+                } else {
+                    const banner = document.getElementById('fsrs-feedback-banner');
+                    if (banner) {
+                        banner.classList.remove('fsrs-feedback-visible', 'fsrs-feedback-leaving');
+                        banner.style.display = 'none';
+                    }
+                }
+            } catch {
+                // Non-fatal banner timer cleanup catch
+            }
+        }, durationMs);
+    }
+
     /**
      * Displays a transient post-review feedback banner with daily goal progress and cognitive reframing.
      */
@@ -3835,40 +3938,7 @@ export class Tracker {
                         msg = `Almost there! ${target - todayCount} more to hit daily goal`;
                     }
 
-                    if (this._appControls) {
-                        safeFlushSync(() => {
-                            this._appControls?.setFeedbackMsg(msg);
-                            this._appControls?.setFeedbackVisible(true);
-                        });
-                    } else {
-                        const banner = document.getElementById('fsrs-feedback-banner');
-                        if (!banner) return;
-                        banner.textContent = msg;
-                        banner.style.display = 'block';
-                        banner.classList.add('fsrs-feedback-visible');
-                    }
-
-                    if (this._feedbackTimeout) {
-                        clearTimeout(this._feedbackTimeout);
-                    }
-
-                    this._feedbackTimeout = setTimeout(() => {
-                        try {
-                            if (this._appControls) {
-                                safeFlushSync(() => {
-                                    this._appControls?.setFeedbackVisible(false);
-                                });
-                            } else {
-                                const banner = document.getElementById('fsrs-feedback-banner');
-                                if (banner) {
-                                    banner.classList.remove('fsrs-feedback-visible');
-                                    banner.style.display = 'none';
-                                }
-                            }
-                        } catch {
-                            // Non-fatal banner timer cleanup catch
-                        }
-                    }, 2500);
+                    this._showFeedbackBanner(msg, 15000);
                 } catch {
                     // Non-fatal review feedback storage callback catch
                 }

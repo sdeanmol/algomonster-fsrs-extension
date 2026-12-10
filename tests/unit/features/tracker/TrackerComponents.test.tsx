@@ -264,7 +264,7 @@ describe('Tracker Preact Components', () => {
     });
 
     describe('TrackerApp Feedback Banner, Focus Trap & Case-Insensitive Weights', () => {
-        it('GAP-014: showReviewFeedback displays #fsrs-feedback-banner with daily goal progress and hides after 2.5s', () => {
+        it('GAP-014: showReviewFeedback displays #fsrs-feedback-banner with daily goal progress and hides after 15s', () => {
             jest.useFakeTimers();
             const tracker = new Tracker();
             render(<TrackerApp tracker={tracker} />, container);
@@ -282,11 +282,51 @@ describe('Tracker Preact Components', () => {
             expect(banner).not.toBeNull();
             expect(banner.style.display).toBe('block');
             expect(banner.classList.contains('fsrs-feedback-visible')).toBe(true);
+            expect(banner.classList.contains('fsrs-feedback-leaving')).toBe(false);
             expect(banner.textContent).toContain('Daily goal reached! (10/10)');
 
-            jest.advanceTimersByTime(2500);
+            jest.advanceTimersByTime(14740);
+            expect(banner.style.display).toBe('block');
+            expect(banner.classList.contains('fsrs-feedback-leaving')).toBe(true);
+
+            jest.advanceTimersByTime(260);
             expect(banner.style.display).toBe('none');
             expect(banner.classList.contains('fsrs-feedback-visible')).toBe(false);
+            expect(banner.classList.contains('fsrs-feedback-leaving')).toBe(false);
+            jest.useRealTimers();
+        });
+
+        it('clears feedback banner timers when tracker is closed or pagehide fires', () => {
+            jest.useFakeTimers();
+            const tracker = new Tracker();
+            render(<TrackerApp tracker={tracker} />, container);
+
+            (chrome.storage.local.get as any).mockImplementation((_keys: any, cb: (res: any) => void) => {
+                cb({ fsrsActivity: {}, dailyGoalTarget: 10 });
+            });
+
+            // Open tracker, trigger feedback, then close tracker
+            const launcher = container.querySelector('#algo-fsrs-launcher') as HTMLElement;
+            launcher.click();
+            tracker.showReviewFeedback(2);
+            expect(tracker._feedbackTimeout).not.toBeNull();
+            expect(tracker._feedbackLeaveTimeout).not.toBeNull();
+
+            const closeBtn = container.querySelector('#fsrs-close-btn') as HTMLElement;
+            closeBtn.click();
+            expect(tracker._feedbackTimeout).toBeNull();
+            expect(tracker._feedbackLeaveTimeout).toBeNull();
+            const banner = container.querySelector('#fsrs-feedback-banner') as HTMLElement;
+            expect(banner.style.display).toBe('none');
+
+            // Trigger feedback again and simulate navigating away via pagehide
+            tracker.showReviewFeedback(2);
+            expect(tracker._feedbackTimeout).not.toBeNull();
+            expect(tracker._feedbackLeaveTimeout).not.toBeNull();
+
+            window.dispatchEvent(new Event('pagehide'));
+            expect(tracker._feedbackTimeout).toBeNull();
+            expect(tracker._feedbackLeaveTimeout).toBeNull();
             jest.useRealTimers();
         });
 
