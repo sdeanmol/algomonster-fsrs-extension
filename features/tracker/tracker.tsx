@@ -923,77 +923,77 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
             {isAnswerShown ? (
                 <div id="fsrs-approach-answer" class="fsrs-answer-stack">
                     <div class="fsrs-answer-content">
-                    {(!(isCloze && hasClozeBlanks) || card.plainSummary || card.timeComplexity || card.spaceComplexity || card.triggerCue || card.mentalModel) ? (
-                        <div class="fsrs-solution-card">
-                            {card.plainSummary ? (
-                                <div class="fsrs-plain-summary-box">
-                                    <strong>Core Idea:</strong> {card.plainSummary}
-                                </div>
-                            ) : null}
-                            {(card.timeComplexity || card.spaceComplexity) ? (
-                                <div class="fsrs-complexity-badges">
-                                    {card.timeComplexity ? (
-                                        <span class="fsrs-complexity-badge">
-                                            Time: {card.timeComplexity}
-                                        </span>
-                                    ) : null}
-                                    {card.spaceComplexity ? (
-                                        <span class="fsrs-complexity-badge">
-                                            Space: {card.spaceComplexity}
-                                        </span>
-                                    ) : null}
-                                </div>
-                            ) : null}
-                            {(card.triggerCue || card.mentalModel) ? (
-                                <div class="fsrs-mental-model-box">
-                                    {card.triggerCue ? <div><strong>Trigger:</strong> {card.triggerCue}</div> : null}
-                                    {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
-                                </div>
-                            ) : null}
-                            {(isCloze && hasClozeBlanks) ? null : (requireGeneration && recallAttempt.trim() ? (
-                                <div class="fsrs-recall-comparison">
-                                    <div class="fsrs-recall-attempt-box">
-                                        <strong>Your Recall Attempt:</strong>
-                                        <div class="fsrs-recall-attempt-text">{recallAttempt}</div>
+                        {(!(isCloze && hasClozeBlanks) || card.plainSummary || card.timeComplexity || card.spaceComplexity || card.triggerCue || card.mentalModel) ? (
+                            <div class="fsrs-solution-card">
+                                {card.plainSummary ? (
+                                    <div class="fsrs-plain-summary-box">
+                                        <strong>Core Idea:</strong> {card.plainSummary}
                                     </div>
-                                    <div class="fsrs-markdown fsrs-recall-approach-box">
+                                ) : null}
+                                {(card.timeComplexity || card.spaceComplexity) ? (
+                                    <div class="fsrs-complexity-badges">
+                                        {card.timeComplexity ? (
+                                            <span class="fsrs-complexity-badge">
+                                                Time: {card.timeComplexity}
+                                            </span>
+                                        ) : null}
+                                        {card.spaceComplexity ? (
+                                            <span class="fsrs-complexity-badge">
+                                                Space: {card.spaceComplexity}
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                ) : null}
+                                {(card.triggerCue || card.mentalModel) ? (
+                                    <div class="fsrs-mental-model-box">
+                                        {card.triggerCue ? <div><strong>Trigger:</strong> {card.triggerCue}</div> : null}
+                                        {card.mentalModel ? <div><strong>Mental Model:</strong> {card.mentalModel}</div> : null}
+                                    </div>
+                                ) : null}
+                                {(isCloze && hasClozeBlanks) ? null : (requireGeneration && recallAttempt.trim() ? (
+                                    <div class="fsrs-recall-comparison">
+                                        <div class="fsrs-recall-attempt-box">
+                                            <strong>Your Recall Attempt:</strong>
+                                            <div class="fsrs-recall-attempt-text">{recallAttempt}</div>
+                                        </div>
+                                        <div class="fsrs-markdown fsrs-recall-approach-box">
+                                            {renderApproachHeader()}
+                                            <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div class="fsrs-markdown">
                                         {renderApproachHeader()}
                                         <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
                                     </div>
-                                </div>
-                            ) : (
-                                <div class="fsrs-markdown">
-                                    {renderApproachHeader()}
-                                    <span dangerouslySetInnerHTML={{ __html: approachHtml }} />
-                                </div>
-                            ))}
-                        </div>
-                    ) : null}
-                    {confusableCards.length > 0 ? (
-                        <SmoothDisclosure
-                            className="fsrs-confusable-disclosure"
-                            open={confusableOpen}
-                            onToggle={setConfusableOpen}
-                            summary={`Compare with Counterpart (${confusableCards.length})`}
-                            contentClassName="fsrs-confusable-comparison"
-                        >
-                            <ul class="fsrs-confusable-list">
-                                {confusableCards.map(cc => (
-                                    <li key={cc.id}>
-                                        <strong>{cc.problemTitle}</strong>
-                                        {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
-                                    </li>
                                 ))}
-                            </ul>
-                        </SmoothDisclosure>
-                    ) : null}
-                    {(card.reps > 0 || card.lapses > 0 || (card.historyLog && card.historyLog.length > 0)) ? (
-                        <SmoothDisclosure
-                            className="fsrs-history-disclosure"
-                            open={historyOpen}
-                            onToggle={setHistoryOpen}
-                            summary={`Card Stats & Lapse History (${card.reps || 0} reps · ${card.lapses || 0} lapses)`}
-                        >
+                            </div>
+                        ) : null}
+                        {confusableCards.length > 0 ? (
+                            <SmoothDisclosure
+                                className="fsrs-confusable-disclosure"
+                                open={confusableOpen}
+                                onToggle={setConfusableOpen}
+                                summary={`Compare with Counterpart (${confusableCards.length})`}
+                                contentClassName="fsrs-confusable-comparison"
+                            >
+                                <ul class="fsrs-confusable-list">
+                                    {confusableCards.map(cc => (
+                                        <li key={cc.id}>
+                                            <strong>{cc.problemTitle}</strong>
+                                            {cc.mentalModel ? ` — ${cc.mentalModel}` : cc.triggerCue ? ` — ${cc.triggerCue}` : ''}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </SmoothDisclosure>
+                        ) : null}
+                        {(card.reps > 0 || card.lapses > 0 || (card.historyLog && card.historyLog.length > 0)) ? (
+                            <SmoothDisclosure
+                                className="fsrs-history-disclosure"
+                                open={historyOpen}
+                                onToggle={setHistoryOpen}
+                                summary={`Card Stats & Lapse History (${card.reps || 0} reps · ${card.lapses || 0} lapses)`}
+                            >
                                 {card.historyLog && card.historyLog.length > 0 ? (
                                     <ul class="fsrs-history-list">
                                         {card.historyLog
@@ -1029,8 +1029,8 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                                 ) : (
                                     <div class="fsrs-card-type-hint">No logged reviews yet.</div>
                                 )}
-                        </SmoothDisclosure>
-                    ) : null}
+                            </SmoothDisclosure>
+                        ) : null}
                     </div>
                     <SmoothDisclosure
                         className="fsrs-lapse-disclosure"
@@ -2071,467 +2071,467 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                 onKeyDown={handleContainerKeyDown}
             >
                 <div class="fsrs-container-inner">
-                <TrackerHeader
-                    problemTitle={problem?.title}
-                    globalDueCount={globalDueCount}
-                    hideTagsDuringReview={hideTagsDuringReview}
-                    onToggleBlindMode={viewMode === 'recall' && revealPhase === 'revealed' ? undefined : () => handleToggleBlindMode(!hideTagsDuringReview)}
-                    onMinimize={handleMinimize}
-                    onClose={handleClose}
-                />
-                {showNavBar ? (
-                    <TrackerNavBar
-                        cards={urlCards}
-                        activeCardId={activeCardId}
-                        tagRegistry={tracker.state.tagRegistry}
-                        isBlindPrompt={isBlindPrompt}
-                        onSelectCard={handleSelectCardTab}
-                        onAddCard={handleAddCardTab}
-                        onDeleteCard={(cardId) => tracker.handleDeleteCard(cardId)}
+                    <TrackerHeader
+                        problemTitle={problem?.title}
+                        globalDueCount={globalDueCount}
+                        hideTagsDuringReview={hideTagsDuringReview}
+                        onToggleBlindMode={viewMode === 'recall' && revealPhase === 'revealed' ? undefined : () => handleToggleBlindMode(!hideTagsDuringReview)}
+                        onMinimize={handleMinimize}
+                        onClose={handleClose}
                     />
-                ) : null}
-                <div
-                    id="fsrs-empty-url-hint"
-                    class="fsrs-empty-url-hint"
-                    style={{
-                        display: urlCards.length === 0 && viewMode === 'author' ? 'block' : 'none'
-                    }}
-                >
-                    No cards tracked for this problem yet. Add your initial approach notes below to start!
-                </div>
-                <div
-                    id="fsrs-feedback-banner"
-                    class={`fsrs-feedback-banner${feedbackVisible ? ' fsrs-feedback-visible' : ''}`}
-                    style={{ display: feedbackVisible ? 'block' : 'none' }}
-                    role="status"
-                    aria-live="polite"
-                >
-                    <div>{feedbackMsg}</div>
-                    {pendingLapseCardId ? (
-                        <div class="fsrs-post-lapse-chips">
-                            <span class="fsrs-post-lapse-label">Tag why it lapsed:</span>
-                            {LAPSE_REASONS.map(r => (
-                                <button
-                                    key={r.id}
-                                    type="button"
-                                    class="fsrs-secondary-btn fsrs-post-lapse-chip"
-                                    data-post-lapse-reason={r.id}
-                                    onClick={() => tracker.recordLapseReasonForCard(pendingLapseCardId, r.id)}
-                                >
-                                    {r.label}
-                                </button>
-                            ))}
-                        </div>
+                    {showNavBar ? (
+                        <TrackerNavBar
+                            cards={urlCards}
+                            activeCardId={activeCardId}
+                            tagRegistry={tracker.state.tagRegistry}
+                            isBlindPrompt={isBlindPrompt}
+                            onSelectCard={handleSelectCardTab}
+                            onAddCard={handleAddCardTab}
+                            onDeleteCard={(cardId) => tracker.handleDeleteCard(cardId)}
+                        />
                     ) : null}
-                </div>
-                {(viewMode === 'author' || viewMode === 'edit') ? (
-                <div id="fsrs-body">
-                    <div class="fsrs-tags-container">
-                        <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-                            <line x1="7" y1="7" x2="7.01" y2="7" />
-                        </svg>
-                        <input
-                            ref={tagsRef}
-                            type="text"
-                            id="fsrs-tags-input"
-                            class="fsrs-tags-input"
-                            aria-label="Add tags"
-                            placeholder="Add tags (comma separated)..."
-                            value={tagsText}
-                            onInput={(e) => {
-                                const val = (e.currentTarget as HTMLInputElement).value;
-                                setTagsText(val);
-                                tracker.currentTagsText = val;
-                                tracker.saveDraft();
-                            }}
-                        />
+                    <div
+                        id="fsrs-empty-url-hint"
+                        class="fsrs-empty-url-hint"
+                        style={{
+                            display: urlCards.length === 0 && viewMode === 'author' ? 'block' : 'none'
+                        }}
+                    >
+                        No cards tracked for this problem yet. Add your initial approach notes below to start!
                     </div>
-
-                    <div class="fsrs-approach-header">
-                        <div class="fsrs-approach-header-top">
-                            <label htmlFor="fsrs-approach">Your Approach</label>
-                            <div class="fsrs-approach-header-right">
-                                {!existingCardId && hasMeaningfulDraftContent({
-                                    approach: approachText,
-                                    timeComplexity: timeComplexityText,
-                                    spaceComplexity: spaceComplexityText,
-                                    triggerCue: triggerCueText,
-                                    mentalModel: mentalModelText,
-                                    plainSummary: plainSummaryText,
-                                    confusableCardIds
-                                }) ? (
-                                    <span
-                                        id="fsrs-draft-indicator"
-                                        class="fsrs-draft-indicator"
+                    <div
+                        id="fsrs-feedback-banner"
+                        class={`fsrs-feedback-banner${feedbackVisible ? ' fsrs-feedback-visible' : ''}`}
+                        style={{ display: feedbackVisible ? 'block' : 'none' }}
+                        role="status"
+                        aria-live="polite"
+                    >
+                        <div>{feedbackMsg}</div>
+                        {pendingLapseCardId ? (
+                            <div class="fsrs-post-lapse-chips">
+                                <span class="fsrs-post-lapse-label">Tag why it lapsed:</span>
+                                {LAPSE_REASONS.map(r => (
+                                    <button
+                                        key={r.id}
+                                        type="button"
+                                        class="fsrs-secondary-btn fsrs-post-lapse-chip"
+                                        data-post-lapse-reason={r.id}
+                                        onClick={() => tracker.recordLapseReasonForCard(pendingLapseCardId, r.id)}
                                     >
-                                        Saved as draft (included in backups, not yet an FSRS card)
-                                    </span>
-                                ) : null}
-                                {!existingCardId ? (
-                                    <div class="fsrs-type-segmented" role="radiogroup" aria-label="Card Type">
-                                        <button
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={cardType === 'basic'}
-                                            class={`fsrs-type-segment${cardType === 'basic' ? ' is-active' : ''}`}
-                                            data-card-type="basic"
-                                            onClick={() => {
-                                                setCardType('basic');
-                                                tracker.currentCardType = 'basic';
-                                                tracker.saveDraft();
-                                            }}
-                                        >
-                                            Basic
-                                        </button>
-                                        <button
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={cardType === 'cloze'}
-                                            class={`fsrs-type-segment${cardType === 'cloze' ? ' is-active' : ''}`}
-                                            data-card-type="cloze"
-                                            onClick={() => {
-                                                setCardType('cloze');
-                                                tracker.currentCardType = 'cloze';
-                                                tracker.saveDraft();
-                                            }}
-                                        >
-                                            Cloze
-                                        </button>
-                                    </div>
-                                ) : null}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="fsrs-approach-wrapper">
-                        <textarea
-                            ref={approachRef}
-                            id="fsrs-approach"
-                            class="fsrs-textarea"
-                            style={{ display: isApproachPreview ? 'none' : 'block' }}
-                            placeholder={cardType === 'cloze'
-                                ? 'Cloze: Wrap key phrases in {{c1::text}} to mask them during review.'
-                                : 'How did you solve this pattern? Jot down your key insights...'}
-                            value={approachText}
-                            onInput={(e) => {
-                                const val = (e.currentTarget as HTMLTextAreaElement).value;
-                                setApproachText(val);
-                                tracker.currentApproachText = val;
-                                tracker.saveDraft();
-                            }}
-                        />
-                        {isApproachPreview ? (
-                            <div
-                                id="fsrs-approach-preview"
-                                class="fsrs-approach-preview fsrs-markdown"
-                            >
-                                {cardType === 'cloze' ? (
-                                    <div class="fsrs-cloze-preview-box">
-                                        <ClozeRenderer
-                                            text={approachText}
-                                            activeIndex={1}
-                                            revealed={false}
-                                        />
-                                    </div>
-                                ) : (
-                                    <div dangerouslySetInnerHTML={{ __html: approachPreviewHtml }} />
-                                )}
+                                        {r.label}
+                                    </button>
+                                ))}
                             </div>
                         ) : null}
-                        <div class="fsrs-approach-toolbar" role="toolbar" {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)} aria-label="Approach actions">
-                            <button
-                                id="fsrs-insert-template-btn"
-                                type="button"
-                                class="fsrs-toolbar-btn"
-                                title="Insert Structured Template"
-                                aria-label="Insert Structured Template"
-                                onClick={handleInsertTemplate}
-                            >
-                                <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                    <polyline points="14 2 14 8 20 8" />
-                                    <line x1="16" y1="13" x2="8" y2="13" />
-                                    <line x1="16" y1="17" x2="8" y2="17" />
-                                </svg>
-                                Template
-                            </button>
-                            <button
-                                id="fsrs-update-text-btn"
-                                type="button"
-                                class="fsrs-toolbar-btn"
-                                style={{ display: 'inline-flex' }}
-                                title={isApproachPreview ? 'Edit approach notes' : 'Preview approach notes'}
-                                aria-label={isApproachPreview ? 'Edit approach notes' : 'Preview approach notes'}
-                                onClick={handleToggleApproachMode}
-                            >
-                                {isApproachPreview ? (
-                                    <Fragment>
-                                        <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
-                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                                        </svg>
-                                        Edit
-                                    </Fragment>
-                                ) : (
-                                    <Fragment>
-                                        <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
-                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                            <circle cx="12" cy="12" r="3" />
-                                        </svg>
-                                        Preview
-                                    </Fragment>
-                                )}
-                            </button>
-                            {cardType === 'cloze' ? (
-                                <button
-                                    id="fsrs-wrap-cloze-btn"
-                                    type="button"
-                                    class="fsrs-toolbar-btn"
-                                    title="Wrap selected text in {{c1::...}} cloze deletion"
-                                    aria-label="Wrap selected text in cloze deletion"
-                                    onClick={() => {
-                                        const textarea = approachRef.current;
-                                        const currentVal = textarea ? textarea.value : approachText;
-                                        let nextVal = currentVal;
-                                        if (textarea && textarea.selectionStart !== textarea.selectionEnd) {
-                                            const start = textarea.selectionStart;
-                                            const end = textarea.selectionEnd;
-                                            const selected = currentVal.slice(start, end);
-                                            const wrapped = selected.startsWith('{{c') ? selected : `{{c1::${selected}}}`;
-                                            nextVal = currentVal.slice(0, start) + wrapped + currentVal.slice(end);
-                                        } else {
-                                            const sep = currentVal.trim().length > 0 ? ' ' : '';
-                                            nextVal = `${currentVal}${sep}{{c1::key idea}}`;
-                                        }
-                                        setApproachText(nextVal);
-                                        tracker.currentApproachText = nextVal;
-                                        if (textarea) textarea.value = nextVal;
-                                        setApproachMode('edit');
-                                        tracker.saveDraft();
-                                    }}
-                                >
-                                    + Cloze
-                                </button>
-                            ) : null}
-                            <button
-                                id="fsrs-fullscreen-btn"
-                                type="button"
-                                class="fsrs-toolbar-btn"
-                                title="Open in fullscreen new tab"
-                                aria-label="Open in fullscreen new tab"
-                                onClick={() => tracker.handleFullscreen()}
-                            >
-                                <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
-                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                    <polyline points="15 3 21 3 21 9" />
-                                    <line x1="10" y1="14" x2="21" y2="3" />
-                                </svg>
-                                Fullscreen
-                            </button>
-                        </div>
                     </div>
+                    {(viewMode === 'author' || viewMode === 'edit') ? (
+                        <div id="fsrs-body">
+                            <div class="fsrs-tags-container">
+                                <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                                    <line x1="7" y1="7" x2="7.01" y2="7" />
+                                </svg>
+                                <input
+                                    ref={tagsRef}
+                                    type="text"
+                                    id="fsrs-tags-input"
+                                    class="fsrs-tags-input"
+                                    aria-label="Add tags"
+                                    placeholder="Add tags (comma separated)..."
+                                    value={tagsText}
+                                    onInput={(e) => {
+                                        const val = (e.currentTarget as HTMLInputElement).value;
+                                        setTagsText(val);
+                                        tracker.currentTagsText = val;
+                                        tracker.saveDraft();
+                                    }}
+                                />
+                            </div>
 
-                    <SmoothDisclosure
-                        className="fsrs-cues-disclosure"
-                        open={cuesOpen}
-                        onToggle={setCuesOpen}
-                        summary={
-                            <Fragment>
-                                Cognitive Cues &amp; Complexity <span class="fsrs-optional-badge">(Optional)</span>
-                            </Fragment>
-                        }
-                    >
-                            <div class="fsrs-form-group">
-                                <label htmlFor="fsrs-trigger-cue-input" class="fsrs-field-label">Trigger Cue</label>
-                                <input
-                                    id="fsrs-trigger-cue-input"
-                                    type="text"
-                                    class="fsrs-input"
-                                    placeholder="What signal in the prompt points to this pattern?"
-                                    value={triggerCueText}
+                            <div class="fsrs-approach-header">
+                                <div class="fsrs-approach-header-top">
+                                    <label htmlFor="fsrs-approach">Your Approach</label>
+                                    <div class="fsrs-approach-header-right">
+                                        {!existingCardId && hasMeaningfulDraftContent({
+                                            approach: approachText,
+                                            timeComplexity: timeComplexityText,
+                                            spaceComplexity: spaceComplexityText,
+                                            triggerCue: triggerCueText,
+                                            mentalModel: mentalModelText,
+                                            plainSummary: plainSummaryText,
+                                            confusableCardIds
+                                        }) ? (
+                                            <span
+                                                id="fsrs-draft-indicator"
+                                                class="fsrs-draft-indicator"
+                                            >
+                                                Saved as draft (included in backups, not yet an FSRS card)
+                                            </span>
+                                        ) : null}
+                                        {!existingCardId ? (
+                                            <div class="fsrs-type-segmented" role="radiogroup" aria-label="Card Type">
+                                                <button
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={cardType === 'basic'}
+                                                    class={`fsrs-type-segment${cardType === 'basic' ? ' is-active' : ''}`}
+                                                    data-card-type="basic"
+                                                    onClick={() => {
+                                                        setCardType('basic');
+                                                        tracker.currentCardType = 'basic';
+                                                        tracker.saveDraft();
+                                                    }}
+                                                >
+                                                    Basic
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={cardType === 'cloze'}
+                                                    class={`fsrs-type-segment${cardType === 'cloze' ? ' is-active' : ''}`}
+                                                    data-card-type="cloze"
+                                                    onClick={() => {
+                                                        setCardType('cloze');
+                                                        tracker.currentCardType = 'cloze';
+                                                        tracker.saveDraft();
+                                                    }}
+                                                >
+                                                    Cloze
+                                                </button>
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="fsrs-approach-wrapper">
+                                <textarea
+                                    ref={approachRef}
+                                    id="fsrs-approach"
+                                    class="fsrs-textarea"
+                                    style={{ display: isApproachPreview ? 'none' : 'block' }}
+                                    placeholder={cardType === 'cloze'
+                                        ? 'Cloze: Wrap key phrases in {{c1::text}} to mask them during review.'
+                                        : 'How did you solve this pattern? Jot down your key insights...'}
+                                    value={approachText}
                                     onInput={(e) => {
-                                        const val = (e.currentTarget as HTMLInputElement).value;
-                                        setTriggerCueText(val);
-                                        tracker.currentTriggerCue = val;
+                                        const val = (e.currentTarget as HTMLTextAreaElement).value;
+                                        setApproachText(val);
+                                        tracker.currentApproachText = val;
                                         tracker.saveDraft();
                                     }}
                                 />
+                                {isApproachPreview ? (
+                                    <div
+                                        id="fsrs-approach-preview"
+                                        class="fsrs-approach-preview fsrs-markdown"
+                                    >
+                                        {cardType === 'cloze' ? (
+                                            <div class="fsrs-cloze-preview-box">
+                                                <ClozeRenderer
+                                                    text={approachText}
+                                                    activeIndex={1}
+                                                    revealed={false}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div dangerouslySetInnerHTML={{ __html: approachPreviewHtml }} />
+                                        )}
+                                    </div>
+                                ) : null}
+                                <div class="fsrs-approach-toolbar" role="toolbar" {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)} aria-label="Approach actions">
+                                    <button
+                                        id="fsrs-insert-template-btn"
+                                        type="button"
+                                        class="fsrs-toolbar-btn"
+                                        title="Insert Structured Template"
+                                        aria-label="Insert Structured Template"
+                                        onClick={handleInsertTemplate}
+                                    >
+                                        <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                            <polyline points="14 2 14 8 20 8" />
+                                            <line x1="16" y1="13" x2="8" y2="13" />
+                                            <line x1="16" y1="17" x2="8" y2="17" />
+                                        </svg>
+                                        Template
+                                    </button>
+                                    <button
+                                        id="fsrs-update-text-btn"
+                                        type="button"
+                                        class="fsrs-toolbar-btn"
+                                        style={{ display: 'inline-flex' }}
+                                        title={isApproachPreview ? 'Edit approach notes' : 'Preview approach notes'}
+                                        aria-label={isApproachPreview ? 'Edit approach notes' : 'Preview approach notes'}
+                                        onClick={handleToggleApproachMode}
+                                    >
+                                        {isApproachPreview ? (
+                                            <Fragment>
+                                                <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
+                                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                                </svg>
+                                                Edit
+                                            </Fragment>
+                                        ) : (
+                                            <Fragment>
+                                                <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
+                                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                                    <circle cx="12" cy="12" r="3" />
+                                                </svg>
+                                                Preview
+                                            </Fragment>
+                                        )}
+                                    </button>
+                                    {cardType === 'cloze' ? (
+                                        <button
+                                            id="fsrs-wrap-cloze-btn"
+                                            type="button"
+                                            class="fsrs-toolbar-btn"
+                                            title="Wrap selected text in {{c1::...}} cloze deletion"
+                                            aria-label="Wrap selected text in cloze deletion"
+                                            onClick={() => {
+                                                const textarea = approachRef.current;
+                                                const currentVal = textarea ? textarea.value : approachText;
+                                                let nextVal = currentVal;
+                                                if (textarea && textarea.selectionStart !== textarea.selectionEnd) {
+                                                    const start = textarea.selectionStart;
+                                                    const end = textarea.selectionEnd;
+                                                    const selected = currentVal.slice(start, end);
+                                                    const wrapped = selected.startsWith('{{c') ? selected : `{{c1::${selected}}}`;
+                                                    nextVal = currentVal.slice(0, start) + wrapped + currentVal.slice(end);
+                                                } else {
+                                                    const sep = currentVal.trim().length > 0 ? ' ' : '';
+                                                    nextVal = `${currentVal}${sep}{{c1::key idea}}`;
+                                                }
+                                                setApproachText(nextVal);
+                                                tracker.currentApproachText = nextVal;
+                                                if (textarea) textarea.value = nextVal;
+                                                setApproachMode('edit');
+                                                tracker.saveDraft();
+                                            }}
+                                        >
+                                            + Cloze
+                                        </button>
+                                    ) : null}
+                                    <button
+                                        id="fsrs-fullscreen-btn"
+                                        type="button"
+                                        class="fsrs-toolbar-btn"
+                                        title="Open in fullscreen new tab"
+                                        aria-label="Open in fullscreen new tab"
+                                        onClick={() => tracker.handleFullscreen()}
+                                    >
+                                        <svg class="svg-icon fsrs-inline-icon" width="11" height="11" viewBox="0 0 24 24">
+                                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                            <polyline points="15 3 21 3 21 9" />
+                                            <line x1="10" y1="14" x2="21" y2="3" />
+                                        </svg>
+                                        Fullscreen
+                                    </button>
+                                </div>
                             </div>
-                            <div class="fsrs-form-group">
-                                <label htmlFor="fsrs-mental-model-input" class="fsrs-field-label">Mental Model</label>
-                                <input
-                                    id="fsrs-mental-model-input"
-                                    type="text"
-                                    class="fsrs-input"
-                                    placeholder="Core invariant or analogy..."
-                                    value={mentalModelText}
-                                    onInput={(e) => {
-                                        const val = (e.currentTarget as HTMLInputElement).value;
-                                        setMentalModelText(val);
-                                        tracker.currentMentalModel = val;
-                                        tracker.saveDraft();
-                                    }}
-                                />
-                            </div>
-                            <div class="fsrs-form-group">
-                                <label htmlFor="fsrs-plain-summary-input" class="fsrs-field-label">Core Idea (Plain Summary)</label>
-                                <input
-                                    id="fsrs-plain-summary-input"
-                                    type="text"
-                                    class="fsrs-input"
-                                    placeholder="One-line plain English summary..."
-                                    value={plainSummaryText}
-                                    onInput={(e) => {
-                                        const val = (e.currentTarget as HTMLInputElement).value;
-                                        setPlainSummaryText(val);
-                                        tracker.currentPlainSummary = val;
-                                        tracker.saveDraft();
-                                    }}
-                                />
-                            </div>
-                            <div class="fsrs-form-grid">
+
+                            <SmoothDisclosure
+                                className="fsrs-cues-disclosure"
+                                open={cuesOpen}
+                                onToggle={setCuesOpen}
+                                summary={
+                                    <Fragment>
+                                        Cognitive Cues &amp; Complexity <span class="fsrs-optional-badge">(Optional)</span>
+                                    </Fragment>
+                                }
+                            >
                                 <div class="fsrs-form-group">
-                                    <label htmlFor="fsrs-time-complexity-input" class="fsrs-field-label">Time</label>
+                                    <label htmlFor="fsrs-trigger-cue-input" class="fsrs-field-label">Trigger Cue</label>
                                     <input
-                                        id="fsrs-time-complexity-input"
+                                        id="fsrs-trigger-cue-input"
                                         type="text"
                                         class="fsrs-input"
-                                        placeholder="e.g. O(n log n)"
-                                        value={timeComplexityText}
+                                        placeholder="What signal in the prompt points to this pattern?"
+                                        value={triggerCueText}
                                         onInput={(e) => {
                                             const val = (e.currentTarget as HTMLInputElement).value;
-                                            setTimeComplexityText(val);
-                                            tracker.currentTimeComplexity = val;
+                                            setTriggerCueText(val);
+                                            tracker.currentTriggerCue = val;
                                             tracker.saveDraft();
                                         }}
                                     />
                                 </div>
                                 <div class="fsrs-form-group">
-                                    <label htmlFor="fsrs-space-complexity-input" class="fsrs-field-label">Space</label>
+                                    <label htmlFor="fsrs-mental-model-input" class="fsrs-field-label">Mental Model</label>
                                     <input
-                                        id="fsrs-space-complexity-input"
+                                        id="fsrs-mental-model-input"
                                         type="text"
                                         class="fsrs-input"
-                                        placeholder="e.g. O(n)"
-                                        value={spaceComplexityText}
+                                        placeholder="Core invariant or analogy..."
+                                        value={mentalModelText}
                                         onInput={(e) => {
                                             const val = (e.currentTarget as HTMLInputElement).value;
-                                            setSpaceComplexityText(val);
-                                            tracker.currentSpaceComplexity = val;
+                                            setMentalModelText(val);
+                                            tracker.currentMentalModel = val;
                                             tracker.saveDraft();
                                         }}
                                     />
                                 </div>
-                            </div>
-                    </SmoothDisclosure>
+                                <div class="fsrs-form-group">
+                                    <label htmlFor="fsrs-plain-summary-input" class="fsrs-field-label">Core Idea (Plain Summary)</label>
+                                    <input
+                                        id="fsrs-plain-summary-input"
+                                        type="text"
+                                        class="fsrs-input"
+                                        placeholder="One-line plain English summary..."
+                                        value={plainSummaryText}
+                                        onInput={(e) => {
+                                            const val = (e.currentTarget as HTMLInputElement).value;
+                                            setPlainSummaryText(val);
+                                            tracker.currentPlainSummary = val;
+                                            tracker.saveDraft();
+                                        }}
+                                    />
+                                </div>
+                                <div class="fsrs-form-grid">
+                                    <div class="fsrs-form-group">
+                                        <label htmlFor="fsrs-time-complexity-input" class="fsrs-field-label">Time</label>
+                                        <input
+                                            id="fsrs-time-complexity-input"
+                                            type="text"
+                                            class="fsrs-input"
+                                            placeholder="e.g. O(n log n)"
+                                            value={timeComplexityText}
+                                            onInput={(e) => {
+                                                const val = (e.currentTarget as HTMLInputElement).value;
+                                                setTimeComplexityText(val);
+                                                tracker.currentTimeComplexity = val;
+                                                tracker.saveDraft();
+                                            }}
+                                        />
+                                    </div>
+                                    <div class="fsrs-form-group">
+                                        <label htmlFor="fsrs-space-complexity-input" class="fsrs-field-label">Space</label>
+                                        <input
+                                            id="fsrs-space-complexity-input"
+                                            type="text"
+                                            class="fsrs-input"
+                                            placeholder="e.g. O(n)"
+                                            value={spaceComplexityText}
+                                            onInput={(e) => {
+                                                const val = (e.currentTarget as HTMLInputElement).value;
+                                                setSpaceComplexityText(val);
+                                                tracker.currentSpaceComplexity = val;
+                                                tracker.saveDraft();
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            </SmoothDisclosure>
 
-                    {viewMode === 'edit' && existingCardId ? (
-                        <div class="fsrs-edit-actions">
-                            <button
-                                id="fsrs-save-edit-btn"
-                                type="button"
-                                class="fsrs-primary-btn"
-                                onClick={() => tracker.exitEditModeToRecall(true)}
-                            >
-                                Save &amp; Done
-                            </button>
-                            <button
-                                id="fsrs-cancel-edit-btn"
-                                type="button"
-                                class="fsrs-secondary-btn"
-                                onClick={() => tracker.exitEditModeToRecall(false)}
-                            >
-                                Back to Recall
-                            </button>
+                            {viewMode === 'edit' && existingCardId ? (
+                                <div class="fsrs-edit-actions">
+                                    <button
+                                        id="fsrs-save-edit-btn"
+                                        type="button"
+                                        class="fsrs-primary-btn"
+                                        onClick={() => tracker.exitEditModeToRecall(true)}
+                                    >
+                                        Save &amp; Done
+                                    </button>
+                                    <button
+                                        id="fsrs-cancel-edit-btn"
+                                        type="button"
+                                        class="fsrs-secondary-btn"
+                                        onClick={() => tracker.exitEditModeToRecall(false)}
+                                    >
+                                        Back to Recall
+                                    </button>
+                                </div>
+                            ) : (
+                                <div class="fsrs-rating-section">
+                                    <p id="fsrs-action-label" class="fsrs-rating-label">{actionLabelText}</p>
+                                    <TrackerRatingBar
+                                        onRate={(r) => tracker.handleRatingBarClick(r)}
+                                        lastRating={lastRating}
+                                        existingId={existingCardId}
+                                        savedRatingSuccess={savedRatingNum}
+                                    />
+                                </div>
+                            )}
                         </div>
-                    ) : (
-                        <div class="fsrs-rating-section">
-                            <p id="fsrs-action-label" class="fsrs-rating-label">{actionLabelText}</p>
-                            <TrackerRatingBar
-                                onRate={(r) => tracker.handleRatingBarClick(r)}
-                                lastRating={lastRating}
-                                existingId={existingCardId}
-                                savedRatingSuccess={savedRatingNum}
-                            />
+                    ) : null}
+
+                    {(viewMode === 'tag-picker' || viewMode === 'recall') ? (
+                        <div id="fsrs-review-ui">
+                            {viewMode === 'tag-picker' && (
+                                <TrackerTagPicker
+                                    uniqueTags={uniqueTags}
+                                    allDueCount={allDueCount}
+                                    tagCounts={tagCounts}
+                                    activeTagChip={activeTagChip}
+                                    tagRegistry={tracker.state.tagRegistry}
+                                    hideTagsDuringReview={hideTagsDuringReview}
+                                    onToggleBlindMode={handleToggleBlindMode}
+                                    onSelectTagChip={(tag) => {
+                                        tracker.activeReviewFilter = tag === '__all__' ? null : tag;
+                                        safeFlushSync(() => {
+                                            setActiveTagChip(tag);
+                                        });
+                                    }}
+                                    onBack={handlePickerBack}
+                                    onStartReview={handlePickerStart}
+                                />
+                            )}
+
+                            {viewMode === 'recall' && reviewCard && (
+                                <TrackerCardReviewView
+                                    card={reviewCard}
+                                    index={reviewIndex}
+                                    total={totalToReview}
+                                    activeFilter={tracker.activeReviewFilter}
+                                    tagRegistry={tracker.state.tagRegistry}
+                                    isAnswerShown={isAnswerShown}
+                                    requireGeneration={requireGenerationSetting}
+                                    recallAttempt={recallAttempt}
+                                    onRecallAttemptChange={setRecallAttempt}
+                                    preConfidence={preConfidence}
+                                    onPreConfidenceChange={handlePreConfidenceChange}
+                                    selectedLapseReason={selectedLapseReason}
+                                    onSelectLapseReason={handleSelectLapseReason}
+                                    lapseNote={lapseNote}
+                                    onLapseNoteChange={setLapseNote}
+                                    hideTagsUntilReveal={hideTagsDuringReview}
+                                    isInterleaved={interleaveQueueSetting}
+                                    allCards={tracker.state?.cards || []}
+                                    massedPracticeWarning={massedPracticeWarning}
+                                    onDismissMassedWarning={() => setMassedPracticeWarning(false)}
+                                    onSwitchToInterleaved={() => {
+                                        tracker.activeReviewFilter = null;
+                                        setMassedPracticeWarning(false);
+                                        tracker.consecutiveSameTagCount = 0;
+                                        tracker._startReviewSession();
+                                    }}
+                                    recallContext={recallContext}
+                                    onEditNotes={() => tracker.enterEditModeForCard(reviewCard.id, true)}
+                                    onFullscreen={() => tracker.openQuickEditForCard(reviewCard)}
+                                    recallGateNudge={recallGateNudge}
+                                    onClearRecallGateNudge={() => setRecallGateNudge(false)}
+                                    recallAttemptRef={recallAttemptRef}
+                                    onShowAnswer={() => {
+                                        setRecallGateNudge(false);
+                                        safeFlushSync(() => {
+                                            setRevealPhase('revealed');
+                                        });
+                                    }}
+                                    onSkipReveal={() => {
+                                        setRecallGateNudge(false);
+                                        safeFlushSync(() => {
+                                            setRevealPhase('revealed');
+                                        });
+                                    }}
+                                    onBack={recallContext?.kind !== 'page-card' ? handleReviewBack : undefined}
+                                    onRate={(r) => handleReviewRate(reviewCard, r)}
+                                />
+                            )}
                         </div>
-                    )}
-                </div>
-                ) : null}
-
-                {(viewMode === 'tag-picker' || viewMode === 'recall') ? (
-                <div id="fsrs-review-ui">
-                    {viewMode === 'tag-picker' && (
-                        <TrackerTagPicker
-                            uniqueTags={uniqueTags}
-                            allDueCount={allDueCount}
-                            tagCounts={tagCounts}
-                            activeTagChip={activeTagChip}
-                            tagRegistry={tracker.state.tagRegistry}
-                            hideTagsDuringReview={hideTagsDuringReview}
-                            onToggleBlindMode={handleToggleBlindMode}
-                            onSelectTagChip={(tag) => {
-                                tracker.activeReviewFilter = tag === '__all__' ? null : tag;
-                                safeFlushSync(() => {
-                                    setActiveTagChip(tag);
-                                });
-                            }}
-                            onBack={handlePickerBack}
-                            onStartReview={handlePickerStart}
-                        />
-                    )}
-
-                    {viewMode === 'recall' && reviewCard && (
-                        <TrackerCardReviewView
-                            card={reviewCard}
-                            index={reviewIndex}
-                            total={totalToReview}
-                            activeFilter={tracker.activeReviewFilter}
-                            tagRegistry={tracker.state.tagRegistry}
-                            isAnswerShown={isAnswerShown}
-                            requireGeneration={requireGenerationSetting}
-                            recallAttempt={recallAttempt}
-                            onRecallAttemptChange={setRecallAttempt}
-                            preConfidence={preConfidence}
-                            onPreConfidenceChange={handlePreConfidenceChange}
-                            selectedLapseReason={selectedLapseReason}
-                            onSelectLapseReason={handleSelectLapseReason}
-                            lapseNote={lapseNote}
-                            onLapseNoteChange={setLapseNote}
-                            hideTagsUntilReveal={hideTagsDuringReview}
-                            isInterleaved={interleaveQueueSetting}
-                            allCards={tracker.state?.cards || []}
-                            massedPracticeWarning={massedPracticeWarning}
-                            onDismissMassedWarning={() => setMassedPracticeWarning(false)}
-                            onSwitchToInterleaved={() => {
-                                tracker.activeReviewFilter = null;
-                                setMassedPracticeWarning(false);
-                                tracker.consecutiveSameTagCount = 0;
-                                tracker._startReviewSession();
-                            }}
-                            recallContext={recallContext}
-                            onEditNotes={() => tracker.enterEditModeForCard(reviewCard.id, true)}
-                            onFullscreen={() => tracker.openQuickEditForCard(reviewCard)}
-                            recallGateNudge={recallGateNudge}
-                            onClearRecallGateNudge={() => setRecallGateNudge(false)}
-                            recallAttemptRef={recallAttemptRef}
-                            onShowAnswer={() => {
-                                setRecallGateNudge(false);
-                                safeFlushSync(() => {
-                                    setRevealPhase('revealed');
-                                });
-                            }}
-                            onSkipReveal={() => {
-                                setRecallGateNudge(false);
-                                safeFlushSync(() => {
-                                    setRevealPhase('revealed');
-                                });
-                            }}
-                            onBack={recallContext?.kind !== 'page-card' ? handleReviewBack : undefined}
-                            onRate={(r) => handleReviewRate(reviewCard, r)}
-                        />
-                    )}
-                </div>
-                ) : null}
+                    ) : null}
                 </div>
             </div>
         </Fragment>
@@ -3822,17 +3822,17 @@ export class Tracker {
 
                     let msg = `✨ Review saved • ${todayCount} today`;
                     if (preConfidence === 3 && rating === 1) {
-                        msg = `⚠️ Illusion of Knowing: High confidence vs Again — resetting to rebuild stability • ${todayCount} today`;
+                        msg = `Illusion of Knowing: High confidence vs Again — resetting to rebuild stability • ${todayCount} today`;
                     } else if (rating === 1) {
-                        msg = `💪 Struggle strengthens reconsolidation — scheduled for a closer follow-up • ${todayCount} today`;
+                        msg = `Struggle strengthens reconsolidation — scheduled for a closer follow-up • ${todayCount} today`;
                     } else if (rating === 2) {
-                        msg = `🧠 Effortful recall builds durable memory — desirable difficulty • ${todayCount} today`;
+                        msg = `Effortful recall builds durable memory — desirable difficulty • ${todayCount} today`;
                     } else if (todayCount === target) {
-                        msg = `🎯 Daily goal reached! (${todayCount}/${target})`;
+                        msg = `Daily goal reached! (${todayCount}/${target})`;
                     } else if (todayCount > target) {
-                        msg = `⭐ Goal completed! (${todayCount}/${target} today)`;
+                        msg = `Goal completed! (${todayCount}/${target} today)`;
                     } else if (target - todayCount <= 3 && target > todayCount) {
-                        msg = `🎯 Almost there! ${target - todayCount} more to hit daily goal`;
+                        msg = `Almost there! ${target - todayCount} more to hit daily goal`;
                     }
 
                     if (this._appControls) {
