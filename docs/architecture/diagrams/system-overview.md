@@ -13,13 +13,15 @@ flowchart TB
     subgraph HostDOM["Host Webpage DOM Context (LeetCode, AlgoMonster)"]
         DOM["Target Problem Webpage"]
         CS["content.js (AlgoRecallOrchestrator)"]
-        TR["Tracker Widget UI (algo-fsrs-tracker)"]
-        HL["Highlighter Manager (CSS Custom Highlights)"]
-        NOTIF_IN["In-Page Toast Alert (algo-in-page-alert)"]
+        TR["Tracker Widget UI (TrackerApp / #algo-tracker-host)"]
+        HL["Highlighter Manager (HighlighterTooltipView / #algo-highlighter-host)"]
+        OCC["Occlusion Box (#algo-occlusion-host Shadow DOM)"]
+        NOTIF_IN["In-Page Toast Alert (#algo-custom-notification-el)"]
         
         DOM --- CS
         CS --> TR
         CS --> HL
+        CS --> OCC
         CS --> NOTIF_IN
     end
 
@@ -44,6 +46,7 @@ flowchart TB
     subgraph ExtensionPages["Dedicated Extension UI Contexts (chrome-extension://)"]
         POP["Popup Dashboard (popup.html)"]
         ANA["Analytics SPA (analytics.html)"]
+        INT["Interleaved Queue (interleaved.html)"]
         EDT["Fullscreen Editor (editor.html)"]
         EXAM["Exam Countdown Mode (studyplan.html)"]
         POMO["Pomodoro Timer (pomodoro.html)"]
@@ -52,8 +55,8 @@ flowchart TB
     end
 
     subgraph StorageLayer["Browser Storage & Runtime Engine"]
-        LOCAL_STORE[("chrome.storage.local")]
-        FSRS_ENGINE["ts-fsrs Scheduler Engine"]
+        LOCAL_STORE[("chrome.storage.local (schemaVersion: 1)")]
+        FSRS_ENGINE["ts-fsrs Scheduler Engine (FSRS6Model)"]
         WASM_OPT["WASI Optimizer Worker (@open-spaced-repetition)"]
     end
 
@@ -109,39 +112,51 @@ flowchart TD
     end
 
     subgraph TrackerModule["features/tracker/ (Spaced Repetition & Reviews)"]
-        TR_UI["tracker.ts (Floating Review Widget and Hotkeys)"]
-        SCHED["scheduler/fsrsScheduler.ts (FSRS v4.5 Math and Debouncing)"]
+        TR_UI["tracker.tsx (Floating Review Widget & Hotkeys)"]
+        SCHED["scheduler/fsrsScheduler.ts (FSRS-6 Math & Debouncing)"]
+        ELIG["scheduler/fsrsEligibility.ts (Review Log Eligibility)"]
+        INTERLEAVE["scheduler/queueInterleaver.ts (Topic Interleaving)"]
         OPT_WASM["scheduler/fsrsOptimizer.ts (WASI WebAssembly Weight Training)"]
-        OPT_FAST["scheduler/fsrsOptimizerFast.ts (Pure JS Heuristic SGD Fallback)"]
-        EDITOR["editor/editor.ts (Fullscreen Markdown Problem Editor)"]
-        FSRS_CFG["config/fsrsConfig.ts (17-Weight Parameter Tuner)"]
+        OPT_FAST["scheduler/fsrsOptimizerFast.ts (Pure TS SGD Fallback)"]
+        EDITOR["editor/editor.tsx (Fullscreen Markdown + KaTeX Editor)"]
+        DRAFTS["drafts/drafts.tsx (Approach Drafts Manager)"]
+        FSRS_CFG["config/fsrsConfig.tsx (17-Weight Parameter Tuner)"]
+    end
+
+    subgraph OcclusionModule["features/occlusion/ (Active-Recall Overlay)"]
+        OCC_CTRL["occlusionController.ts (Open Shadow DOM Host)"]
+        OCC_BOX["OcclusionBox.tsx (Draggable 8-Way Resizable Overlay)"]
     end
 
     subgraph DashboardModule["features/dashboard/ (Views & Standalone Pages)"]
-        POP_UI["popup/popup.ts (Action Popup Coordinator)"]
-        ANA_SPA["analytics/analytics.ts (7-Tab Statistical Analytics SPA)"]
-        STUDY_PLAN["studyplan/studyplan.ts (Exam Mode Redistribution Controller)"]
-        POMO_UI["pomodoro/pomodoro.ts (SVG Timer and Phase Controller)"]
-        HEATMAP_UI["heatmap/heatmap.ts (Contribution Grid and Streaks)"]
-        FORECAST_UI["forecast/forecast.ts (30-Day Upcoming Workload Chart)"]
-        HIST_UI["history/history.ts (Historical Review Logs Viewer)"]
-        SUMM_UI["summary/summary.ts (Weekly and Monthly Digest Generator)"]
+        POP_UI["popup/popup.tsx (Action Popup Coordinator)"]
+        ANA_SPA["analytics/analytics.tsx (7-Tab Statistical Analytics SPA)"]
+        INT_SPA["interleaved/interleaved.tsx (Interleaved & Blind Mode Queue)"]
+        STUDY_PLAN["studyplan/studyplan.tsx (Exam Mode Redistribution Controller)"]
+        POMO_UI["pomodoro/pomodoro.tsx (SVG Timer & Reflection Journal)"]
+        HEATMAP_UI["heatmap/heatmap.tsx (Contribution Grid & Streaks)"]
+        FORECAST_UI["forecast/forecast.tsx (30-Day Upcoming Workload Chart)"]
+        HIST_UI["history/history.tsx (Historical Review Logs Viewer)"]
+        SUMM_UI["summary/summary.tsx (Weekly & Monthly Digest Generator)"]
     end
 
     subgraph HighlighterModule["features/highlighter/ (Text Annotations)"]
-        HL_CORE["highlighter.ts (Selection Tooltip and CSS Highlights)"]
-        HL_MGR["manager/highlights.ts (Saved Annotations Table and Search)"]
-        HL_OPT["options/highlightOptions.ts (Palettes and Symbol Config)"]
+        HL_CORE["highlighter.tsx (HighlighterTooltipView & CSS Highlights)"]
+        HL_MGR["manager/highlights.tsx (Saved Annotations Table & Search)"]
+        HL_OPT["options/highlightOptions.tsx (Palettes & Symbol Config)"]
     end
 
     subgraph CommonServices["features/common/ (Shared Services & Hubs)"]
-        ACTION_SVC["services/actionService.ts (Universal 24-Command Dispatcher)"]
-        BACKUP_MGR["data/backupManager.ts (Streaming Gzip NDJSON Engine)"]
-        DATA_DASH["data/data.ts (Filterable Problem Database Table)"]
-        SETTINGS_PAGE["settings/settings.ts (Data, Anki, and Extension Settings)"]
-        HELP_PAGE["help/help.ts (Help Center SPA and Privacy Policy)"]
-        WEBSITES_PAGE["websites/websites.ts (Platform Domain Whitelist Manager)"]
-        WELCOME_PAGE["welcome/welcome.ts (Onboarding Walkthrough Flow)"]
+        ACTION_SVC["services/actionService.ts (Universal Command Dispatcher)"]
+        BACKUP_MGR["data/backupManager.ts (Streaming Gzip NDJSON v3 Engine)"]
+        DATA_DASH["data/data.tsx (Filterable Problem Database Table)"]
+        SETTINGS_PAGE["settings/settings.tsx (Data, Anki & Extension Settings)"]
+        HELP_PAGE["help/help.tsx (Help Center SPA & Privacy Policy)"]
+        TAGS_PAGE["tags/tags.tsx (TagRegistry UUID Manager)"]
+        WEBSITES_PAGE["websites/websites.tsx (Platform Domain Whitelist Manager)"]
+        WELCOME_PAGE["welcome/welcome.tsx (Onboarding Walkthrough Flow)"]
+        ERR_BOUND["ui/components/ErrorBoundary.tsx (Preact Crash Isolation)"]
+        USE_STORE["ui/hooks/useStorage.ts (Serialized Reactive Storage Hook)"]
     end
 
     %% Dependencies
@@ -158,10 +173,16 @@ flowchart TD
     SCHED --> CONSTANTS
     FSRS_CFG --> OPT_WASM
     FSRS_CFG --> OPT_FAST
+    FSRS_CFG --> ELIG
+    INT_SPA --> INTERLEAVE
     
     CS_MOD --> TR_UI
     CS_MOD --> HL_CORE
+    CS_MOD --> OCC_CTRL
     CS_MOD --> NOTIF_MOD
+    OCC_CTRL --> OCC_BOX
+    OCC_CTRL --> ERR_BOUND
+    TR_UI --> ERR_BOUND
     
     BG_MOD --> ACTION_SVC
     POP_UI --> ACTION_SVC

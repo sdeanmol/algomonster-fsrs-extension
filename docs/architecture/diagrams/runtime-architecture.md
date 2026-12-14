@@ -19,13 +19,15 @@ flowchart TB
     subgraph ContentScriptContext["Isolated World: Content Script Context"]
         ORCH["AlgoRecallOrchestrator"]
         MUT_OBS["MutationObserver (SPA Watcher)"]
-        TRACKER_WIDGET["Tracker DOM Element (algo-fsrs-tracker)"]
-        HIGH_TOOLTIP["Highlighter Tooltip (algo-highlight-tooltip)"]
+        TRACKER_WIDGET["TrackerApp (#algo-tracker-host + ErrorBoundary)"]
+        HIGH_TOOLTIP["HighlighterTooltipView (#algo-highlight-tooltip)"]
+        OCC_SHADOW["OcclusionBox (#algo-occlusion-host Open Shadow DOM)"]
         CSS_HIGHLIGHTS["CSS.highlights Registry"]
         
         ORCH --> MUT_OBS
         ORCH --> TRACKER_WIDGET
         ORCH --> HIGH_TOOLTIP
+        ORCH --> OCC_SHADOW
         HIGH_TOOLTIP --> CSS_HIGHLIGHTS
     end
 
@@ -41,13 +43,13 @@ flowchart TB
         POMO_TICK --> CHROME_BADGE
     end
 
-    subgraph UIContext["Dedicated Extension Context"]
-        POPUP_VIEW["Popup Window (popup.html)"]
-        FULL_VIEWS["Standalone Tabs (analytics, studyplan, pomodoro, data)"]
-        DOM_CACHE["Cached DOM Elements Block"]
+    subgraph UIContext["Dedicated Extension Context (Preact 11 + ErrorBoundary)"]
+        POPUP_VIEW["PopupApp (popup.html)"]
+        FULL_VIEWS["Standalone SPAs (analytics, interleaved, studyplan, pomodoro, data)"]
+        USE_STORAGE["useStorage Hook (Serialized Local Sync)"]
         ACTION_DISPATCH["ActionService.executeAction()"]
         
-        POPUP_VIEW --> DOM_CACHE
+        POPUP_VIEW --> USE_STORAGE
         FULL_VIEWS --> ACTION_DISPATCH
     end
 
@@ -88,8 +90,9 @@ sequenceDiagram
 
     User->>UI: Clicks Rating Button or Presses Hotkey (1: Again, 2: Hard, 3: Good, 4: Easy)
     activate UI
+    UI->>UI: Captures optional preConfidence (1-3) & lapseReason
     UI->>UI: Triggers UI debounce guard (RATING_UI_DEBOUNCE_MS: 400ms)
-    UI->>Sched: reviewCard(card, rating, customWeights, now, duration)
+    UI->>Sched: reviewCard(card, rating, customWeights, now, duration, metadata)
     deactivate UI
     
     activate Sched

@@ -1,6 +1,6 @@
 # AlgoRecall: Coding Interview Spaced Repetition Extension
 
-> **AlgoRecall** is a free, local-first browser extension (Manifest V3) designed for coding interview spaced repetition and text highlighting. Built with **Preact 11**, **TypeScript 5**, and Webpack 5, it is powered by the **Free Spaced Repetition Scheduler (FSRS-4.5)** algorithm and WebAssembly (WASM) parameter optimization. It seamlessly tracks problem reviews on LeetCode, AlgoMonster, Codeforces, and other major platforms. Available for **Google Chrome**, **Mozilla Firefox**, and **Apple Safari** (macOS & iOS/iPadOS).
+> **AlgoRecall** is a free, local-first browser extension (Manifest V3) designed for coding interview spaced repetition and text highlighting. Built with **Preact 11**, **TypeScript 6**, and Webpack 5, it is powered by the **Free Spaced Repetition Scheduler (FSRS-6)** algorithm and WebAssembly (WASM) parameter optimization. It seamlessly tracks problem reviews on LeetCode, AlgoMonster, Codeforces, and other major platforms. Available for **Google Chrome**, **Mozilla Firefox**, and **Apple Safari** (macOS & iOS/iPadOS).
 
 ---
 
@@ -25,18 +25,19 @@ docs/
 ## 📑 Detailed Documentation Navigation
 
 ### 1. Architecture & System Design
-* 📘 [Architecture Overview](./docs/architecture/overview.md) — Multi-tier MV3 cross-browser architecture, 16 Preact single-page applications, service worker lifecycle, and runtime messaging.
+* 📘 [Architecture Overview](./docs/architecture/overview.md) — Multi-tier MV3 cross-browser architecture, 18 Preact single-page applications, service worker lifecycle, and runtime messaging.
 * 🔄 [End-to-End Data Pipelines](./docs/architecture/data-flow.md) — Data flow connecting Preact SPAs, Chrome Storage, Background Worker, Content Scripts, and WASM runtime.
+* 🧩 [Feature Architecture Diagrams](./docs/architecture/diagrams/feature-architectures.md) — Mermaid diagrams for Occlusion Box, Confidence & Lapse Diagnostics, Backup, WASM Optimizer, Tooltip Redesign, Update/Error Isolation, and Entitlements.
 * 📦 [State Management Architecture](./docs/architecture/state-management.md) — Separation between Preact component state and persistent storage, custom `useStorage` hook, and reactive storage sync.
 
 ### 2. Feature Modules & Developer Guides
 * 🎯 [Tracker & Editor](./docs/features/tracker.md) — In-page review overlay, full-screen Markdown notes editor, Big-O complexity inputs, rapid debouncing, and preState snapshots.
 * 📊 [Dashboard & Views](./docs/features/dashboard.md) — Preact dashboard suite: Popup, Heatmap, Forecast, Pomodoro timer, Exam Countdown Mode, Summary generator, and History.
 * 📈 [Analytics Engine](./docs/features/analytics.md) — Algorithmic memory health, true retention curves, exam readiness forecast, velocity sparklines, confidence bands, and simulation sliders.
-* 🖍️ [Highlighter & Options](./docs/features/highlighter.md) — In-page text selection highlighter, CSS Custom Highlights API integration, pure underline rendering, selection preservation, and custom palette editor.
-* 🛠️ [Common Utilities & Shared Infrastructure](./docs/features/common.md) — Shared Preact component library (`Toggle`, `useStorage`, `TagChip`), streaming Gzip JSONL `BackupManager`, FNV-1a checksums, Help Center SPA with Privacy Policy, and theme sync.
+* 🖍️ [Highlighter & Options](./docs/features/highlighter.md) — In-page text selection highlighter, CSS Custom Highlights API integration, `#algo-highlight-tooltip` pill, selection preservation, and custom palette editor.
+* 🙈 [Active-Recall Occlusion Box](./docs/features/occlusion-box.md) — Draggable, 8-way resizable Shadow DOM occlusion overlay (`#algo-occlusion-host`) for active recall.
+* 🛠️ [Common Utilities & Shared Infrastructure](./docs/features/common.md) — Shared Preact component library (`Toggle`, `ErrorBoundary`, `useStorage`, `TagChip`), streaming Gzip NDJSON `BackupManager`, FNV-1a checksums, Help Center SPA with Privacy Policy, and theme sync.
 * ⚙️ [Developer & Customization Guide](./docs/features/customization.md) — Step-by-step recipes for registering new coding platforms, modifying highlighter palettes, adjusting FSRS parameters, and editing CSS variables.
-* 📋 [Feature Enhancements Requirements](./docs/features/requirements.md) — Comprehensive feature backlog, requirements matrix (P0–P3), and open design questions.
 
 ### 3. FSRS Scheduler & WASM Engine
 * 🧮 [FSRS Algorithm & Math](./docs/scheduler-wasm/fsrs-algorithm.md) — Mathematical foundations of FSRS-4.5, initial stability/difficulty formulas, retrievability decay, and state transitions.
@@ -54,6 +55,10 @@ docs/
 * 🔬 [Unit & Component Test Suites](./docs/testing/unit-tests.md) — Comprehensive breakdown of 89 unit/component test modules covering FSRS, `dataUtils`, Preact components, and `backupManager`.
 * 🎭 [E2E & Integration Tests](./docs/testing/e2e-integration.md) — Multi-browser Playwright test suite (`test:chrome`, `test:firefox`, `test:safari`) and integration test scenarios.
 
+### 6. Product & Monetization Strategy
+* 💰 [Monetization & Paywall Strategy](./docs/revenue/monetization-and-paywall-strategy.md) — Balanced Free vs. Pro tiering, net-new monetizable features, Apple HIG / MD3 restraint paywall UX, and `EntitlementService` architecture.
+* 📈 [Revenue Projections](./docs/revenue/revenue_projections.md) — 3-year adoption funnel, ARPU, and unit economics model.
+
 ---
 
 ## 🧩 High-Level System Architecture Diagram
@@ -62,26 +67,28 @@ docs/
 graph TD
     subgraph Browser_Context ["Host Webpage Context"]
         CS["Content Script: AlgoRecallOrchestrator"]
-        HL["Highlighter Manager & CSS Highlights API"]
-        TR["Tracker Widget UI (Preact Overlay)"]
+        HL["HighlighterTooltipView & CSS Highlights API"]
+        TR["TrackerApp Widget (#algo-tracker-host + ErrorBoundary)"]
+        OCC["OcclusionBox (#algo-occlusion-host Shadow DOM)"]
     end
 
     subgraph Background_Service ["Background Layer (Chrome/Firefox/Safari)"]
-        BG["AlgoRecallBackground SW"]
+        BG["AlgoRecallBackground SW (Migrations & Update Deferral)"]
         AL["Chrome Alarms Manager"]
         NOTIF["OS Notifications (Chrome & Firefox)"]
         BADGE["Toolbar Due Badge & Pomodoro Ticker"]
     end
 
     subgraph Storage_WASM ["Storage & Scheduling Engine"]
-        ST[("chrome.storage.local (Single Source of Truth)")]
-        FSRS["ts-fsrs Scheduler (FSRS-4.5)"]
+        ST[("chrome.storage.local (schemaVersion: 1)")]
+        FSRS["ts-fsrs Scheduler (FSRS-6)"]
         OPT["WASM / Fast Optimizer Engine"]
     end
 
-    subgraph Preact_Applications ["Preact 11 Declarative SPAs (#root)"]
+    subgraph Preact_Applications ["Preact 11 Declarative SPAs (#root + ErrorBoundary)"]
         POP["Popup SPA (PopupApp)"]
         ANA["Analytics SPA (AnalyticsApp)"]
+        INT["Interleaved Queue SPA (InterleavedQueueApp)"]
         DATA["Data Manager SPA (DataApp)"]
         ED["Fullscreen Editor SPA (EditorApp)"]
         CONF["FSRS Config SPA (FSRSConfigApp)"]
@@ -92,7 +99,9 @@ graph TD
     CS -->|Runtime Messaging| BG
     CS --> HL
     CS --> TR
+    CS --> OCC
     TR -->|Calculates Review| FSRS
+    INT -->|Interleaves & Reviews| FSRS
     OPT -->|Train Weights| ST
     BG -->|Alarms Trigger| NOTIF
     BG --> BADGE

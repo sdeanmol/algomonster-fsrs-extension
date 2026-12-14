@@ -22,15 +22,19 @@ flowchart TD
         BROWSER_CFG["common/browserConfig.ts (Build Target Flags)"]
         CARD_UTILS["common/utils/cardUtils.ts (ID generation, URL cleaning)"]
         UI_UTILS["common/utils/uiUtils.ts (DOM helpers & error catches)"]
-        MARKDOWN["common/markdown.ts (DOMPurify Sanitized Renderer)"]
+        MARKDOWN["common/markdown.ts (DOMPurify + KaTeX Renderer)"]
+        ERR_BOUND["common/ui/components/ErrorBoundary.tsx"]
+        USE_STORAGE["common/ui/hooks/useStorage.ts"]
     end
 
     subgraph Layer2["Layer 2: Core Domain Engines"]
         SCHED_BASE["tracker/scheduler/scheduler.ts (AbstractScheduler Base)"]
-        FSRS_SCHED["tracker/scheduler/fsrsScheduler.ts (FSRS Engine & ts-fsrs)"]
+        FSRS_SCHED["tracker/scheduler/fsrsScheduler.ts (FSRS-6 Engine & ts-fsrs)"]
+        FSRS_ELIG["tracker/scheduler/fsrsEligibility.ts (Log Eligibility)"]
+        Q_INTERLEAVE["tracker/scheduler/queueInterleaver.ts (Topic Interleaving)"]
         OPT_WASM["tracker/scheduler/fsrsOptimizer.ts (WASI WebAssembly Binding)"]
-        OPT_FAST["tracker/scheduler/fsrsOptimizerFast.ts (JS SGD Fallback)"]
-        BACKUP_MGR["common/data/backupManager.ts (Streaming NDJSON Engine)"]
+        OPT_FAST["tracker/scheduler/fsrsOptimizerFast.ts (TS SGD Fallback)"]
+        BACKUP_MGR["common/data/backupManager.ts (Streaming NDJSON v3 Engine)"]
         DATA_UTILS["dashboard/analytics/utils/dataUtils.ts (Analytics Statistical Aggregator)"]
     end
 
@@ -46,18 +50,21 @@ flowchart TD
         SUMM_GEN["dashboard/summary/summaryGenerator.ts"]
     end
 
-    subgraph Layer4["Layer 4: UI View Controllers"]
-        TRACKER_UI["tracker/tracker.ts (In-Page Overlay)"]
-        EDITOR_UI["tracker/editor/editor.ts (Fullscreen Card Editor)"]
-        CONFIG_UI["tracker/config/fsrsConfig.ts (FSRS Parameter Tuner)"]
-        HL_CORE["highlighter/highlighter.ts (Selection Manager)"]
-        HL_MGR_PAGE["highlighter/manager/highlights.ts"]
-        HL_OPT_PAGE["highlighter/options/highlightOptions.ts"]
-        POPUP_CTRL["dashboard/popup/popup.ts (Popup Coordinator)"]
-        ANA_SPA["dashboard/analytics/analytics.ts (Analytics Master)"]
-        STUDYPLAN_CTRL["dashboard/studyplan/studyplan.ts (Exam Mode)"]
-        POMO_CTRL["dashboard/pomodoro/pomodoro.ts (Pomodoro UI)"]
-        DATA_DASH["common/data/data.ts (Database Table)"]
+    subgraph Layer4["Layer 4: UI View Controllers (Preact 11 TSX)"]
+        TRACKER_UI["tracker/tracker.tsx (In-Page Overlay)"]
+        EDITOR_UI["tracker/editor/editor.tsx (Fullscreen Card Editor)"]
+        CONFIG_UI["tracker/config/fsrsConfig.tsx (FSRS Parameter Tuner)"]
+        HL_CORE["highlighter/highlighter.tsx (HighlighterTooltipView & CSS Highlights)"]
+        HL_MGR_PAGE["highlighter/manager/highlights.tsx"]
+        HL_OPT_PAGE["highlighter/options/highlightOptions.tsx"]
+        OCC_CTRL["occlusion/occlusionController.ts (Shadow DOM Host)"]
+        OCC_BOX["occlusion/OcclusionBox.tsx (Active-Recall Overlay)"]
+        POPUP_CTRL["dashboard/popup/popup.tsx (Popup Coordinator)"]
+        ANA_SPA["dashboard/analytics/analytics.tsx (Analytics Master)"]
+        INT_SPA["dashboard/interleaved/interleaved.tsx (Interleaved Queue)"]
+        STUDYPLAN_CTRL["dashboard/studyplan/studyplan.tsx (Exam Mode)"]
+        POMO_CTRL["dashboard/pomodoro/pomodoro.tsx (Pomodoro UI)"]
+        DATA_DASH["common/data/data.tsx (Database Table)"]
     end
 
     subgraph Layer5["Layer 5: Runtime Entry Points"]
@@ -101,11 +108,22 @@ flowchart TD
     TRACKER_UI --> CARD_UTILS
     TRACKER_UI --> TAG_INPUT
     TRACKER_UI --> MARKDOWN
+    TRACKER_UI --> ERR_BOUND
+
+    CONFIG_UI --> OPT_WASM
+    CONFIG_UI --> OPT_FAST
+    CONFIG_UI --> FSRS_ELIG
+    INT_SPA --> Q_INTERLEAVE
+    INT_SPA --> FSRS_SCHED
+
+    OCC_CTRL --> OCC_BOX
+    OCC_CTRL --> ERR_BOUND
 
     HL_CORE --> DOMAIN_TS
     HL_CORE --> CONSTANTS
 
     POPUP_CTRL --> ACTION_SVC
+    POPUP_CTRL --> ERR_BOUND
     POPUP_CTRL --> POP_STATS
     POPUP_CTRL --> POP_HEATMAP
     POPUP_CTRL --> POP_NOTIF
@@ -128,4 +146,5 @@ flowchart TD
     CS_ENTRY --> DOMAIN_TS
     CS_ENTRY --> TRACKER_UI
     CS_ENTRY --> HL_CORE
+    CS_ENTRY --> OCC_CTRL
 ```

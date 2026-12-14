@@ -38,8 +38,8 @@ docs/
 │   ├── backup-restore.md                       # Streaming Gzip NDJSON Backup & Checksums
 │   ├── anki-integration.md                     # Bi-Directional Anki Deck Interchange
 │   ├── dashboard.md                            # Dashboard Views & Popup Architecture
-│   ├── common.md                               # Shared Utilities, Help SPA & Settings
-│   └── requirements.md                         # Feature Backlog & Requirements Matrix
+│   ├── occlusion-box.md                        # Active-Recall Occlusion Box (Shadow DOM)
+│   └── common.md                               # Shared Utilities, Help SPA & Settings
 │
 ├── data/                                       # Data Models & Storage Subsystem
 │   ├── data-models.md                          # Domain Entities & TypeScript Interfaces
@@ -53,10 +53,10 @@ docs/
 │   ├── testing.md                              # Jest Unit, Integration & Playwright E2E Tests
 │   └── deployment.md                           # Packaging & Multi-Store Release Process
 │
-├── engineering/                                # Architecture & Quality Review
-│   ├── technical-debt.md                       # Technical Debt Findings (P0-P3) & Evidence
-│   ├── performance.md                          # Bundle Size, WASM Benchmarks & Profiling
-│   └── security-review.md                      # Manifest V3 CSP, DOMPurify & Permissions
+├── revenue/                                    # Monetization & Paywall Strategy
+│   ├── monetization-and-paywall-strategy.md    # Balanced Freemium & Pro Entitlement Strategy
+│   ├── monetization_strategy.md                # Legacy Monetization Exploration
+│   └── revenue_projections.md                  # Financial & Adoption Projections
 │
 └── reference/                                  # Reference & Appendices
     ├── glossary.md                             # Domain Glossary (FSRS, MV3, WASI, etc.)
@@ -84,6 +84,7 @@ docs/
 * 🔗 [Module Dependency Diagram](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/module-dependencies.md) — Detailed cross-module dependency visualization.
 * 🔁 [Data Flow Diagrams](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/data-flow.md) — Storage architecture and state propagation flows.
 * 🔔 [Notification Flow Diagram](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/notification-flow.md) — Background alarm scheduling, quiet hours evaluation, and desktop push routing.
+* 🧩 [Feature Architecture Diagrams](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/feature-architectures.md) — Diagrams for Occlusion Box, Confidence/Lapse Diagnostics, Backup, WASM Optimizer, Tooltip Redesign, Update/Error Isolation, and Entitlements.
 
 ### 3. Feature Deep Dives
 * 📋 [Feature Inventory & Matrix](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/README.md) — Comprehensive inventory of all 18+ application features with technical attributes.
@@ -97,6 +98,7 @@ docs/
 * 💾 [Backup & Restore](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/backup-restore.md) — Streaming Gzip NDJSON export/import, 32-bit FNV-1a checksums, URL deduplication, and legacy JSON migration.
 * 📦 [Anki Integration](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/anki-integration.md) — Bi-directional TSV/TXT deck export and import with header directives and tag mapping.
 * 📊 [Dashboard Views](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/dashboard.md) — Popup dashboard, full-screen contribution heatmap, 30-day review forecast, and review history.
+* 🙈 [Active-Recall Occlusion Box](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/occlusion-box.md) — Shadow DOM 2D occlusion overlay (`#algo-occlusion-host`), drag/resize bounds, and opacity peek mode.
 * 🛠️ [Common Utilities & Help Hub](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/common.md) — Centralized constants, DOMPurify markdown sanitization, whitelist management, and Help Center SPA.
 
 ### 4. Data Subsystem
@@ -111,10 +113,9 @@ docs/
 * 🧪 [Testing Architecture](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/development/testing.md) — Jest unit & integration testing, mock Chrome APIs, and Playwright E2E browser tests.
 * 🚢 [Deployment & Packaging](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/development/deployment.md) — Multi-browser builds, zip packaging, store submission guides, and isolation checks.
 
-### 6. Architecture & Technical Debt Review
-* 🔍 [Technical Debt Analysis](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/engineering/technical-debt.md) — Categorized audit of architectural debt, DOM boilerplate, unused dependencies, and risks.
-* ⚡ [Performance Analysis](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/engineering/performance.md) — Bundle size analysis, memory footprint, WASM execution benchmarks, and debounce metrics.
-* 🔒 [Security & Permissions Review](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/engineering/security-review.md) — Content Security Policy (`'wasm-unsafe-eval'`), DOMPurify sanitization, and permission justifications.
+### 6. Monetization, Updates & Error Isolation
+* 💰 [Monetization & Paywall Strategy](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/revenue/monetization-and-paywall-strategy.md) — Adoption-friendly Freemium & Pro entitlement strategy, soft-gate UX, and multi-browser billing architecture.
+* 🛡️ [Extension Updates & Error Isolation Report](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/extension-updates-and-error-isolation-report.md) — MV3 update lifecycle, storage migration, and host-page crash isolation audit.
 
 ### 7. Reference & Appendices
 * 📖 [Glossary](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/reference/glossary.md) — Definition of key terms (FSRS, Stability, Retrievability, Difficulty, MV3, NDJSON, etc.).

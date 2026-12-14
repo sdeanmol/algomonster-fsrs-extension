@@ -40,8 +40,8 @@ docs/
 │   ├── backup-restore.md                       # Streaming Gzip NDJSON Backup & Checksums
 │   ├── anki-integration.md                     # Bi-Directional Anki Deck Interchange
 │   ├── dashboard.md                            # Dashboard Views & Popup Architecture
-│   ├── common.md                               # Shared Utilities, Help SPA & Settings
-│   └── requirements.md                         # Feature Backlog & Requirements Matrix
+│   ├── occlusion-box.md                        # Active-Recall Occlusion Box (Shadow DOM)
+│   └── common.md                               # Shared Utilities, Help SPA & Settings
 │
 ├── data/                                       # Data Models & Storage Subsystem
 │   ├── data-models.md                          # Domain Entities & TypeScript Interfaces
@@ -55,10 +55,10 @@ docs/
 │   ├── testing.md                              # Jest Unit, Integration & Playwright E2E Tests
 │   └── deployment.md                           # Packaging & Multi-Store Release Process
 │
-├── engineering/                                # Architecture & Quality Review
-│   ├── technical-debt.md                       # Technical Debt Findings (P0-P3) & Evidence
-│   ├── performance.md                          # Bundle Size, WASM Benchmarks & Profiling
-│   └── security-review.md                      # Manifest V3 CSP, DOMPurify & Permissions
+├── revenue/                                    # Monetization & Paywall Strategy
+│   ├── monetization-and-paywall-strategy.md    # Balanced Freemium & Pro Entitlement Strategy
+│   ├── monetization_strategy.md                # Legacy Monetization Exploration
+│   └── revenue_projections.md                  # Financial & Adoption Projections
 │
 └── reference/                                  # Reference & Appendices
     ├── glossary.md                             # Domain Glossary (FSRS, MV3, WASI, etc.)
@@ -85,6 +85,6 @@ AlgoRecall is built on **Manifest V3** with **TypeScript** and **Webpack 5**:
 ## 🎯 Navigating the Documentation
 
 - **For New Developers**: Start with [Getting Started](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/development/getting-started.md) and [System Architecture](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/system-architecture.md).
-- **For Architects & Reviewers**: Read [Browser Extension Architecture](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/browser-extension-architecture.md), [Data Architecture](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/data-architecture.md), and [Technical Debt Review](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/engineering/technical-debt.md).
+- **For Architects & Reviewers**: Read [Browser Extension Architecture](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/browser-extension-architecture.md), [Data Architecture](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/data-architecture.md), and [Extension Updates & Error Isolation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/extension-updates-and-error-isolation-report.md).
 - **For Spaced Repetition Specialists**: Explore [Spaced Repetition Engine](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/spaced-repetition-engine.md) and [FSRS Algorithm Deep Dive](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/scheduler-wasm/fsrs-algorithm.md).
-- **For Diagrams**: Browse the [Architecture Diagrams Catalog](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/system-overview.md).
+- **For Diagrams**: Browse the [Architecture Diagrams Catalog](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/system-overview.md) and [Feature Architecture Diagrams](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/feature-architectures.md).

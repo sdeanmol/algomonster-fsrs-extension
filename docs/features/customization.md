@@ -10,12 +10,12 @@ AlgoRecall is built on Chrome Manifest V3 (MV3) using a decoupled, modular desig
 
 - **Background Service Worker** ([background/background.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/background/background.ts)): Handles background alarms, global service updates, and schedules check-in push notifications. See [Background Service Worker Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/runtime-core/background-service.md).
 - **Content Script Orchestrator** ([content/content.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/content/content.ts)): Hooks page loads, detects solved button states on LeetCode/AlgoMonster, and injects widgets. See [Content Scripts Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/runtime-core/content-scripts.md).
-- **Review Widget** ([features/tracker/tracker.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/tracker/tracker.ts)): Renders the on-page floating spaced-repetition cards, handles active review sessions, and filters tags. See [Tracker & Editor Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/tracker.md).
+- **Review Widget** ([features/tracker/tracker.tsx](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/tracker/tracker.tsx)): Renders the on-page floating spaced-repetition cards, handles active review sessions, and filters tags. See [Tracker & Editor Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/tracker.md).
 - **Scheduling Engine** ([features/tracker/scheduler/fsrsScheduler.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/tracker/scheduler/fsrsScheduler.ts)): Standard FSRS scheduler implementation. Computes next review intervals based on difficulty and stability parameters. See [FSRS Algorithm Theory](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/scheduler-wasm/fsrs-algorithm.md).
-- **Text Highlighter** ([features/highlighter/highlighter.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/highlighter/highlighter.ts)): Handles pointerup selections, inserts HTML range highlights, renders annotation inputs, and binds hover tooltips. See [Highlighter Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/highlighter.md).
-- **Popup Dashboard** ([features/dashboard/popup/popup.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/dashboard/popup/popup.ts)): Renders stats counters, daily review goals donut charts, daily streaks, quick searches, and configuration toggles.
-- **Forecast View** ([features/dashboard/forecast/forecast.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/dashboard/forecast/forecast.ts)): Houses workload bar charts and 30-day forecast calendar grids.
-- **History Map** ([features/dashboard/history/history.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/dashboard/history/history.ts)): Displays year-to-day timeline bar charts and card navigation list indices. See [Dashboard Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/dashboard.md).
+- **Text Highlighter** ([features/highlighter/highlighter.tsx](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/highlighter/highlighter.tsx)): Handles pointerup selections, inserts CSS Custom Highlight ranges, renders annotation inputs, and binds hover tooltips. See [Highlighter Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/highlighter.md).
+- **Popup Dashboard** ([features/dashboard/popup/popup.tsx](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/dashboard/popup/popup.tsx)): Renders stats counters, daily review goals donut charts, daily streaks, quick searches, and configuration toggles.
+- **Forecast View** ([features/dashboard/forecast/forecast.tsx](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/dashboard/forecast/forecast.tsx)): Houses workload bar charts and 30-day forecast calendar grids.
+- **History Map** ([features/dashboard/history/history.tsx](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/dashboard/history/history.tsx)): Displays year-to-day timeline bar charts and card navigation list indices. See [Dashboard Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/dashboard.md).
 - **Data Manager & Backup** ([features/common/data/backupManager.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/common/data/backupManager.ts)): Imports/exports Gzip-compressed JSONL backups. See [Common Utilities Documentation](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/common.md).
 
 ---
@@ -85,7 +85,7 @@ All data remains local to the user's browser, respecting the **Privacy First** d
 
 ### Recipe A: Modifying Highlighter Color Palettes
 To add or change color swatches in the text highlighter popup:
-1. Open [highlighter.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/highlighter/highlighter.ts).
+1. Open [highlighter.tsx](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/highlighter/highlighter.tsx).
 2. Locate `renderTooltipColors()`.
 3. Find the fallback palette:
    ```typescript
@@ -107,13 +107,13 @@ To customize interval weights:
 3. To alter the speed at which intervals grow or shrink:
    - Adjust `w[2]` (stability multiplier for reviews rated "Good").
    - Adjust `w[4]` (stability decay factor for reviews rated "Again").
-4. Or customize FSRS settings directly inside [fsrsConfig.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/tracker/config/fsrsConfig.ts) to configure requests via UI.
+4. Or customize FSRS settings directly inside [fsrsConfig.tsx](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/tracker/config/fsrsConfig.tsx) to configure requests via UI.
 
 ---
 
 ### Recipe C: Registering Support for New Coding Websites
 By default, AlgoRecall runs on `leetcode.com`, `algo.monster`, `codeforces.com`, etc. To add another platform:
-1. Open [manifest.json](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/manifest.json).
+1. Open [browser/chrome/manifest.json](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/browser/chrome/manifest.json) (and mirror in `browser/firefox/manifest.json` / `browser/safari/manifest.json`).
 2. Find `"content_scripts"` matches and `"host_permissions"`:
    ```json
    "matches": [
@@ -122,7 +122,7 @@ By default, AlgoRecall runs on `leetcode.com`, `algo.monster`, `codeforces.com`,
      "*://*.yournewsite.com/*"
    ]
    ```
-3. Update [content.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/content/content.ts) & [websites.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/common/websites/websites.ts) whitelisting definitions.
+3. Update [content.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/content/content.ts) & [websites.tsx](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/common/websites/websites.tsx) whitelisting definitions.
 4. Update the content DOM title scanner inside [utils.ts](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/content/utils.ts) to scan the platform's header elements and extract problem titles.
 
 ---
@@ -148,4 +148,4 @@ The entire dashboard uses a shared tokens design system.
 * 🎯 [Tracker Feature](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/tracker.md)
 * 🖍️ [Highlighter Feature](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/highlighter.md)
 * 📖 [FSRS Rating Guide](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/scheduler-wasm/rating-guide.md)
-* 📋 [Feature Enhancements Requirements](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/requirements.md)
+* 🧩 [Feature Architecture Diagrams](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/feature-architectures.md)

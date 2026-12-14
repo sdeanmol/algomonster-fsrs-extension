@@ -132,8 +132,8 @@ The extension registers 24 commands conforming to Chromium's hard limit of at mo
   * Navigation: `open-analytics`, `open-pomodoro`, `open-forecast`, `open-history`, `open-heatmap`, `open-summary`, `open-highlights`, `open-highlight-options`, `open-data`, `open-fsrs-settings`, `open-websites`, `open-help`, `open-welcome`, `view-all-cards`, `view-retention-cards`.
   * Data & Reviews: `export-anki`, `export-backup`, `open-rate-extension`.
 
-* **Authoritative Patch Audit**:
-  The complete 53-item user functionality audit, classification, and shortcut mapping is maintained in [`docs/keyboard-shortcuts-audit.patch`](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/keyboard-shortcuts-audit.patch).
+* **Command & Shortcut Registry**:
+  All extension commands and keyboard shortcuts are declared in [`browser/chrome/manifest.json`](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/browser/chrome/manifest.json) (and mirrored in Firefox/Safari manifests) and dispatched by [`ActionService`](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/features/common/services/actionService.ts).
 
 * **Cross-Browser Store Review Routing (`rateExtension()`)**:
   Build-time injection via `BROWSER_CONFIG.reviewUrl` automatically directs users to their platform's specific store:
@@ -212,4 +212,4 @@ All standalone dashboard views (`data.html`, `help.html`, `websites.html`, `anal
 * 📈 [Analytics Engine](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/analytics.md)
 * ⚙️ [Background Service Worker](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/runtime-core/background-service.md)
 * 🎯 [Tracker & Editor](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/features/tracker.md)
-* ⌨️ [Keyboard Shortcuts Audit Patch](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/keyboard-shortcuts-audit.patch)
+* 🧩 [Feature Architecture Diagrams](file:///Users/anmolrastogi/Documents/GitHub/algomonster-fsrs-extension/docs/architecture/diagrams/feature-architectures.md)

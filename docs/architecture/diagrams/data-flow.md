@@ -14,8 +14,10 @@ erDiagram
     STORAGE_LOCAL ||--o{ HIGHLIGHT_MARK : contains
     STORAGE_LOCAL ||--o{ BOOKMARK : contains
     STORAGE_LOCAL ||--|| USER_SETTINGS : persists
+    STORAGE_LOCAL ||--|| OCCLUSION_SETTINGS : persists
     STORAGE_LOCAL ||--|| POMODORO_STATE : persists
     STORAGE_LOCAL ||--o{ ACTIVITY_RECORD : logs
+    STORAGE_LOCAL ||--o{ TAG_ENTRY : registers
 
     CARD ||--|{ REVIEW_LOG : has
     REVIEW_LOG ||--o| PRE_STATE_SNAPSHOT : embeds
@@ -41,10 +43,13 @@ erDiagram
     }
 
     REVIEW_LOG {
-        int rating "Recall Rating"
+        int rating "Recall Rating (1-4)"
         int date "Review Epoch Timestamp"
         int duration "Elapsed Active Solving Time"
         int state "FSRS State at Review"
+        int preConfidence "Pre-Reveal Confidence (1-3)"
+        string lapseReason "Diagnostic Lapse Category"
+        string lapseNote "Optional Lapse Reflection Note"
     }
 
     PRE_STATE_SNAPSHOT {
@@ -86,6 +91,21 @@ erDiagram
         int longestStreak "All-Time Best Study Streak"
     }
 
+    OCCLUSION_SETTINGS {
+        boolean enabled "Overlay Visibility Flag"
+        string color "Fill Color Hex"
+        float opacity "Opacity (0.15-1.0)"
+        int x "Horizontal Position"
+        int y "Vertical Position"
+        int width "Box Width in px"
+        int height "Box Height in px"
+    }
+
+    TAG_ENTRY {
+        string id PK "Tag UUID"
+        string name "Canonical Tag Name"
+    }
+
     ACTIVITY_RECORD {
         string dateKey PK "ISO Date String"
         int reviewCount "Number of Reviews Completed on Date"
@@ -100,30 +120,32 @@ This diagram visualizes state ownership, propagation mechanisms, and how distrib
 
 ```mermaid
 flowchart TB
-    subgraph PersistentStore["Central State Store (chrome.storage.local)"]
+    subgraph PersistentStore["Central State Store (chrome.storage.local, schemaVersion: 1)"]
         FSRS_CARDS["fsrsCards (Card Array)"]
         FSRS_ACT["fsrsActivity (Date Map)"]
-        SETTINGS["userSettings and notificationSettings"]
+        SETTINGS["userSettings, extensionSettings, notificationSettings"]
+        OCC_ST["occlusionSettings (Overlay Geometry & Opacity)"]
         POMO_ST["pomodoroState (Timer State)"]
         MARKS_ST["marks (Highlight Marks)"]
     end
 
     subgraph ContentScriptState["Content Script Isolated World (content.ts)"]
         CS_LOCAL_STATE["AlgoRecallState (In-Memory Global)"]
-        TRACKER_UI_STATE["Active Tab Selection and Debounce Flag"]
+        TRACKER_UI_STATE["TrackerApp State (Pre-Confidence, Lapse Reason, Debounce)"]
         HL_ACTIVE_RANGES["activeMarkRanges (Live DOM Ranges)"]
+        OCC_SHADOW_STATE["OcclusionBox Shadow DOM State"]
     end
 
     subgraph BackgroundState["Background Service Worker (background.ts)"]
         SW_GUARD["isCheckingDueCards (Re-entrancy Lock)"]
-        POMO_TICKER["pomodoroIntervalId (Active Interval)"]
+        POMO_TICKER["pomodoroIntervalId & pendingExtensionUpdate"]
         CACHE_BADGE["Cached Badge and Title State"]
     end
 
-    subgraph UIState["Extension View Tabs (Popup, Analytics, Data, StudyPlan)"]
-        POP_DOM_CACHE["PopupDOM Cache Object"]
+    subgraph UIState["Extension View Tabs (Preact 11 SPAs + useStorage)"]
+        POP_UI_STATE["PopupApp Preact State"]
         DATA_FILTERS["searchQuery, selectedTag, sortBy"]
-        ANA_CACHE["DataUtils In-Memory Aggregations"]
+        ANA_CACHE["DataUtils Aggregations (Calibration, Lapse Breakdown)"]
         EXAM_PREVIEW["StudyPlan Projected Workload Array"]
         POMO_CTRL_ACT["Pomodoro UI Controls"]
     end
@@ -132,13 +154,15 @@ flowchart TB
     TRACKER_UI_STATE -->|reviewCard to storage.set| FSRS_CARDS
     TRACKER_UI_STATE -->|increment daily count| FSRS_ACT
     HL_ACTIVE_RANGES -->|saveHighlight to set| MARKS_ST
+    OCC_SHADOW_STATE -->|commitRect / toggle to set| OCC_ST
     POMO_CTRL_ACT -->|handlePomodoroAction to set| POMO_ST
-    POP_DOM_CACHE -->|toggleTheme to set| SETTINGS
+    POP_UI_STATE -->|toggleTheme to set| SETTINGS
 
     %% Storage Reactivity (Readers / Observers)
     FSRS_CARDS -.->|chrome.storage.onChanged| CS_LOCAL_STATE
     SETTINGS -.->|chrome.storage.onChanged| SW_GUARD
-    POMO_ST -.->|chrome.storage.onChanged| POP_DOM_CACHE
+    OCC_ST -.->|chrome.storage.onChanged| OCC_SHADOW_STATE
+    POMO_ST -.->|chrome.storage.onChanged| POP_UI_STATE
     FSRS_CARDS -.->|chrome.storage.onChanged| ANA_CACHE
 
     %% Reactive Actions
