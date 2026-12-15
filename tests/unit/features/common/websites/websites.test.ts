@@ -121,7 +121,9 @@ describe('WhitelistedWebsitesManager & WebsitesApp', () => {
     });
 
     it('handles adding new website with www. prefix', () => {
-        manager.handleAddWebsite('www.mycustomsite.com');
+        act(() => {
+            manager.handleAddWebsite('www.mycustomsite.com');
+        });
 
         expect(chrome.permissions.request).toHaveBeenCalledWith(
             { origins: ['*://*.mycustomsite.com/*'] },
@@ -139,6 +141,9 @@ describe('WhitelistedWebsitesManager & WebsitesApp', () => {
                 css: ["features/highlighter/style.css"]
             })
         ], expect.any(Function));
+        expect(document.getElementById('status-toast')?.textContent).toBe(
+            'Added mycustomsite.com! Please refresh any open mycustomsite.com tabs to start using AlgoRecall.'
+        );
     });
 
     it('handles adding new website when permission is declined', () => {
@@ -159,6 +164,23 @@ describe('WhitelistedWebsitesManager & WebsitesApp', () => {
             manager.handleAddWebsite('http://');
         });
         expect(document.getElementById('status-toast')?.textContent).toBe("Please enter a valid URL or domain.");
+    });
+
+    it('calls chrome.permissions.request synchronously before async storage.local.get to preserve user gesture', () => {
+        const callOrder: string[] = [];
+        jest.spyOn(chrome.storage.local, 'get').mockImplementation((keys: any, callback: any) => {
+            callOrder.push('storage.get');
+            callback({ whitelistedWebsites: [] });
+        });
+        (chrome.permissions.request as jest.Mock).mockImplementation((opts: any, cb: any) => {
+            callOrder.push('permissions.request');
+            cb(true);
+        });
+
+        manager.handleAddWebsite('gesturetest.com');
+
+        expect(callOrder[0]).toBe('permissions.request');
+        expect(callOrder).toContain('storage.get');
     });
 
     it('shows toast for duplicate domain', () => {

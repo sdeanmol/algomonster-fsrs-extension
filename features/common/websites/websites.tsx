@@ -102,6 +102,8 @@ export function WhitelistedSitesList({
 export class WhitelistedWebsitesManager {
     /** Factory default website records */
     defaultSitesList: WhitelistedSite[];
+    /** Cached list of whitelisted sites for synchronous duplicate checks */
+    private sitesCache: WhitelistedSite[] | null = null;
     /** State update callback */
     onUpdate?: (sites: WhitelistedSite[]) => void;
 
@@ -121,14 +123,15 @@ export class WhitelistedWebsitesManager {
                     UIUtils.checkStorageError('WhitelistedWebsites', 'Error saving default websites to storage');
                 });
             }
+            this.sitesCache = sites;
             if (this.onUpdate) this.onUpdate(sites);
             if (callback) callback(sites);
         });
     }
 
     /**
-     * Validates domain input strings, requests host permission rules,
-     * and dynamically registers associated content script matches.
+     * Validates domain input strings, requests host permission rules synchronously
+     * within the user gesture, and dynamically registers associated content script matches.
      */
     handleAddWebsite(domainInput: string = '', callback?: (success: boolean) => void): void {
         let value = domainInput.trim().toLowerCase();
@@ -150,69 +153,82 @@ export class WhitelistedWebsitesManager {
                 return;
             }
 
-            chrome.storage.local.get(['whitelistedWebsites'], (result: { whitelistedWebsites?: WhitelistedSite[] }) => {
-                if (UIUtils.checkStorageError('WhitelistedWebsites', 'Storage error fetching whitelistedWebsites')) {
-                    UIUtils.showToast('Error checking website status.');
-                    callback?.(false);
-                    return;
-                }
-                const sites: WhitelistedSite[] = result.whitelistedWebsites || [...this.defaultSitesList.map((s) => ({ ...s }))];
-                if (sites.some((s) => s.domain === hostname)) {
-                    UIUtils.showToast('Website is already whitelisted.');
-                    callback?.(false);
-                    return;
-                }
+            if (this.sitesCache?.some((s) => s.domain === hostname)) {
+                UIUtils.showToast('Website is already whitelisted.');
+                callback?.(false);
+                return;
+            }
 
-                const originPattern = `*://*.${hostname}/*`;
-                UIUtils.showToast(`Requesting permission to run on ${hostname}...`);
+            const originPattern = `*://*.${hostname}/*`;
+            UIUtils.showToast(`Requesting permission to run on ${hostname}...`);
 
-                chrome.permissions.request(
-                    {
-                        origins: [originPattern]
-                    },
-                    (granted: boolean) => {
-                        if (UIUtils.checkStorageError('WhitelistedWebsites', 'Permission request error', { hostname })) {
-                            UIUtils.showToast('Error requesting domain permission.');
+            // Must be called synchronously inside the user-gesture handler (before any async storage calls)
+            chrome.permissions.request(
+                {
+                    origins: [originPattern]
+                },
+                (granted: boolean) => {
+                    if (UIUtils.checkStorageError('WhitelistedWebsites', 'Permission request error', { hostname })) {
+                        UIUtils.showToast('Error requesting domain permission.');
+                        callback?.(false);
+                        return;
+                    }
+                    if (!granted) {
+                        UIUtils.showToast('Permission request was declined.');
+                        callback?.(false);
+                        return;
+                    }
+
+                    chrome.storage.local.get(['whitelistedWebsites'], (result: { whitelistedWebsites?: WhitelistedSite[] }) => {
+                        if (UIUtils.checkStorageError('WhitelistedWebsites', 'Storage error fetching whitelistedWebsites')) {
+                            UIUtils.showToast('Error checking website status.');
                             callback?.(false);
                             return;
                         }
-                        if (granted) {
-                            chrome.scripting.registerContentScripts(
-                                [
-                                    {
-                                        id: `site-${hostname.replace(/[^a-z0-9]/g, '-')}`,
-                                        matches: [originPattern],
-                                        js: [
-                                            'features/common/marked.min.js',
-                                            'dist/fsrsScheduler.bundle.js',
-                                            'content/content.js'
-                                        ],
-                                        css: ['features/highlighter/style.css'],
-                                        runAt: 'document_idle',
-                                        allFrames: true
-                                    }
-                                ],
-                                () => {
-                                    UIUtils.checkStorageError('WhitelistedWebsites', 'Script registration error', { hostname });
-                                    sites.push({ domain: hostname, isDefault: false });
-                                    chrome.storage.local.set({ whitelistedWebsites: sites }, () => {
-                                        if (UIUtils.checkStorageError('WhitelistedWebsites', 'Storage set error after script registration', { hostname })) {
-                                            callback?.(false);
-                                            return;
-                                        }
-                                        if (this.onUpdate) this.onUpdate(sites);
-                                        UIUtils.showToast(`Authorized & Whitelisted: ${hostname}`);
-                                        callback?.(true);
-                                    });
-                                }
-                            );
-                        } else {
-                            UIUtils.showToast('Permission request was declined.');
+                        const sites: WhitelistedSite[] = result.whitelistedWebsites || [...this.defaultSitesList.map((s) => ({ ...s }))];
+                        if (sites.some((s) => s.domain === hostname)) {
+                            this.sitesCache = sites;
+                            UIUtils.showToast('Website is already whitelisted.');
                             callback?.(false);
+                            return;
                         }
-                    }
-                );
-            });
+
+                        chrome.scripting.registerContentScripts(
+                            [
+                                {
+                                    id: `site-${hostname.replace(/[^a-z0-9]/g, '-')}`,
+                                    matches: [originPattern],
+                                    js: [
+                                        'features/common/marked.min.js',
+                                        'dist/fsrsScheduler.bundle.js',
+                                        'content/content.js'
+                                    ],
+                                    css: ['features/highlighter/style.css'],
+                                    runAt: 'document_idle',
+                                    allFrames: true
+                                }
+                            ],
+                            () => {
+                                UIUtils.checkStorageError('WhitelistedWebsites', 'Script registration error', { hostname });
+                                sites.push({ domain: hostname, isDefault: false });
+                                chrome.storage.local.set({ whitelistedWebsites: sites }, () => {
+                                    if (UIUtils.checkStorageError('WhitelistedWebsites', 'Storage set error after script registration', { hostname })) {
+                                        callback?.(false);
+                                        return;
+                                    }
+                                    this.sitesCache = sites;
+                                    if (this.onUpdate) this.onUpdate(sites);
+                                    UIUtils.showToast(
+                                        `Added ${hostname}! Please refresh any open ${hostname} tabs to start using AlgoRecall.`,
+                                        4000
+                                    );
+                                    callback?.(true);
+                                });
+                            }
+                        );
+                    });
+                }
+            );
         } catch (err) {
             UIUtils.catchError('WhitelistedWebsites', 'Failed to parse domain input', err, { value });
             UIUtils.showToast('Please enter a valid URL or domain.');
@@ -234,6 +250,7 @@ export class WhitelistedWebsitesManager {
                 sites = sites.filter((s) => s.domain !== siteDomain);
                 chrome.storage.local.set({ whitelistedWebsites: sites }, () => {
                     if (UIUtils.checkStorageError('WhitelistedWebsites', 'Storage set error during website delete', { siteDomain })) return;
+                    this.sitesCache = sites;
                     if (this.onUpdate) this.onUpdate(sites);
                     UIUtils.showToast(`Removed access for: ${siteDomain}`);
                     callback?.();
@@ -269,6 +286,7 @@ export class WhitelistedWebsitesManager {
 
             chrome.storage.local.set({ whitelistedWebsites: restoredList }, () => {
                 if (UIUtils.checkStorageError('WhitelistedWebsites', 'Storage error saving restored defaults')) return;
+                this.sitesCache = restoredList;
                 if (this.onUpdate) this.onUpdate(restoredList);
                 UIUtils.showToast('Default platforms restored!');
                 callback?.();

@@ -24,6 +24,7 @@
     "*://*.codingame.com/*"
   ],
   "optional_permissions": [
+    "*://*/*",
     "http://*/*",
     "https://*/*"
   ],
