@@ -10,6 +10,7 @@
 import { h, render, Fragment, JSX } from 'preact';
 import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 import { UIUtils } from '../utils/uiUtils';
+import { Logger } from '../logger';
 import { Toast } from '../ui/components/Toast';
 import { DEFAULT_WHITELISTED_WEBSITES } from '../constants';
 import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
@@ -263,13 +264,61 @@ export class WhitelistedWebsitesManager {
                 const originPattern = `*://*.${siteDomain}/*`;
                 const scriptId = `site-${siteDomain.replace(/[^a-z0-9]/g, '-')}`;
 
-                chrome.scripting.unregisterContentScripts({ ids: [scriptId] }, () => {
-                    UIUtils.checkStorageError('WhitelistedWebsites', 'Script unregister warning', { siteDomain });
-                    chrome.permissions.remove({ origins: [originPattern] }, () => {
-                        UIUtils.checkStorageError('WhitelistedWebsites', 'Permission remove warning', { siteDomain });
-                        performStorageDelete();
+                const removePermissionsAndDelete = () => {
+                    const removePermissions = () => {
+                        chrome.permissions.remove({ origins: [originPattern] }, () => {
+                            if (chrome.runtime?.lastError) {
+                                Logger.debug('WhitelistedWebsites', `Permission remove skipped: ${chrome.runtime.lastError.message || String(chrome.runtime.lastError)}`, { siteDomain });
+                            }
+                            performStorageDelete();
+                        });
+                    };
+
+                    if (typeof chrome.permissions.contains === 'function') {
+                        chrome.permissions.contains({ origins: [originPattern] }, (hasPermission: boolean) => {
+                            if (chrome.runtime?.lastError) {
+                                Logger.debug('WhitelistedWebsites', `Permission check skipped: ${chrome.runtime.lastError.message || String(chrome.runtime.lastError)}`, { siteDomain });
+                                performStorageDelete();
+                                return;
+                            }
+                            if (hasPermission) {
+                                removePermissions();
+                            } else {
+                                Logger.debug('WhitelistedWebsites', `Permission already absent for ${siteDomain}`, { siteDomain });
+                                performStorageDelete();
+                            }
+                        });
+                    } else {
+                        removePermissions();
+                    }
+                };
+
+                const unregisterAndCleanup = () => {
+                    chrome.scripting.unregisterContentScripts({ ids: [scriptId] }, () => {
+                        if (chrome.runtime?.lastError) {
+                            Logger.debug('WhitelistedWebsites', `Script unregister skipped: ${chrome.runtime.lastError.message || String(chrome.runtime.lastError)}`, { siteDomain });
+                        }
+                        removePermissionsAndDelete();
                     });
-                });
+                };
+
+                if (typeof chrome.scripting.getRegisteredContentScripts === 'function') {
+                    chrome.scripting.getRegisteredContentScripts({ ids: [scriptId] }, (scripts?: Array<{ id: string }>) => {
+                        if (chrome.runtime?.lastError) {
+                            Logger.debug('WhitelistedWebsites', `Script lookup skipped: ${chrome.runtime.lastError.message || String(chrome.runtime.lastError)}`, { siteDomain });
+                            removePermissionsAndDelete();
+                            return;
+                        }
+                        if (scripts && scripts.some((s) => s.id === scriptId)) {
+                            unregisterAndCleanup();
+                        } else {
+                            Logger.debug('WhitelistedWebsites', `No registered script found for ${siteDomain}`, { siteDomain, scriptId });
+                            removePermissionsAndDelete();
+                        }
+                    });
+                } else {
+                    unregisterAndCleanup();
+                }
             }
         });
     }

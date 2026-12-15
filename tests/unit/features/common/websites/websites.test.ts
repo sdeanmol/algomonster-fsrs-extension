@@ -3,6 +3,7 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { WhitelistedWebsitesManager, WebsitesApp } from '../../../../../features/common/websites/websites';
 import { UIUtils } from '../../../../../features/common/utils/uiUtils';
+import { Logger } from '../../../../../features/common/logger';
 
 describe('WhitelistedWebsitesManager & WebsitesApp', () => {
     let manager: WhitelistedWebsitesManager;
@@ -207,6 +208,64 @@ describe('WhitelistedWebsitesManager & WebsitesApp', () => {
 
         expect(chrome.scripting.unregisterContentScripts).toHaveBeenCalledWith({ ids: ['site-custom-com'] }, expect.any(Function));
         expect(chrome.permissions.remove).toHaveBeenCalledWith({ origins: ['*://*.custom.com/*'] }, expect.any(Function));
+        expect(setSpy).toHaveBeenCalledWith({ whitelistedWebsites: [] }, expect.any(Function));
+    });
+
+    it('logs script unregister lastError only via Logger.debug and still completes delete', () => {
+        jest.spyOn(chrome.storage.local, 'get').mockImplementation((keys: any, callback: any) => {
+            callback({
+                whitelistedWebsites: [{ domain: 'custom.com', isDefault: false }]
+            });
+        });
+        const setSpy = jest.spyOn(chrome.storage.local, 'set');
+        const debugSpy = jest.spyOn(Logger, 'debug').mockImplementation(() => {});
+        const errorSpy = jest.spyOn(Logger, 'error').mockImplementation(() => {});
+
+        (chrome.scripting.unregisterContentScripts as jest.Mock).mockImplementation((_opts: any, cb: any) => {
+            (chrome.runtime as any).lastError = { message: "Nonexistent script ID 'site-custom-com'" };
+            try {
+                cb();
+            } finally {
+                delete (chrome.runtime as any).lastError;
+            }
+        });
+        (chrome.permissions.remove as jest.Mock).mockImplementation((_opts: any, cb: any) => {
+            delete (chrome.runtime as any).lastError;
+            cb(true);
+        });
+
+        manager.handleDeleteWebsite('custom.com');
+
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(debugSpy).toHaveBeenCalledWith(
+            'WhitelistedWebsites',
+            expect.stringContaining('Script unregister skipped'),
+            { siteDomain: 'custom.com' }
+        );
+        expect(setSpy).toHaveBeenCalledWith({ whitelistedWebsites: [] }, expect.any(Function));
+    });
+
+    it('skips unregisterContentScripts when getRegisteredContentScripts reports script is not registered', () => {
+        jest.spyOn(chrome.storage.local, 'get').mockImplementation((keys: any, callback: any) => {
+            callback({
+                whitelistedWebsites: [{ domain: 'custom.com', isDefault: false }]
+            });
+        });
+        const setSpy = jest.spyOn(chrome.storage.local, 'set');
+        const debugSpy = jest.spyOn(Logger, 'debug').mockImplementation(() => {});
+        const errorSpy = jest.spyOn(Logger, 'error').mockImplementation(() => {});
+
+        (chrome.scripting as any).getRegisteredContentScripts = jest.fn((_filter: any, cb: any) => cb([]));
+
+        manager.handleDeleteWebsite('custom.com');
+
+        expect(chrome.scripting.unregisterContentScripts).not.toHaveBeenCalled();
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(debugSpy).toHaveBeenCalledWith(
+            'WhitelistedWebsites',
+            expect.stringContaining('No registered script found'),
+            { siteDomain: 'custom.com', scriptId: 'site-custom-com' }
+        );
         expect(setSpy).toHaveBeenCalledWith({ whitelistedWebsites: [] }, expect.any(Function));
     });
 
