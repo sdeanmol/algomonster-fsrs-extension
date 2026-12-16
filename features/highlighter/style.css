@@ -49,6 +49,17 @@
     --w-accent-purple-border: rgba(192, 132, 252, 0.28);
     --w-shadow: rgba(0, 0, 0, 0.36);
 
+    /* Syntax Highlighting Tokens (Dark Default) */
+    --w-code-text: #e6edf3;
+    --w-code-keyword: #ff7b72;
+    --w-code-string: #a5d6ff;
+    --w-code-comment: #8b949e;
+    --w-code-number: #79c0ff;
+    --w-code-title: #d2a8ff;
+    --w-code-type: #ffa657;
+    --w-code-addition: #7ee787;
+    --w-code-deletion: #ffa198;
+
     /* Concentric Corner Radii & Spacing Scale */
     --fsrs-radius-sheet: 16px;
     --fsrs-radius-card: 12px;
@@ -99,6 +110,15 @@
         --w-accent-purple-bg: #f3e8fd;
         --w-accent-purple-border: #c58af9;
         --w-shadow: rgba(15, 23, 42, 0.14);
+        --w-code-text: #24292f;
+        --w-code-keyword: #cf222e;
+        --w-code-string: #0a3069;
+        --w-code-comment: #6e7781;
+        --w-code-number: #0550ae;
+        --w-code-title: #8250df;
+        --w-code-type: #953800;
+        --w-code-addition: #116329;
+        --w-code-deletion: #82071e;
     }
 }
 
@@ -153,6 +173,15 @@
     --w-accent-purple-bg: #f3e8fd;
     --w-accent-purple-border: #c58af9;
     --w-shadow: rgba(15, 23, 42, 0.14);
+    --w-code-text: #24292f;
+    --w-code-keyword: #cf222e;
+    --w-code-string: #0a3069;
+    --w-code-comment: #6e7781;
+    --w-code-number: #0550ae;
+    --w-code-title: #8250df;
+    --w-code-type: #953800;
+    --w-code-addition: #116329;
+    --w-code-deletion: #82071e;
 }
 
 /**
@@ -2333,6 +2362,71 @@ input.algo-tag-inline-input::placeholder,
     padding: 0;
     font-size: 11px;
     line-height: 1.5;
+}
+
+.fsrs-markdown pre code.hljs {
+    display: block;
+    color: var(--w-code-text);
+}
+
+.fsrs-markdown .hljs-keyword,
+.fsrs-markdown .hljs-selector-tag,
+.fsrs-markdown .hljs-doctag,
+.fsrs-markdown .hljs-template-tag,
+.fsrs-markdown .hljs-meta .hljs-keyword {
+    color: var(--w-code-keyword);
+}
+
+.fsrs-markdown .hljs-string,
+.fsrs-markdown .hljs-regexp,
+.fsrs-markdown .hljs-attribute {
+    color: var(--w-code-string);
+}
+
+.fsrs-markdown .hljs-comment,
+.fsrs-markdown .hljs-quote {
+    color: var(--w-code-comment);
+    font-style: italic;
+}
+
+.fsrs-markdown .hljs-number,
+.fsrs-markdown .hljs-literal,
+.fsrs-markdown .hljs-variable,
+.fsrs-markdown .hljs-template-variable,
+.fsrs-markdown .hljs-attr,
+.fsrs-markdown .hljs-operator,
+.fsrs-markdown .hljs-meta {
+    color: var(--w-code-number);
+}
+
+.fsrs-markdown .hljs-title,
+.fsrs-markdown .hljs-title\.function_,
+.fsrs-markdown .hljs-section {
+    color: var(--w-code-title);
+}
+
+.fsrs-markdown .hljs-type,
+.fsrs-markdown .hljs-title\.class_,
+.fsrs-markdown .hljs-built_in,
+.fsrs-markdown .hljs-symbol,
+.fsrs-markdown .hljs-params {
+    color: var(--w-code-type);
+}
+
+.fsrs-markdown .hljs-addition {
+    color: var(--w-code-addition);
+}
+
+.fsrs-markdown .hljs-deletion {
+    color: var(--w-code-deletion);
+}
+
+.fsrs-markdown .hljs-emphasis {
+    font-style: italic;
+}
+
+.fsrs-markdown .hljs-strong {
+    font-weight: 700;
 }
 
 .fsrs-markdown ul,

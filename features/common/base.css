@@ -143,6 +143,17 @@
     --scrollbar-track: transparent;
     --scrollbar-thumb: rgba(255, 255, 255, 0.18);
     --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+
+    /* Syntax Highlighting Tokens (Dark Default) */
+    --code-text: #e6edf3;
+    --code-keyword: #ff7b72;
+    --code-string: #a5d6ff;
+    --code-comment: #8b949e;
+    --code-number: #79c0ff;
+    --code-title: #d2a8ff;
+    --code-type: #ffa657;
+    --code-addition: #7ee787;
+    --code-deletion: #ffa198;
 }
 
 /**
@@ -220,6 +231,17 @@
     --scrollbar-track: transparent;
     --scrollbar-thumb: rgba(15, 23, 42, 0.18);
     --scrollbar-thumb-hover: rgba(15, 23, 42, 0.3);
+
+    /* Syntax Highlighting Tokens (Light Theme) */
+    --code-text: #24292f;
+    --code-keyword: #cf222e;
+    --code-string: #0a3069;
+    --code-comment: #6e7781;
+    --code-number: #0550ae;
+    --code-title: #8250df;
+    --code-type: #953800;
+    --code-addition: #116329;
+    --code-deletion: #82071e;
 }
 
 /* Shared Retention & Performance Fill Utility Classes (Theme Aware) */
@@ -1175,4 +1197,72 @@ canvas {
     color: var(--md-danger);
     font-family: var(--font-mono);
     font-size: 0.92em;
+}
+
+/* ==========================================================================
+   Syntax Highlighting Theme (.fsrs-markdown .hljs)
+   ========================================================================== */
+.fsrs-markdown pre code.hljs {
+    display: block;
+    color: var(--code-text);
+}
+
+.fsrs-markdown .hljs-keyword,
+.fsrs-markdown .hljs-selector-tag,
+.fsrs-markdown .hljs-doctag,
+.fsrs-markdown .hljs-template-tag,
+.fsrs-markdown .hljs-meta .hljs-keyword {
+    color: var(--code-keyword);
+}
+
+.fsrs-markdown .hljs-string,
+.fsrs-markdown .hljs-regexp,
+.fsrs-markdown .hljs-attribute {
+    color: var(--code-string);
+}
+
+.fsrs-markdown .hljs-comment,
+.fsrs-markdown .hljs-quote {
+    color: var(--code-comment);
+    font-style: italic;
+}
+
+.fsrs-markdown .hljs-number,
+.fsrs-markdown .hljs-literal,
+.fsrs-markdown .hljs-variable,
+.fsrs-markdown .hljs-template-variable,
+.fsrs-markdown .hljs-attr,
+.fsrs-markdown .hljs-operator,
+.fsrs-markdown .hljs-meta {
+    color: var(--code-number);
+}
+
+.fsrs-markdown .hljs-title,
+.fsrs-markdown .hljs-title\.function_,
+.fsrs-markdown .hljs-section {
+    color: var(--code-title);
+}
+
+.fsrs-markdown .hljs-type,
+.fsrs-markdown .hljs-title\.class_,
+.fsrs-markdown .hljs-built_in,
+.fsrs-markdown .hljs-symbol,
+.fsrs-markdown .hljs-params {
+    color: var(--code-type);
+}
+
+.fsrs-markdown .hljs-addition {
+    color: var(--code-addition);
+}
+
+.fsrs-markdown .hljs-deletion {
+    color: var(--code-deletion);
+}
+
+.fsrs-markdown .hljs-emphasis {
+    font-style: italic;
+}
+
+.fsrs-markdown .hljs-strong {
+    font-weight: 700;
 }
