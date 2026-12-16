@@ -10,6 +10,7 @@ import DOMPurify from 'dompurify';
 import { Logger } from '@common/logger';
 import { MARKDOWN_PURIFY_OPTIONS } from './constants';
 import { extractMathPlaceholders, restoreMathPlaceholders } from './mathRenderer';
+import { highlightCodeBlocks } from './codeHighlighter';
 
 /**
  * Options accepted by the marked.js parser library.
@@ -184,9 +185,10 @@ export class Markdown {
             const parsed = m.parse(processedText);
             const rawHtml: string = typeof parsed === 'string' ? parsed : String(parsed);
             const withMath = restoreMathPlaceholders(rawHtml, tokens);
+            const highlighted = highlightCodeBlocks(withMath);
 
             // Sanitize with DOMPurify
-            return sanitizeHtml(withMath);
+            return sanitizeHtml(highlighted);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Markdown', `Markdown parsing failed: ${errorMessage}`, { err });

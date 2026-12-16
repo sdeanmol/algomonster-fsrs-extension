@@ -183,8 +183,10 @@ describe('Markdown Component', () => {
 
       expect(rendered).toContain('<code>const x = 10;</code>');
       expect(rendered).toContain('<pre>');
-      expect(rendered).toContain('<code class="language-typescript">');
-      expect(rendered).toContain('return 42;');
+      expect(rendered).toContain('language-typescript');
+      const container = document.createElement('div');
+      container.innerHTML = rendered;
+      expect(container.querySelector('pre code')?.textContent).toContain('return 42;');
     });
 
     it('renders blockquotes', () => {
@@ -379,8 +381,11 @@ describe('Markdown Component', () => {
         expect(rendered).not.toContain('<math');
         expect(rendered).toContain('<code>$PATH</code>');
         expect(rendered).toContain('<code>a = $x + $y</code>');
-        expect(rendered).toContain('PRICE="$100"');
-        expect(rendered).toContain('echo $O(n)$');
+        const container = document.createElement('div');
+        container.innerHTML = rendered;
+        const preText = container.textContent || '';
+        expect(preText).toContain('PRICE="$100"');
+        expect(preText).toContain('echo $O(n)$');
       });
 
       it('handles malformed LaTeX gracefully without throwing', () => {
@@ -416,6 +421,34 @@ describe('Markdown Component', () => {
           expect(container.querySelector('[onload]')).toBeNull();
           expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
         }
+      });
+    });
+
+    describe('Code block syntax highlighting', () => {
+      it('renders fenced code blocks with hljs syntax highlighting classes', () => {
+        const md = '```python\ndef fib(n):\n    return n\n```';
+        const rendered = Markdown.render(md);
+
+        expect(rendered).toContain('<pre><code class="hljs language-python">');
+        expect(rendered).toContain('hljs-keyword');
+      });
+
+      it('preserves XSS sanitization while keeping hljs classes', () => {
+        const md = '```javascript\nconst s = "<script>alert(1)</script>";\n```\n\n<img src=x onerror=alert(1)>';
+        const rendered = Markdown.render(md);
+
+        expect(rendered).toContain('hljs-keyword');
+        expect(rendered).toContain('hljs-string');
+        expect(rendered).not.toContain('onerror');
+        expect(rendered).not.toContain('<script>');
+      });
+
+      it('does not add hljs spans to inline code', () => {
+        const md = 'Use `const x = 1` in JS.';
+        const rendered = Markdown.render(md);
+
+        expect(rendered).toContain('<code>const x = 1</code>');
+        expect(rendered).not.toContain('hljs-keyword');
       });
     });
   });
