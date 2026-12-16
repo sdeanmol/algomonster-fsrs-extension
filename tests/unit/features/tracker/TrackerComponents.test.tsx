@@ -609,5 +609,63 @@ describe('Tracker Preact Components', () => {
             expect(tracker.currentPlainSummary).toBe('');
             expect(tracker.isActivelyEditingDraft()).toBe(true);
         });
+
+        it('pins review, reveal, and author/edit footers outside scrollable #fsrs-review-ui and #fsrs-body', () => {
+            const card = {
+                id: 'pinned-1',
+                problemTitle: 'Pinned Footer Problem',
+                approach: 'Long approach',
+                tags: [],
+                due: Date.now(),
+                reps: 0,
+                lapses: 0,
+                state: 0,
+                stability: 1,
+                difficulty: 5,
+                historyLog: []
+            } as any;
+
+            // 1. Recall view (pre-reveal): .fsrs-reveal-actions is inside .fsrs-pinned-footer, outside #fsrs-review-ui
+            render(
+                <TrackerCardReviewView
+                    card={card}
+                    index={0}
+                    total={1}
+                    isAnswerShown={false}
+                />,
+                container
+            );
+            const reviewUiPre = container.querySelector('#fsrs-review-ui');
+            const pinnedPre = container.querySelector('.fsrs-pinned-footer');
+            expect(reviewUiPre).not.toBeNull();
+            expect(pinnedPre).not.toBeNull();
+            expect(reviewUiPre?.querySelector('.fsrs-reveal-actions')).toBeNull();
+            expect(pinnedPre?.querySelector('.fsrs-reveal-actions')).not.toBeNull();
+
+            // 2. Recall view (revealed): .fsrs-review-footer is inside .fsrs-pinned-footer, outside #fsrs-review-ui
+            render(
+                <TrackerCardReviewView
+                    card={card}
+                    index={0}
+                    total={1}
+                    isAnswerShown={true}
+                />,
+                container
+            );
+            const reviewUiPost = container.querySelector('#fsrs-review-ui');
+            const pinnedPost = container.querySelector('.fsrs-pinned-footer');
+            expect(reviewUiPost?.querySelector('.fsrs-review-footer')).toBeNull();
+            expect(pinnedPost?.querySelector('.fsrs-review-footer')).not.toBeNull();
+
+            // 3. Author view (TrackerApp): .fsrs-rating-section is inside .fsrs-pinned-footer, outside #fsrs-body
+            const tracker = new Tracker();
+            render(<TrackerApp tracker={tracker} />, container);
+            const bodyEl = container.querySelector('#fsrs-body');
+            const pinnedAuthor = container.querySelector('.fsrs-pinned-footer');
+            expect(bodyEl).not.toBeNull();
+            expect(pinnedAuthor).not.toBeNull();
+            expect(bodyEl?.querySelector('.fsrs-rating-section')).toBeNull();
+            expect(pinnedAuthor?.querySelector('.fsrs-rating-section')).not.toBeNull();
+        });
     });
 });

@@ -2795,6 +2795,24 @@ input.algo-tag-inline-input::placeholder,
     border: none;
 }
 
+#algo-fsrs-container .fsrs-pinned-footer {
+    flex-shrink: 0;
+    padding: 10px 14px 12px;
+    border-top: var(--w-hairline);
+    background: var(--w-bg);
+}
+
+#algo-fsrs-container .fsrs-pinned-footer .fsrs-rating-section {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+#algo-fsrs-container .fsrs-pinned-footer .fsrs-reveal-actions,
+#algo-fsrs-container .fsrs-pinned-footer .fsrs-edit-actions {
+    margin-top: 0;
+}
+
 #algo-fsrs-container .fsrs-review-footer {
     background: var(--w-surface);
     border: var(--w-hairline);

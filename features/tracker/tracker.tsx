@@ -549,7 +549,96 @@ export interface TrackerCardReviewViewProps {
     recallGateNudge?: boolean;
     onClearRecallGateNudge?: () => void;
     recallAttemptRef?: RefObject<HTMLTextAreaElement | null>;
+    /**
+     * When true, TrackerApp renders the scrollable #fsrs-review-ui wrapper and
+     * places TrackerReviewFooter outside it as a pinned flex sibling.
+     */
+    pinFooterExternally?: boolean;
 }
+
+export interface TrackerReviewFooterProps {
+    isAnswerShown: boolean;
+    isDueNow: boolean;
+    needsRecallGate: boolean;
+    disableAgainHard: boolean;
+    disableGoodEasy: boolean;
+    onRate: (rating: number) => void;
+    onAttemptReveal: () => void;
+    onSkipReveal: () => void;
+}
+
+/**
+ * Shared pinned footer for Tracker recall view (rating buttons when revealed,
+ * or reveal/skip actions before reveal).
+ */
+export const TrackerReviewFooter = ({
+    isAnswerShown,
+    isDueNow,
+    needsRecallGate,
+    disableAgainHard,
+    disableGoodEasy,
+    onRate,
+    onAttemptReveal,
+    onSkipReveal
+}: TrackerReviewFooterProps) => {
+    const renderRatingButtons = () => (
+        <div class="fsrs-rating-buttons">
+            <div class="fsrs-rating-btn-wrapper">
+                <button type="button" class="fsrs-btn-again" data-rating="1" disabled={disableAgainHard} title="Reset to rebuild stability — struggle strengthens reconsolidation (Shortcut: 1)" onClick={() => onRate(1)}>Again</button>
+            </div>
+            <div class="fsrs-rating-btn-wrapper">
+                <button type="button" class="fsrs-btn-hard" data-rating="2" disabled={disableAgainHard} title="Effortful recall builds durable memory — desirable difficulty (Shortcut: 2)" onClick={() => onRate(2)}>Hard</button>
+            </div>
+            <div class="fsrs-rating-btn-wrapper">
+                <button type="button" class="fsrs-btn-good" data-rating="3" disabled={disableGoodEasy} title="Remembered cleanly (Shortcut: 3)" onClick={() => onRate(3)}>Good</button>
+            </div>
+            <div class="fsrs-rating-btn-wrapper">
+                <button type="button" class="fsrs-btn-easy" data-rating="4" disabled={disableGoodEasy} title="Instant recall (Shortcut: 4)" onClick={() => onRate(4)}>Easy</button>
+            </div>
+        </div>
+    );
+
+    return (
+        <div class="fsrs-pinned-footer">
+            {isAnswerShown ? (
+                <div class="fsrs-review-footer">
+                    {!isDueNow ? (
+                        <div class="fsrs-early-practice-bar">
+                            <div class="fsrs-footer-header-row">
+                                <span class="fsrs-early-rating-label">Log Early FSRS Review:</span>
+                            </div>
+                            {renderRatingButtons()}
+                        </div>
+                    ) : (
+                        renderRatingButtons()
+                    )}
+                </div>
+            ) : (
+                <div class="fsrs-reveal-actions">
+                    <button
+                        id="fsrs-show-answer-btn"
+                        type="button"
+                        class="fsrs-primary-btn"
+                        onClick={onAttemptReveal}
+                    >
+                        <span>Review &amp; Show Approach</span>
+                        <kbd class="fsrs-kbd-hint">Space</kbd>
+                    </button>
+                    {needsRecallGate ? (
+                        <button
+                            id="fsrs-skip-reveal-btn"
+                            type="button"
+                            class="fsrs-skip-reveal-btn"
+                            onClick={onSkipReveal}
+                        >
+                            Skip recall &amp; reveal
+                        </button>
+                    ) : null}
+                </div>
+            )}
+        </div>
+    );
+};
 
 export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewProps> = ({
     card,
@@ -582,7 +671,8 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
     onFullscreen,
     recallGateNudge = false,
     onClearRecallGateNudge,
-    recallAttemptRef
+    recallAttemptRef,
+    pinFooterExternally = false
 }) => {
     const [showTriggerHint, setShowTriggerHint] = useState(false);
     const [showLapseReasons, setShowLapseReasons] = useState(Boolean(selectedLapseReason || preConfidence));
@@ -750,7 +840,7 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
         </div>
     );
 
-    return (
+    const scrollableContent = (
         <Fragment>
             <div class="fsrs-problem-hero">
                 <div class="fsrs-review-header">
@@ -1099,43 +1189,30 @@ export const TrackerCardReviewView: FunctionalComponent<TrackerCardReviewViewPro
                             />
                         ) : null}
                     </SmoothDisclosure>
-                    <div class="fsrs-review-footer">
-                        {!isDueNow ? (
-                            <div class="fsrs-early-practice-bar">
-                                <div class="fsrs-footer-header-row">
-                                    <span class="fsrs-early-rating-label">Log Early FSRS Review:</span>
-                                </div>
-                                {renderRatingButtons()}
-                            </div>
-                        ) : (
-                            renderRatingButtons()
-                        )}
-                    </div>
                 </div>
             ) : null}
-            {!isAnswerShown ? (
-                <div class="fsrs-reveal-actions">
-                    <button
-                        id="fsrs-show-answer-btn"
-                        type="button"
-                        class="fsrs-primary-btn"
-                        onClick={handleAttemptReveal}
-                    >
-                        <span>Review &amp; Show Approach</span>
-                        <kbd class="fsrs-kbd-hint">Space</kbd>
-                    </button>
-                    {needsRecallGate ? (
-                        <button
-                            id="fsrs-skip-reveal-btn"
-                            type="button"
-                            class="fsrs-skip-reveal-btn"
-                            onClick={handleSkipAndReveal}
-                        >
-                            Skip recall &amp; reveal
-                        </button>
-                    ) : null}
-                </div>
-            ) : null}
+        </Fragment>
+    );
+
+    if (pinFooterExternally) {
+        return scrollableContent;
+    }
+
+    return (
+        <Fragment>
+            <div id="fsrs-review-ui">
+                {scrollableContent}
+            </div>
+            <TrackerReviewFooter
+                isAnswerShown={isAnswerShown}
+                isDueNow={isDueNow}
+                needsRecallGate={needsRecallGate}
+                disableAgainHard={disableAgainHard}
+                disableGoodEasy={disableGoodEasy}
+                onRate={handleSafeRate}
+                onAttemptReveal={handleAttemptReveal}
+                onSkipReveal={handleSkipAndReveal}
+            />
         </Fragment>
     );
 };
@@ -2140,6 +2217,7 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                         ) : null}
                     </div>
                     {(viewMode === 'author' || viewMode === 'edit') ? (
+                        <Fragment>
                         <div id="fsrs-body">
                             <div class="fsrs-tags-container">
                                 <svg class="svg-icon fsrs-inline-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2439,7 +2517,8 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                     </div>
                                 </div>
                             </SmoothDisclosure>
-
+                        </div>
+                        <div class="fsrs-pinned-footer">
                             {viewMode === 'edit' && existingCardId ? (
                                 <div class="fsrs-edit-actions">
                                     <button
@@ -2471,65 +2550,107 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                 </div>
                             )}
                         </div>
+                        </Fragment>
                     ) : null}
 
                     {(viewMode === 'tag-picker' || viewMode === 'recall') ? (
-                        <div id="fsrs-review-ui">
-                            {viewMode === 'tag-picker' && (
-                                <TrackerTagPicker
-                                    uniqueTags={uniqueTags}
-                                    allDueCount={allDueCount}
-                                    tagCounts={tagCounts}
-                                    activeTagChip={activeTagChip}
-                                    tagRegistry={tracker.state.tagRegistry}
-                                    hideTagsDuringReview={hideTagsDuringReview}
-                                    onToggleBlindMode={handleToggleBlindMode}
-                                    onSelectTagChip={(tag) => {
-                                        tracker.activeReviewFilter = tag === '__all__' ? null : tag;
-                                        safeFlushSync(() => {
-                                            setActiveTagChip(tag);
-                                        });
-                                    }}
-                                    onBack={handlePickerBack}
-                                    onStartReview={handlePickerStart}
-                                />
-                            )}
+                        <Fragment>
+                            <div id="fsrs-review-ui">
+                                {viewMode === 'tag-picker' ? (
+                                    <TrackerTagPicker
+                                        uniqueTags={uniqueTags}
+                                        allDueCount={allDueCount}
+                                        tagCounts={tagCounts}
+                                        activeTagChip={activeTagChip}
+                                        tagRegistry={tracker.state.tagRegistry}
+                                        hideTagsDuringReview={hideTagsDuringReview}
+                                        onToggleBlindMode={handleToggleBlindMode}
+                                        onSelectTagChip={(tag) => {
+                                            tracker.activeReviewFilter = tag === '__all__' ? null : tag;
+                                            safeFlushSync(() => {
+                                                setActiveTagChip(tag);
+                                            });
+                                        }}
+                                        onBack={handlePickerBack}
+                                        onStartReview={handlePickerStart}
+                                    />
+                                ) : null}
 
-                            {viewMode === 'recall' && reviewCard && (
-                                <TrackerCardReviewView
-                                    card={reviewCard}
-                                    index={reviewIndex}
-                                    total={totalToReview}
-                                    activeFilter={tracker.activeReviewFilter}
-                                    tagRegistry={tracker.state.tagRegistry}
+                                {viewMode === 'recall' && reviewCard ? (
+                                    <TrackerCardReviewView
+                                        card={reviewCard}
+                                        index={reviewIndex}
+                                        total={totalToReview}
+                                        activeFilter={tracker.activeReviewFilter}
+                                        tagRegistry={tracker.state.tagRegistry}
+                                        isAnswerShown={isAnswerShown}
+                                        requireGeneration={requireGenerationSetting}
+                                        recallAttempt={recallAttempt}
+                                        onRecallAttemptChange={setRecallAttempt}
+                                        preConfidence={preConfidence}
+                                        onPreConfidenceChange={handlePreConfidenceChange}
+                                        selectedLapseReason={selectedLapseReason}
+                                        onSelectLapseReason={handleSelectLapseReason}
+                                        lapseNote={lapseNote}
+                                        onLapseNoteChange={setLapseNote}
+                                        hideTagsUntilReveal={hideTagsDuringReview}
+                                        isInterleaved={interleaveQueueSetting}
+                                        allCards={tracker.state?.cards || []}
+                                        massedPracticeWarning={massedPracticeWarning}
+                                        onDismissMassedWarning={() => setMassedPracticeWarning(false)}
+                                        onSwitchToInterleaved={() => {
+                                            tracker.activeReviewFilter = null;
+                                            setMassedPracticeWarning(false);
+                                            tracker.consecutiveSameTagCount = 0;
+                                            tracker._startReviewSession();
+                                        }}
+                                        recallContext={recallContext}
+                                        onEditNotes={() => tracker.enterEditModeForCard(reviewCard.id, true)}
+                                        onFullscreen={() => tracker.openQuickEditForCard(reviewCard)}
+                                        recallGateNudge={recallGateNudge}
+                                        onClearRecallGateNudge={() => setRecallGateNudge(false)}
+                                        recallAttemptRef={recallAttemptRef}
+                                        onShowAnswer={() => {
+                                            setRecallGateNudge(false);
+                                            safeFlushSync(() => {
+                                                setRevealPhase('revealed');
+                                            });
+                                        }}
+                                        onSkipReveal={() => {
+                                            setRecallGateNudge(false);
+                                            safeFlushSync(() => {
+                                                setRevealPhase('revealed');
+                                            });
+                                        }}
+                                        onBack={recallContext?.kind !== 'page-card' ? handleReviewBack : undefined}
+                                        onRate={(r) => handleReviewRate(reviewCard, r)}
+                                        pinFooterExternally={true}
+                                    />
+                                ) : null}
+                            </div>
+                            {viewMode === 'recall' && reviewCard ? (
+                                <TrackerReviewFooter
                                     isAnswerShown={isAnswerShown}
-                                    requireGeneration={requireGenerationSetting}
-                                    recallAttempt={recallAttempt}
-                                    onRecallAttemptChange={setRecallAttempt}
-                                    preConfidence={preConfidence}
-                                    onPreConfidenceChange={handlePreConfidenceChange}
-                                    selectedLapseReason={selectedLapseReason}
-                                    onSelectLapseReason={handleSelectLapseReason}
-                                    lapseNote={lapseNote}
-                                    onLapseNoteChange={setLapseNote}
-                                    hideTagsUntilReveal={hideTagsDuringReview}
-                                    isInterleaved={interleaveQueueSetting}
-                                    allCards={tracker.state?.cards || []}
-                                    massedPracticeWarning={massedPracticeWarning}
-                                    onDismissMassedWarning={() => setMassedPracticeWarning(false)}
-                                    onSwitchToInterleaved={() => {
-                                        tracker.activeReviewFilter = null;
-                                        setMassedPracticeWarning(false);
-                                        tracker.consecutiveSameTagCount = 0;
-                                        tracker._startReviewSession();
+                                    isDueNow={(reviewCard.due || 0) <= Date.now()}
+                                    needsRecallGate={Boolean(requireGenerationSetting && !(reviewCard.cardType === 'cloze' && parseClozeText(reviewCard.approach || '').indices.length > 0))}
+                                    disableAgainHard={Boolean(sanitizePreConfidence(preConfidence))}
+                                    disableGoodEasy={Boolean(sanitizeLapseReason(selectedLapseReason))}
+                                    onRate={(rawRating) => {
+                                        const safeRating = sanitizeRating(rawRating);
+                                        if (safeRating <= 2 && sanitizePreConfidence(preConfidence)) {
+                                            handlePreConfidenceChange(null);
+                                        } else if (safeRating >= 3 && sanitizeLapseReason(selectedLapseReason)) {
+                                            handleSelectLapseReason(null);
+                                        }
+                                        handleReviewRate(reviewCard, safeRating);
                                     }}
-                                    recallContext={recallContext}
-                                    onEditNotes={() => tracker.enterEditModeForCard(reviewCard.id, true)}
-                                    onFullscreen={() => tracker.openQuickEditForCard(reviewCard)}
-                                    recallGateNudge={recallGateNudge}
-                                    onClearRecallGateNudge={() => setRecallGateNudge(false)}
-                                    recallAttemptRef={recallAttemptRef}
-                                    onShowAnswer={() => {
+                                    onAttemptReveal={() => {
+                                        const needsGate = Boolean(requireGenerationSetting && !(reviewCard.cardType === 'cloze' && parseClozeText(reviewCard.approach || '').indices.length > 0));
+                                        if (needsGate && recallAttempt.trim().length === 0) {
+                                            setRecallGateNudge(true);
+                                            recallAttemptRef.current?.focus();
+                                            return;
+                                        }
                                         setRecallGateNudge(false);
                                         safeFlushSync(() => {
                                             setRevealPhase('revealed');
@@ -2541,11 +2662,9 @@ export const TrackerApp: FunctionalComponent<TrackerAppProps> = ({ tracker }) =>
                                             setRevealPhase('revealed');
                                         });
                                     }}
-                                    onBack={recallContext?.kind !== 'page-card' ? handleReviewBack : undefined}
-                                    onRate={(r) => handleReviewRate(reviewCard, r)}
                                 />
-                            )}
-                        </div>
+                            ) : null}
+                        </Fragment>
                     ) : null}
                 </div>
             </div>

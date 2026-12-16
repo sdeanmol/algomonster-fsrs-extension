@@ -404,7 +404,7 @@ describe('Tracker Floating Widget', () => {
     const answerDiv = document.getElementById('fsrs-approach-answer');
     expect(answerDiv).not.toBeNull();
 
-    const ratingBtn = answerDiv?.querySelector('button[data-rating="3"]') as HTMLElement;
+    const ratingBtn = document.querySelector('.fsrs-review-footer button[data-rating="3"]') as HTMLElement;
     ratingBtn.click();
 
     expect(tracker.state.cards[0].reps).toBe(2);
