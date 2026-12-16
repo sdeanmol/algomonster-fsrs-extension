@@ -659,13 +659,13 @@ export const InterleavedQueueApp = () => {
                                             </div>
                                             <div class="iq-box">
                                                 <div class="iq-box-title">Saved Approach</div>
-                                                <div dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                                                <div class="fsrs-markdown" dangerouslySetInnerHTML={{ __html: approachHtml }} />
                                             </div>
                                         </div>
                                     ) : (
                                         <div class="iq-box">
                                             <div class="iq-box-title">Saved Approach</div>
-                                            <div dangerouslySetInnerHTML={{ __html: approachHtml }} />
+                                            <div class="fsrs-markdown" dangerouslySetInnerHTML={{ __html: approachHtml }} />
                                         </div>
                                     )}
 

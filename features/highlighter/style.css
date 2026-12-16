@@ -2364,68 +2364,68 @@ input.algo-tag-inline-input::placeholder,
     line-height: 1.5;
 }
 
-.fsrs-markdown pre code.hljs {
+#algo-fsrs-container .fsrs-markdown pre code.hljs {
     display: block;
     color: var(--w-code-text);
 }
 
-.fsrs-markdown .hljs-keyword,
-.fsrs-markdown .hljs-selector-tag,
-.fsrs-markdown .hljs-doctag,
-.fsrs-markdown .hljs-template-tag,
-.fsrs-markdown .hljs-meta .hljs-keyword {
+#algo-fsrs-container .fsrs-markdown .hljs-keyword,
+#algo-fsrs-container .fsrs-markdown .hljs-selector-tag,
+#algo-fsrs-container .fsrs-markdown .hljs-doctag,
+#algo-fsrs-container .fsrs-markdown .hljs-template-tag,
+#algo-fsrs-container .fsrs-markdown .hljs-meta .hljs-keyword {
     color: var(--w-code-keyword);
 }
 
-.fsrs-markdown .hljs-string,
-.fsrs-markdown .hljs-regexp,
-.fsrs-markdown .hljs-attribute {
+#algo-fsrs-container .fsrs-markdown .hljs-string,
+#algo-fsrs-container .fsrs-markdown .hljs-regexp,
+#algo-fsrs-container .fsrs-markdown .hljs-attribute {
     color: var(--w-code-string);
 }
 
-.fsrs-markdown .hljs-comment,
-.fsrs-markdown .hljs-quote {
+#algo-fsrs-container .fsrs-markdown .hljs-comment,
+#algo-fsrs-container .fsrs-markdown .hljs-quote {
     color: var(--w-code-comment);
     font-style: italic;
 }
 
-.fsrs-markdown .hljs-number,
-.fsrs-markdown .hljs-literal,
-.fsrs-markdown .hljs-variable,
-.fsrs-markdown .hljs-template-variable,
-.fsrs-markdown .hljs-attr,
-.fsrs-markdown .hljs-operator,
-.fsrs-markdown .hljs-meta {
+#algo-fsrs-container .fsrs-markdown .hljs-number,
+#algo-fsrs-container .fsrs-markdown .hljs-literal,
+#algo-fsrs-container .fsrs-markdown .hljs-variable,
+#algo-fsrs-container .fsrs-markdown .hljs-template-variable,
+#algo-fsrs-container .fsrs-markdown .hljs-attr,
+#algo-fsrs-container .fsrs-markdown .hljs-operator,
+#algo-fsrs-container .fsrs-markdown .hljs-meta {
     color: var(--w-code-number);
 }
 
-.fsrs-markdown .hljs-title,
-.fsrs-markdown .hljs-title\.function_,
-.fsrs-markdown .hljs-section {
+#algo-fsrs-container .fsrs-markdown .hljs-title,
+#algo-fsrs-container .fsrs-markdown .hljs-title.function_,
+#algo-fsrs-container .fsrs-markdown .hljs-section {
     color: var(--w-code-title);
 }
 
-.fsrs-markdown .hljs-type,
-.fsrs-markdown .hljs-title\.class_,
-.fsrs-markdown .hljs-built_in,
-.fsrs-markdown .hljs-symbol,
-.fsrs-markdown .hljs-params {
+#algo-fsrs-container .fsrs-markdown .hljs-type,
+#algo-fsrs-container .fsrs-markdown .hljs-title.class_,
+#algo-fsrs-container .fsrs-markdown .hljs-built_in,
+#algo-fsrs-container .fsrs-markdown .hljs-symbol,
+#algo-fsrs-container .fsrs-markdown .hljs-params {
     color: var(--w-code-type);
 }
 
-.fsrs-markdown .hljs-addition {
+#algo-fsrs-container .fsrs-markdown .hljs-addition {
     color: var(--w-code-addition);
 }
 
-.fsrs-markdown .hljs-deletion {
+#algo-fsrs-container .fsrs-markdown .hljs-deletion {
     color: var(--w-code-deletion);
 }
 
-.fsrs-markdown .hljs-emphasis {
+#algo-fsrs-container .fsrs-markdown .hljs-emphasis {
     font-style: italic;
 }
 
-.fsrs-markdown .hljs-strong {
+#algo-fsrs-container .fsrs-markdown .hljs-strong {
     font-weight: 700;
 }
 

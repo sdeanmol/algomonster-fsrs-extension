@@ -263,4 +263,32 @@ describe('InterleavedQueueApp', () => {
         expect(container.querySelectorAll('.iq-queue-item')).toHaveLength(0);
         expect(container.querySelector('#iq-queue-search-empty')?.textContent).toContain('No matching cards in queue.');
     });
+
+    it('renders revealed saved approach inside .fsrs-markdown container', async () => {
+        const cards = [
+            makeCard({
+                id: 'c1',
+                problemTitle: 'Two Sum',
+                tags: ['t1'],
+                due: Date.now() - 1000,
+                approach: '```python\ndef solve():\n    return 1\n```'
+            })
+        ];
+        setupStorage(cards);
+
+        flushSync(() => {
+            render(<InterleavedQueueApp />, container);
+        });
+        await flushEffects();
+
+        const revealBtn = container.querySelector('#iq-skip-reveal-btn') as HTMLElement;
+        expect(revealBtn).not.toBeNull();
+        flushSync(() => {
+            revealBtn.click();
+        });
+        await flushEffects();
+
+        const markdownContainer = container.querySelector('#iq-answer-section .fsrs-markdown');
+        expect(markdownContainer).not.toBeNull();
+    });
 });
