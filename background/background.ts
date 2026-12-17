@@ -154,6 +154,11 @@ export class AlgoRecallBackground {
             if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onCommand) {
                 chrome.commands.onCommand.addListener(this.handleCommand.bind(this));
             }
+            if (typeof chrome !== 'undefined' && chrome.permissions?.onAdded) {
+                chrome.permissions.onAdded.addListener((permissions) => {
+                    void this.handlePermissionsAdded(permissions);
+                });
+            }
             if (typeof chrome !== 'undefined' && chrome.tabs) {
                 if (chrome.tabs.onUpdated) {
                     chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
@@ -1420,6 +1425,77 @@ export class AlgoRecallBackground {
             const errorMessage = error instanceof Error ? error.message : String(error);
             Logger.error('Background', "Error generating daily nudge", { error, errorMessage });
             // Comment: Recover gracefully from daily nudge generation errors
+        }
+    }
+
+    /**
+     * Handles newly granted host permissions (e.g. from the popup prompt, which closes when
+     * Chrome's native dialog opens). Re-syncs dynamic content scripts and injects into open tabs.
+     */
+    async handlePermissionsAdded(permissions: chrome.permissions.Permissions): Promise<void> {
+        try {
+            const origins = permissions?.origins;
+            if (!Array.isArray(origins) || origins.length === 0) {
+                return;
+            }
+
+            await this.syncDynamicContentScripts();
+
+            const scriptingApi = typeof chrome !== 'undefined' ? (chrome as unknown as {
+                scripting?: {
+                    insertCSS?: (injection: { target: { tabId: number; allFrames?: boolean }; files: string[] }) => Promise<void>;
+                    executeScript?: (injection: { target: { tabId: number; allFrames?: boolean }; files: string[] }) => Promise<unknown[]>;
+                };
+            }).scripting : undefined;
+
+            if (!chrome.tabs?.query) {
+                return;
+            }
+
+            for (const origin of origins) {
+                const domainMatch = origin.match(/^\*:\/\/\*\.([^/]+)\/\*$/);
+                if (domainMatch && domainMatch[1]) {
+                    this.notifiedMissingPermissionDomains.delete(domainMatch[1].toLowerCase());
+                }
+
+                const matchingTabs = await new Promise<chrome.tabs.Tab[]>((resolve) => {
+                    try {
+                        chrome.tabs.query({ url: origin }, (tabs) => {
+                            resolve(Array.isArray(tabs) ? tabs : []);
+                        });
+                    } catch {
+                        resolve([]);
+                    }
+                });
+
+                for (const tab of matchingTabs) {
+                    if (typeof tab.id !== 'number') continue;
+                    const tabId = tab.id;
+                    if (chrome.action?.setBadgeText) {
+                        chrome.action.setBadgeText({ text: '', tabId });
+                    }
+                    try {
+                        if (scriptingApi && typeof scriptingApi.insertCSS === 'function') {
+                            await scriptingApi.insertCSS({
+                                target: { tabId, allFrames: true },
+                                files: [...DYNAMIC_SCRIPT_CSS]
+                            });
+                        }
+                        if (scriptingApi && typeof scriptingApi.executeScript === 'function') {
+                            await scriptingApi.executeScript({
+                                target: { tabId, allFrames: true },
+                                files: [...DYNAMIC_SCRIPT_JS]
+                            });
+                        }
+                    } catch (injectErr) {
+                        const msg = injectErr instanceof Error ? injectErr.message : String(injectErr);
+                        Logger.warn('Background', `Deferred tab injection failed for tab ${tabId}: ${msg}`, { tabId, origin });
+                    }
+                }
+            }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.warn('Background', `Error handling permissions.onAdded: ${errorMessage}`, { err });
         }
     }
 

@@ -1139,6 +1139,52 @@ describe('BackgroundServiceWorker', () => {
         url: expect.stringContaining('features/common/websites/websites.html')
       });
     });
+
+    it('registers script and injects into open tabs when permissions.onAdded fires', async () => {
+      const registerContentScripts = jest.fn((_scripts?: unknown) => Promise.resolve());
+      const executeScript = jest.fn((_opts?: unknown) => Promise.resolve([]));
+      const insertCSS = jest.fn((_opts?: unknown) => Promise.resolve());
+
+      (chrome as any).scripting = {
+        getRegisteredContentScripts: jest.fn(() => Promise.resolve([])),
+        registerContentScripts,
+        updateContentScripts: jest.fn(() => Promise.resolve()),
+        executeScript,
+        insertCSS
+      };
+      (chrome as any).permissions = {
+        contains: jest.fn((_opts: any, cb?: (granted: boolean) => void) => {
+          if (typeof cb === 'function') cb(true);
+          return Promise.resolve(true);
+        })
+      };
+      (chrome as any).tabs = {
+        ...(chrome as any).tabs,
+        query: jest.fn((_q: any, cb?: (tabs: any[]) => void) => {
+          const tabs = [{ id: 88, url: 'https://algomaster.io/learn/dsa/lca' }];
+          if (typeof cb === 'function') cb(tabs);
+          return Promise.resolve(tabs);
+        })
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
+        const data = {
+          whitelistedWebsites: [{ domain: 'algomaster.io', isDefault: false }]
+        };
+        if (typeof cb === 'function') cb(data);
+        return Promise.resolve(data);
+      });
+
+      await worker.handlePermissionsAdded({ origins: ['*://*.algomaster.io/*'] });
+
+      expect(registerContentScripts).toHaveBeenCalled();
+      expect(insertCSS).toHaveBeenCalledWith(
+        expect.objectContaining({ target: { tabId: 88, allFrames: true } })
+      );
+      expect(executeScript).toHaveBeenCalledWith(
+        expect.objectContaining({ target: { tabId: 88, allFrames: true } })
+      );
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '', tabId: 88 });
+    });
   });
 });
 });
