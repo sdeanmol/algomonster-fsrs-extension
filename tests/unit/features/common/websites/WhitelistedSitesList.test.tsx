@@ -98,5 +98,30 @@ describe('WebsitesApp Preact Component', () => {
         addBtn.click();
         expect(addSpy).toHaveBeenCalled();
     });
+
+    it('renders Permission Needed badge and Grant Access button for custom sites missing permission', () => {
+        const onDelete = jest.fn();
+        const onGrantPermission = jest.fn();
+        const sites = [
+            { domain: 'leetcode.com', isDefault: true },
+            { domain: 'algomaster.io', isDefault: false }
+        ];
+
+        render(
+            <WhitelistedSitesList
+                sites={sites}
+                onDelete={onDelete}
+                missingPermissionDomains={new Set(['algomaster.io'])}
+                onGrantPermission={onGrantPermission}
+            />,
+            container
+        );
+
+        expect(container.textContent).toContain('Permission Needed');
+        const grantBtn = container.querySelector('.grant-site-btn[data-site="algomaster.io"]') as HTMLButtonElement;
+        expect(grantBtn).not.toBeNull();
+        grantBtn.click();
+        expect(onGrantPermission).toHaveBeenCalledWith('algomaster.io');
+    });
 });
 

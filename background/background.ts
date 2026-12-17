@@ -10,6 +10,14 @@
  */
 import { Logger } from '@common/logger';
 import {
+    DYNAMIC_SCRIPT_JS,
+    DYNAMIC_SCRIPT_CSS,
+    DYNAMIC_SCRIPT_RUN_AT,
+    buildDynamicScriptConfig,
+    getDynamicScriptId,
+    hasHostPermission
+} from '@common/utils/sitePermissions';
+import {
     Card,
     StorageData,
     CURRENT_STORAGE_SCHEMA_VERSION,
@@ -311,13 +319,9 @@ export class AlgoRecallBackground {
                 return;
             }
 
-            const expectedJs = [
-                'features/common/marked.min.js',
-                'dist/fsrsScheduler.bundle.js',
-                'content/content.js'
-            ];
-            const expectedCss = ['features/highlighter/style.css'];
-            const expectedRunAt = 'document_idle';
+            const expectedJs = [...DYNAMIC_SCRIPT_JS];
+            const expectedCss = [...DYNAMIC_SCRIPT_CSS];
+            const expectedRunAt = DYNAMIC_SCRIPT_RUN_AT;
             const expectedAllFrames = true;
 
             const arraysEqual = (a?: string[], b?: string[]): boolean =>
@@ -359,60 +363,25 @@ export class AlgoRecallBackground {
                 const defaultDomains = new Set(DEFAULT_WHITELISTED_WEBSITES.map((s) => s.domain));
                 const registeredIds = new Set(registered.map((s) => s.id));
 
-                const hasOriginPermission = (originPattern: string): Promise<boolean> => {
-                    const permsApi = (chrome as unknown as {
-                        permissions?: {
-                            contains?: (
-                                details: { origins: string[] },
-                                callback?: (result: boolean) => void
-                            ) => Promise<boolean> | void;
-                        };
-                    }).permissions;
-                    if (!permsApi || typeof permsApi.contains !== 'function') {
-                        return Promise.resolve(false);
-                    }
-                    return new Promise((resolve) => {
-                        try {
-                            const maybePromise = permsApi.contains!({ origins: [originPattern] }, (granted) => {
-                                resolve(Boolean(granted));
-                            });
-                            if (maybePromise && typeof (maybePromise as Promise<boolean>).then === 'function') {
-                                (maybePromise as Promise<boolean>).then((g) => resolve(Boolean(g))).catch(() => resolve(false));
-                            }
-                        } catch {
-                            resolve(false);
-                        }
-                    });
-                };
-
-                const missingToRegister: Array<{
-                    id: string;
-                    matches: string[];
-                    js: string[];
-                    css: string[];
-                    runAt: string;
-                    allFrames: boolean;
-                }> = [];
+                const missingToRegister: Array<ReturnType<typeof buildDynamicScriptConfig>> = [];
 
                 for (const site of sites) {
                     if (!site || typeof site.domain !== 'string' || !site.domain || site.isDefault || defaultDomains.has(site.domain)) {
                         continue;
                     }
-                    const scriptId = `site-${site.domain.replace(/[^a-z0-9]/g, '-')}`;
+                    const scriptId = getDynamicScriptId(site.domain);
                     if (registeredIds.has(scriptId)) {
                         continue;
                     }
-                    const originPattern = `*://*.${site.domain}/*`;
-                    if (await hasOriginPermission(originPattern)) {
+                    if (await hasHostPermission(site.domain)) {
                         registeredIds.add(scriptId);
-                        missingToRegister.push({
-                            id: scriptId,
-                            matches: [originPattern],
-                            js: expectedJs,
-                            css: expectedCss,
-                            runAt: expectedRunAt,
-                            allFrames: expectedAllFrames
-                        });
+                        missingToRegister.push(buildDynamicScriptConfig(site.domain));
+                    } else {
+                        Logger.error(
+                            'Background',
+                            `Host permission missing for whitelisted domain "${site.domain}". Dynamic content script cannot be registered until granted via Popup or Websites page.`,
+                            { domain: site.domain }
+                        );
                     }
                 }
 

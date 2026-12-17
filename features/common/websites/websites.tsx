@@ -14,6 +14,13 @@ import { Logger } from '../logger';
 import { Toast } from '../ui/components/Toast';
 import { DEFAULT_WHITELISTED_WEBSITES } from '../constants';
 import { ErrorBoundary } from '@common/ui/components/ErrorBoundary';
+import {
+    buildDynamicScriptConfig,
+    getDynamicScriptId,
+    getOriginPattern,
+    hasHostPermission,
+    requestAndEnableSite
+} from '@common/utils/sitePermissions';
 
 /**
  * Record representing a whitelisted website domain and its default status.
@@ -33,6 +40,10 @@ export interface WhitelistedSitesListProps {
     sites: WhitelistedSite[];
     /** Callback invoked when user clicks delete on a domain row */
     onDelete: (domain: string) => void;
+    /** Set of custom domains that lack Chrome host permission (e.g. after backup restore) */
+    missingPermissionDomains?: ReadonlySet<string>;
+    /** Callback invoked when user clicks Grant Access on a domain row */
+    onGrantPermission?: (domain: string) => void;
 }
 
 /**
@@ -40,7 +51,9 @@ export interface WhitelistedSitesListProps {
  */
 export function WhitelistedSitesList({
     sites,
-    onDelete
+    onDelete,
+    missingPermissionDomains,
+    onGrantPermission
 }: WhitelistedSitesListProps): JSX.Element {
     if (sites.length === 0) {
         return (
@@ -69,6 +82,23 @@ export function WhitelistedSitesList({
                                 <span className="site-badge protected">
                                     Default
                                 </span>
+                            )}
+                            {!site.isDefault && missingPermissionDomains?.has(site.domain) && (
+                                <Fragment>
+                                    <span className="site-badge warning">
+                                        Permission Needed
+                                    </span>
+                                    {onGrantPermission && (
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary grant-site-btn"
+                                            data-site={site.domain}
+                                            onClick={() => onGrantPermission(site.domain)}
+                                        >
+                                            Grant Access
+                                        </button>
+                                    )}
+                                </Fragment>
                             )}
                             <button
                                 className="delete-site-btn"
@@ -195,22 +225,13 @@ export class WhitelistedWebsitesManager {
                         }
 
                         chrome.scripting.registerContentScripts(
-                            [
-                                {
-                                    id: `site-${hostname.replace(/[^a-z0-9]/g, '-')}`,
-                                    matches: [originPattern],
-                                    js: [
-                                        'features/common/marked.min.js',
-                                        'dist/fsrsScheduler.bundle.js',
-                                        'content/content.js'
-                                    ],
-                                    css: ['features/highlighter/style.css'],
-                                    runAt: 'document_idle',
-                                    allFrames: true
-                                }
-                            ],
+                            [buildDynamicScriptConfig(hostname)],
                             () => {
-                                UIUtils.checkStorageError('WhitelistedWebsites', 'Script registration error', { hostname });
+                                if (UIUtils.checkStorageError('WhitelistedWebsites', 'Script registration error', { hostname })) {
+                                    UIUtils.showToast(`Failed to register content script for ${hostname}.`);
+                                    callback?.(false);
+                                    return;
+                                }
                                 sites.push({ domain: hostname, isDefault: false });
                                 chrome.storage.local.set({ whitelistedWebsites: sites }, () => {
                                     if (UIUtils.checkStorageError('WhitelistedWebsites', 'Storage set error after script registration', { hostname })) {
@@ -235,6 +256,27 @@ export class WhitelistedWebsitesManager {
             UIUtils.showToast('Please enter a valid URL or domain.');
             callback?.(false);
         }
+    }
+
+    /**
+     * Requests host permission and registers dynamic script for an existing custom domain
+     * (e.g. after restoring from backup). Must be called synchronously inside a user click handler.
+     */
+    grantPermissionForSite(siteDomain: string, callback?: (granted: boolean) => void): void {
+        requestAndEnableSite(siteDomain, ({ granted, registered }) => {
+            if (!granted) {
+                UIUtils.showToast(`Permission request for ${siteDomain} was declined.`);
+                callback?.(false);
+                return;
+            }
+            if (!registered) {
+                UIUtils.showToast(`Permission granted for ${siteDomain}, but script registration failed.`);
+                callback?.(false);
+                return;
+            }
+            UIUtils.showToast(`Access granted for ${siteDomain}! Refresh any open ${siteDomain} tabs to use AlgoRecall.`, 4000);
+            callback?.(true);
+        });
     }
 
     /**
@@ -363,15 +405,31 @@ export function WebsitesApp({ manager: injectedManager }: WebsitesAppProps): JSX
     const manager = useMemo(() => injectedManager || new WhitelistedWebsitesManager(), [injectedManager]);
     const [sites, setSites] = useState<WhitelistedSite[]>([]);
     const [domainInput, setDomainInput] = useState<string>('');
+    const [missingPermissionDomains, setMissingPermissionDomains] = useState<Set<string>>(new Set());
+
+    const refreshMissingPermissions = useCallback(async (siteList: WhitelistedSite[]) => {
+        const customSites = siteList.filter((s) => s && !s.isDefault && s.domain);
+        if (customSites.length === 0) {
+            setMissingPermissionDomains(new Set());
+            return;
+        }
+        const checks = await Promise.all(
+            customSites.map(async (s) => ({ domain: s.domain, granted: await hasHostPermission(s.domain) }))
+        );
+        const missing = new Set(checks.filter((c) => !c.granted).map((c) => c.domain));
+        setMissingPermissionDomains(missing);
+    }, []);
 
     useEffect(() => {
         manager.onUpdate = (updatedSites) => {
             setSites([...updatedSites]);
+            void refreshMissingPermissions(updatedSites);
         };
         manager.loadAndRenderSites((loadedSites) => {
             setSites(loadedSites);
+            void refreshMissingPermissions(loadedSites);
         });
-    }, [manager]);
+    }, [manager, refreshMissingPermissions]);
 
     const handleAdd = useCallback(() => {
         manager.handleAddWebsite(domainInput, (success) => {
@@ -381,6 +439,18 @@ export function WebsitesApp({ manager: injectedManager }: WebsitesAppProps): JSX
 
     const handleDelete = useCallback((domain: string) => {
         manager.handleDeleteWebsite(domain);
+    }, [manager]);
+
+    const handleGrantPermission = useCallback((domain: string) => {
+        manager.grantPermissionForSite(domain, (granted) => {
+            if (granted) {
+                setMissingPermissionDomains((prev) => {
+                    const next = new Set(prev);
+                    next.delete(domain);
+                    return next;
+                });
+            }
+        });
     }, [manager]);
 
     const handleRestoreDefaults = useCallback(() => {
@@ -448,7 +518,12 @@ export function WebsitesApp({ manager: injectedManager }: WebsitesAppProps): JSX
                     <h2>📋 Whitelisted Platforms</h2>
                     <div className="whitelist-container">
                         <ul id="whitelisted-sites-list" className="sites-list">
-                            <WhitelistedSitesList sites={sites} onDelete={handleDelete} />
+                            <WhitelistedSitesList
+                                sites={sites}
+                                onDelete={handleDelete}
+                                missingPermissionDomains={missingPermissionDomains}
+                                onGrantPermission={handleGrantPermission}
+                            />
                         </ul>
                         <button
                             id="restore-defaults-btn"

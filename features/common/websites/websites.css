@@ -225,6 +225,18 @@ body {
     border-color: var(--md-border);
 }
 
+.site-badge.warning {
+    background-color: var(--md-warning-container);
+    color: var(--md-on-warning-container);
+    border-color: var(--md-border);
+}
+
+.grant-site-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+    min-height: 28px;
+}
+
 /**
  * Custom Domain Deletion Button
  * Listened to by features/common/websites/websites.ts to revoke optional host permissions

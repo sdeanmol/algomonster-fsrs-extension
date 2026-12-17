@@ -492,6 +492,55 @@ describe('Popup Preact Components', () => {
             expect(container.querySelector('.static-review-banner')).not.toBeNull();
             expect(container.querySelector('.footer-modern')).not.toBeNull();
         });
+
+        it('shows #site-permission-warning-banner when active tab is a custom whitelisted site missing host permission', async () => {
+            (global.chrome as any).tabs = {
+                ...(global.chrome as any).tabs,
+                query: jest.fn((_q: any, cb: any) => cb([{ id: 42, url: 'https://algomaster.io/learn/dsa/lca' }])),
+                reload: jest.fn()
+            };
+            (global.chrome as any).permissions = {
+                contains: jest.fn((_opts: any, cb?: (granted: boolean) => void) => {
+                    if (typeof cb === 'function') cb(false);
+                    return Promise.resolve(false);
+                }),
+                request: jest.fn((_opts: any, cb?: (granted: boolean) => void) => {
+                    if (typeof cb === 'function') cb(true);
+                })
+            };
+            (global.chrome as any).scripting = {
+                getRegisteredContentScripts: jest.fn(() => Promise.resolve([])),
+                registerContentScripts: jest.fn(() => Promise.resolve()),
+                updateContentScripts: jest.fn(() => Promise.resolve())
+            };
+            (global.chrome as any).storage.local.get = jest.fn((_keys: any, cb?: any) => {
+                const data = {
+                    fsrsCards: [],
+                    whitelistedWebsites: [
+                        { domain: 'algo.monster', isDefault: true },
+                        { domain: 'algomaster.io', isDefault: false }
+                    ]
+                };
+                if (typeof cb === 'function') cb(data);
+                return Promise.resolve(data);
+            });
+
+            render(<PopupApp />, container);
+            await new Promise((r) => setTimeout(r, 30));
+
+            const banner = container.querySelector('#site-permission-warning-banner') as HTMLElement;
+            expect(banner).not.toBeNull();
+            expect(banner.classList.contains('hide-panel')).toBe(false);
+            expect(banner.textContent).toContain('algomaster.io');
+
+            const grantBtn = container.querySelector('#grant-site-permission-btn') as HTMLButtonElement;
+            expect(grantBtn).not.toBeNull();
+            grantBtn.click();
+            expect((global.chrome as any).permissions.request).toHaveBeenCalledWith(
+                { origins: ['*://*.algomaster.io/*'] },
+                expect.any(Function)
+            );
+        });
     });
 });
 

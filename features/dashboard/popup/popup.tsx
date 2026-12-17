@@ -37,6 +37,7 @@ import {
 import { ThemeSync } from '../../common/theme-sync';
 import { ActionService } from '../../common/services/actionService';
 import { getLastReviewDate } from '../../common/utils/cardUtils';
+import { hasHostPermission, requestAndEnableSite } from '@common/utils/sitePermissions';
 import AbstractScheduler from '../../tracker/scheduler/scheduler';
 import FsrsScheduler from '@tracker/scheduler/fsrsScheduler';
 import { normalizeOcclusionSettings } from '../../occlusion/occlusionUtils';
@@ -1049,6 +1050,7 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
     const [goalInputVal, setGoalInputVal] = useState<string>(String(DEFAULT_DAILY_GOAL));
     const [isCheckingNow, setIsCheckingNow] = useState<boolean>(false);
     const [occlusionSettings, setOcclusionSettings] = useState<OcclusionBoxSettings>(() => ({ ...DEFAULT_OCCLUSION_SETTINGS }));
+    const [missingSitePermission, setMissingSitePermission] = useState<{ domain: string; tabId?: number } | null>(null);
     const heatmapGridRef = useRef<HTMLDivElement>(null);
 
     // ── 2. Load Stored Data on Mount & Reloads ──
@@ -1067,7 +1069,8 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                     'unlockedAchievements',
                     'studyPlanSettings',
                     'fsrsGlobalParams',
-                    'occlusionSettings'
+                    'occlusionSettings',
+                    'whitelistedWebsites'
                 ])) as StorageData & {
                     tagRegistry?: TagEntry[];
                     ratingPromptState?: { status?: string; snoozedUntil?: number };
@@ -1123,6 +1126,38 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                 }
                 setRatingStatus((rating.status as 'unrated' | 'snoozed' | 'rated') || 'unrated');
                 setHasLoadedStorage(true);
+
+                // Check if active tab is on a custom whitelisted site missing Chrome host permission
+                const customSites = (Array.isArray(result.whitelistedWebsites) ? result.whitelistedWebsites : [])
+                    .filter((s) => s && typeof s.domain === 'string' && s.domain && !s.isDefault);
+                if (customSites.length > 0 && chrome.tabs?.query) {
+                    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                        const activeTab = tabs && tabs[0];
+                        const rawUrl = activeTab?.url;
+                        if (!rawUrl || (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://'))) {
+                            setMissingSitePermission(null);
+                            return;
+                        }
+                        try {
+                            let host = new URL(rawUrl).hostname.toLowerCase();
+                            if (host.startsWith('www.')) host = host.slice(4);
+                            const matched = customSites.find(
+                                (s) => host === s.domain.toLowerCase() || host.endsWith(`.${s.domain.toLowerCase()}`)
+                            );
+                            if (!matched) {
+                                setMissingSitePermission(null);
+                                return;
+                            }
+                            void hasHostPermission(matched.domain).then((granted) => {
+                                setMissingSitePermission(granted ? null : { domain: matched.domain, tabId: activeTab?.id });
+                            });
+                        } catch {
+                            setMissingSitePermission(null);
+                        }
+                    });
+                } else {
+                    setMissingSitePermission(null);
+                }
             }
 
             if (typeof Notification !== 'undefined') {
@@ -1885,6 +1920,43 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                         Enable
                     </button>
                 </div>
+
+                {/* Custom Site Host Permission Warning Banner (e.g. after backup restore) */}
+                {missingSitePermission ? (
+                    <div id="site-permission-warning-banner" className="banner warning-banner">
+                        <div className="banner-content">
+                            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                                <line x1="12" y1="9" x2="12" y2="13" />
+                                <line x1="12" y1="17" x2="12.01" y2="17" />
+                            </svg>
+                            <span>
+                                Access needed for <strong>{missingSitePermission.domain}</strong> to show the tracker.
+                            </span>
+                        </div>
+                        <button
+                            id="grant-site-permission-btn"
+                            type="button"
+                            className="btn-text-accent"
+                            onClick={() => {
+                                const target = missingSitePermission;
+                                requestAndEnableSite(target.domain, ({ granted, registered }) => {
+                                    if (!granted) {
+                                        showStatus(`Permission for ${target.domain} was declined.`, true);
+                                        return;
+                                    }
+                                    setMissingSitePermission(null);
+                                    if (registered && typeof target.tabId === 'number' && chrome.tabs?.reload) {
+                                        chrome.tabs.reload(target.tabId);
+                                    }
+                                    showStatus(`Enabled AlgoRecall on ${target.domain}!`);
+                                });
+                            }}
+                        >
+                            Enable
+                        </button>
+                    </div>
+                ) : null}
 
                 {/* Rating Prompt Card: Engagement gated (>= 1 cards saved) */}
                 <div
