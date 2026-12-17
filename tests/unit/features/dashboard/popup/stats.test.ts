@@ -139,7 +139,7 @@ describe('StatsComponent (Popup)', () => {
 
       await component.load();
       const panel = document.getElementById('gamification-panel');
-      expect(panel?.innerHTML).toContain('Welcome to Spaced Repetitions!');
+      expect(panel?.innerHTML).toContain('Welcome to AlgoRecall!');
     });
 
     it('renders level titles across Apprentice, Specialist, Expert, Grandmaster thresholds', async () => {

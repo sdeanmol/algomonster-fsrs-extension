@@ -873,7 +873,7 @@ export function StatsDashboardApp({
                     <div className="achievement-state">
                         <div className="achievement-title achievement-title-muted">
                             <svg className="svg-icon achievement-title-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                            Welcome to Spaced Repetitions!
+                            Welcome to AlgoRecall!
                         </div>
                         <div className="achievement-subtitle">Highlight text or open FSRS widget on problems to save your first pattern.</div>
                     </div>
