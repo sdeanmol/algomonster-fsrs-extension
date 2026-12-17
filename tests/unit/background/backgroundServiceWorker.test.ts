@@ -1033,6 +1033,75 @@ describe('BackgroundServiceWorker', () => {
       );
     });
   });
+
+  describe('syncDynamicContentScripts (missing site-* recovery)', () => {
+    it('registers missing site-* content scripts for non-default whitelisted sites with host permission', async () => {
+      const registerContentScripts = jest.fn((_scripts?: unknown) => Promise.resolve());
+      const updateContentScripts = jest.fn(() => Promise.resolve());
+      const getRegisteredContentScripts = jest.fn(() => Promise.resolve([]));
+
+      (chrome as any).scripting = {
+        getRegisteredContentScripts,
+        registerContentScripts,
+        updateContentScripts
+      };
+      (chrome as any).permissions = {
+        contains: jest.fn((_opts: any, cb?: (granted: boolean) => void) => {
+          if (typeof cb === 'function') cb(true);
+          return Promise.resolve(true);
+        })
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
+        const data = {
+          whitelistedWebsites: [
+            { domain: 'algo.monster', isDefault: true },
+            { domain: 'algomaster.io', isDefault: false }
+          ]
+        };
+        if (typeof cb === 'function') cb(data);
+        return Promise.resolve(data);
+      });
+
+      await worker.syncDynamicContentScripts();
+
+      expect(registerContentScripts).toHaveBeenCalledWith([
+        expect.objectContaining({
+          id: 'site-algomaster-io',
+          matches: ['*://*.algomaster.io/*'],
+          js: ['features/common/marked.min.js', 'dist/fsrsScheduler.bundle.js', 'content/content.js'],
+          css: ['features/highlighter/style.css'],
+          runAt: 'document_idle',
+          allFrames: true
+        })
+      ]);
+    });
+
+    it('skips registering site-* scripts when host permission is missing', async () => {
+      const registerContentScripts = jest.fn((_scripts?: unknown) => Promise.resolve());
+      (chrome as any).scripting = {
+        getRegisteredContentScripts: jest.fn(() => Promise.resolve([])),
+        registerContentScripts,
+        updateContentScripts: jest.fn(() => Promise.resolve())
+      };
+      (chrome as any).permissions = {
+        contains: jest.fn((_opts: any, cb?: (granted: boolean) => void) => {
+          if (typeof cb === 'function') cb(false);
+          return Promise.resolve(false);
+        })
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
+        const data = {
+          whitelistedWebsites: [{ domain: 'algomaster.io', isDefault: false }]
+        };
+        if (typeof cb === 'function') cb(data);
+        return Promise.resolve(data);
+      });
+
+      await worker.syncDynamicContentScripts();
+
+      expect(registerContentScripts).not.toHaveBeenCalled();
+    });
+  });
 });
 });
 

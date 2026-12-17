@@ -122,6 +122,11 @@ export class AlgoRecallBackground {
     bindEvents(): void {
         try {
             chrome.runtime.onInstalled.addListener(this.handleInstalled.bind(this));
+            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onStartup) {
+                chrome.runtime.onStartup.addListener(() => {
+                    void this.syncDynamicContentScripts();
+                });
+            }
             if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onUpdateAvailable) {
                 chrome.runtime.onUpdateAvailable.addListener(this.handleUpdateAvailable.bind(this));
             }
@@ -280,6 +285,14 @@ export class AlgoRecallBackground {
                         runAt?: string;
                         allFrames?: boolean;
                     }>>;
+                    registerContentScripts?: (scripts: Array<{
+                        id: string;
+                        matches?: string[];
+                        js?: string[];
+                        css?: string[];
+                        runAt?: string;
+                        allFrames?: boolean;
+                    }>) => Promise<void>;
                     updateContentScripts?: (scripts: Array<{
                         id: string;
                         matches?: string[];
@@ -293,8 +306,7 @@ export class AlgoRecallBackground {
 
             if (
                 !scriptingApi ||
-                typeof scriptingApi.getRegisteredContentScripts !== 'function' ||
-                typeof scriptingApi.updateContentScripts !== 'function'
+                typeof scriptingApi.getRegisteredContentScripts !== 'function'
             ) {
                 return;
             }
@@ -314,10 +326,8 @@ export class AlgoRecallBackground {
                 a.length === b.length &&
                 a.every((val, idx) => val === b[idx]);
 
-            const registered = await scriptingApi.getRegisteredContentScripts();
-            if (!Array.isArray(registered) || registered.length === 0) {
-                return;
-            }
+            const registeredRaw = await scriptingApi.getRegisteredContentScripts();
+            const registered = Array.isArray(registeredRaw) ? registeredRaw : [];
 
             const drifted = registered.filter(
                 (script) =>
@@ -329,7 +339,7 @@ export class AlgoRecallBackground {
                         script.allFrames !== expectedAllFrames)
             );
 
-            if (drifted.length > 0) {
+            if (drifted.length > 0 && typeof scriptingApi.updateContentScripts === 'function') {
                 await scriptingApi.updateContentScripts(
                     drifted.map((script) => ({
                         id: script.id,
@@ -341,6 +351,75 @@ export class AlgoRecallBackground {
                     }))
                 );
                 Logger.info('Background', `Re-synced ${drifted.length} dynamic content script(s) on update.`);
+            }
+
+            if (typeof scriptingApi.registerContentScripts === 'function' && chrome.storage?.local) {
+                const storageData = (await chrome.storage.local.get(['whitelistedWebsites'])) as StorageData;
+                const sites = Array.isArray(storageData?.whitelistedWebsites) ? storageData.whitelistedWebsites : [];
+                const defaultDomains = new Set(DEFAULT_WHITELISTED_WEBSITES.map((s) => s.domain));
+                const registeredIds = new Set(registered.map((s) => s.id));
+
+                const hasOriginPermission = (originPattern: string): Promise<boolean> => {
+                    const permsApi = (chrome as unknown as {
+                        permissions?: {
+                            contains?: (
+                                details: { origins: string[] },
+                                callback?: (result: boolean) => void
+                            ) => Promise<boolean> | void;
+                        };
+                    }).permissions;
+                    if (!permsApi || typeof permsApi.contains !== 'function') {
+                        return Promise.resolve(false);
+                    }
+                    return new Promise((resolve) => {
+                        try {
+                            const maybePromise = permsApi.contains!({ origins: [originPattern] }, (granted) => {
+                                resolve(Boolean(granted));
+                            });
+                            if (maybePromise && typeof (maybePromise as Promise<boolean>).then === 'function') {
+                                (maybePromise as Promise<boolean>).then((g) => resolve(Boolean(g))).catch(() => resolve(false));
+                            }
+                        } catch {
+                            resolve(false);
+                        }
+                    });
+                };
+
+                const missingToRegister: Array<{
+                    id: string;
+                    matches: string[];
+                    js: string[];
+                    css: string[];
+                    runAt: string;
+                    allFrames: boolean;
+                }> = [];
+
+                for (const site of sites) {
+                    if (!site || typeof site.domain !== 'string' || !site.domain || site.isDefault || defaultDomains.has(site.domain)) {
+                        continue;
+                    }
+                    const scriptId = `site-${site.domain.replace(/[^a-z0-9]/g, '-')}`;
+                    if (registeredIds.has(scriptId)) {
+                        continue;
+                    }
+                    const originPattern = `*://*.${site.domain}/*`;
+                    if (await hasOriginPermission(originPattern)) {
+                        registeredIds.add(scriptId);
+                        missingToRegister.push({
+                            id: scriptId,
+                            matches: [originPattern],
+                            js: expectedJs,
+                            css: expectedCss,
+                            runAt: expectedRunAt,
+                            allFrames: expectedAllFrames
+                        });
+                    }
+                }
+
+                if (missingToRegister.length > 0) {
+                    await scriptingApi.registerContentScripts(missingToRegister);
+                    Logger.info('Background', `Registered ${missingToRegister.length} missing dynamic content script(s).`);
+                }
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
