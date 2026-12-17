@@ -1102,6 +1102,44 @@ describe('BackgroundServiceWorker', () => {
       expect(registerContentScripts).not.toHaveBeenCalled();
     });
   });
+
+  describe('checkTabMissingSitePermission (toolbar badge + notification)', () => {
+    it('sets per-tab ! badge and sends notification when tab visits custom whitelisted site without host permission', async () => {
+      (chrome as any).permissions = {
+        contains: jest.fn((_opts: any, cb?: (granted: boolean) => void) => {
+          if (typeof cb === 'function') cb(false);
+          return Promise.resolve(false);
+        })
+      };
+      (chrome.storage.local.get as jest.Mock).mockImplementation((_keys: any, cb?: any) => {
+        const data = {
+          whitelistedWebsites: [{ domain: 'algomaster.io', isDefault: false }]
+        };
+        if (typeof cb === 'function') cb(data);
+        return Promise.resolve(data);
+      });
+
+      await worker.checkTabMissingSitePermission(77, 'https://algomaster.io/learn/dsa/lca');
+
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '!', tabId: 77 });
+      expect(chrome.action.setBadgeBackgroundColor).toHaveBeenCalledWith({ color: '#f59e0b', tabId: 77 });
+      expect(chrome.notifications.create).toHaveBeenCalledWith(
+        'algo-missing-perm-algomaster.io',
+        expect.objectContaining({
+          title: 'AlgoRecall: Permission Needed',
+          message: expect.stringContaining('algomaster.io')
+        }),
+        expect.any(Function)
+      );
+    });
+
+    it('opens websites.html when missing-permission notification is clicked', () => {
+      worker.handleNotificationClicked('algo-missing-perm-algomaster.io');
+      expect(chrome.tabs.create).toHaveBeenCalledWith({
+        url: expect.stringContaining('features/common/websites/websites.html')
+      });
+    });
+  });
 });
 });
 

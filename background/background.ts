@@ -85,6 +85,8 @@ export class AlgoRecallBackground {
     private isCheckingDueCards: boolean = false;
     /** Tracks whether an extension update reload was deferred while a Pomodoro timer was running */
     private pendingExtensionUpdate: boolean = false;
+    /** Tracks custom domains already notified for missing host permission in this worker session */
+    private notifiedMissingPermissionDomains: Set<string> = new Set();
 
     /**
      * Initializes service worker lifecycle hooks, alarm schedules, and badge state.
@@ -151,6 +153,26 @@ export class AlgoRecallBackground {
             }
             if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onCommand) {
                 chrome.commands.onCommand.addListener(this.handleCommand.bind(this));
+            }
+            if (typeof chrome !== 'undefined' && chrome.tabs) {
+                if (chrome.tabs.onUpdated) {
+                    chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+                        if (changeInfo.url || changeInfo.status === 'complete') {
+                            void this.checkTabMissingSitePermission(tabId, changeInfo.url || tab?.url);
+                        }
+                    });
+                }
+                if (chrome.tabs.onActivated) {
+                    chrome.tabs.onActivated.addListener((activeInfo) => {
+                        if (typeof chrome.tabs.get === 'function') {
+                            chrome.tabs.get(activeInfo.tabId, (tab) => {
+                                if (!chrome.runtime?.lastError && tab?.url) {
+                                    void this.checkTabMissingSitePermission(activeInfo.tabId, tab.url);
+                                }
+                            });
+                        }
+                    });
+                }
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1402,6 +1424,73 @@ export class AlgoRecallBackground {
     }
 
     /**
+     * Checks if a tab is visiting a custom whitelisted site that lacks Chrome host permission.
+     * Sets a per-tab `!` toolbar badge and dispatches a one-time notification pointing to Websites settings.
+     */
+    async checkTabMissingSitePermission(tabId: number, rawUrl?: string): Promise<void> {
+        try {
+            if (!rawUrl || (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://'))) {
+                return;
+            }
+            if (typeof chrome === 'undefined' || !chrome.storage?.local) {
+                return;
+            }
+
+            let host = new URL(rawUrl).hostname.toLowerCase();
+            if (host.startsWith('www.')) host = host.slice(4);
+            if (!host) return;
+
+            const data = (await chrome.storage.local.get(['whitelistedWebsites'])) as StorageData;
+            const sites = Array.isArray(data?.whitelistedWebsites) ? data.whitelistedWebsites : [];
+            const defaultDomains = new Set(DEFAULT_WHITELISTED_WEBSITES.map((s) => s.domain.toLowerCase()));
+            const matched = sites.find(
+                (s) =>
+                    s &&
+                    typeof s.domain === 'string' &&
+                    s.domain &&
+                    !s.isDefault &&
+                    !defaultDomains.has(s.domain.toLowerCase()) &&
+                    (host === s.domain.toLowerCase() || host.endsWith(`.${s.domain.toLowerCase()}`))
+            );
+
+            if (!matched) {
+                return;
+            }
+
+            const granted = await hasHostPermission(matched.domain);
+            if (granted) {
+                this.notifiedMissingPermissionDomains.delete(matched.domain);
+                return;
+            }
+
+            if (chrome.action?.setBadgeText) {
+                chrome.action.setBadgeText({ text: '!', tabId });
+            }
+            if (chrome.action?.setBadgeBackgroundColor) {
+                chrome.action.setBadgeBackgroundColor({ color: '#f59e0b', tabId });
+            }
+
+            if (
+                BROWSER_CONFIG.supportsNotifications &&
+                typeof chrome.notifications?.create === 'function' &&
+                !this.notifiedMissingPermissionDomains.has(matched.domain)
+            ) {
+                this.notifiedMissingPermissionDomains.add(matched.domain);
+                this.dispatchSystemNotification(
+                    `algo-missing-perm-${matched.domain}`,
+                    'AlgoRecall: Permission Needed',
+                    `Click to grant access for ${matched.domain} so the tracker can load.`,
+                    2,
+                    false
+                );
+            }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : String(err);
+            Logger.warn('Background', `Failed checking tab site permission: ${errorMessage}`, { tabId, err });
+        }
+    }
+
+    /**
      * Routes navigation actions when users click a desktop notification banner,
      * opening the corresponding extension page (Pomodoro, Weekly Summary, or Dashboard).
      * @param notificationId - Unique identifier of the clicked notification.
@@ -1414,6 +1503,8 @@ export class AlgoRecallBackground {
                 chrome.tabs.create({ url: chrome.runtime.getURL('features/dashboard/pomodoro/pomodoro.html') });
             } else if (notificationId === 'algo-weekly-summary') {
                 chrome.tabs.create({ url: chrome.runtime.getURL('features/dashboard/summary/summary.html') });
+            } else if (notificationId.startsWith('algo-missing-perm-')) {
+                chrome.tabs.create({ url: chrome.runtime.getURL('features/common/websites/websites.html') });
             } else {
                 chrome.tabs.create({ url: chrome.runtime.getURL('features/dashboard/popup/popup.html') });
             }
