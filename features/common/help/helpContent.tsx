@@ -394,15 +394,6 @@ export function OverviewTabContent(): JSX.Element {
                             <li><strong>Show Analytics &amp; Charts Switch:</strong> Controls whether the Activity &amp;
                                 Charts card is displayed inside the popup. Disabling this compresses the popup window
                                 into a streamlined, ultra-compact review list.</li>
-                            <li><strong>Developer Mode Switch:</strong> For advanced troubleshooting. Enabling reveals:
-                                <ul style={{ marginTop: '4px' }}>
-                                    <li>A <code>1 min (Dev)</code> interval option in notification settings.</li>
-                                    <li>Test notification trigger buttons (<em>Send Test Notification</em>, <em>Send
-                                            Test Summary</em>).</li>
-                                    <li>An <strong>Export Debug Logs</strong> button that downloads internal console
-                                        logs (<code>algorecall_debug_logs_*.json</code>) for debugging.</li>
-                                </ul>
-                            </li>
                             <li><strong>Manage Active Websites:</strong> Opens <code>websites.html</code> to whitelist
                                 custom coding sites, documentation domains, or personal blogs where you want the
                                 floating logger and highlighter active.</li>
