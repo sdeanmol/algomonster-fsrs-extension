@@ -1016,7 +1016,7 @@ describe('Highlighter Component', () => {
 
   // ─── createHighlight wrapper ──────────────────────────────────────────
   it('createHighlight calls saveHighlight', () => {
-    const spy = jest.spyOn(highlighter, 'saveHighlight').mockImplementation(() => {});
+    const spy = jest.spyOn(highlighter, 'saveHighlight').mockImplementation(() => null);
     highlighter.createHighlight('#ff0000', 'underline');
     expect(spy).toHaveBeenCalledWith('#ff0000', 'underline');
   });
@@ -1454,6 +1454,46 @@ describe('Highlighter Component', () => {
     highlighter.positionTooltip(390, 290, 250);
     expect(parseFloat(tooltip.style.left)).toBe(400 - 220 - 8);
     expect(parseFloat(tooltip.style.top)).toBe(250 - 36 - 8);
+  });
+
+  it('positions edit tooltip near click coordinates rather than right edge of wide highlight', () => {
+    highlighter.createHighlighterUI();
+    const tooltip = document.getElementById('algo-highlight-tooltip')!;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+
+    tooltip.getBoundingClientRect = () => ({
+      width: 300, height: 40, left: 0, top: 0, right: 300, bottom: 40, x: 0, y: 0, toJSON: () => ({})
+    }) as DOMRect;
+
+    const fakeRange = {
+      getClientRects: () => [
+        { left: 50, right: 1100, top: 100, bottom: 120, width: 1050, height: 20 }
+      ],
+      getBoundingClientRect: () => ({
+        left: 50, right: 1100, top: 100, bottom: 140, width: 1050, height: 40
+      })
+    } as unknown as Range;
+
+    highlighter.state.marks = [{
+      id: 'mark_wide',
+      createdAt: 1,
+      url: 'https://example.com',
+      text: 'wide highlight',
+      color: '#ff0000'
+    }];
+    highlighter.state.activeMarkRanges = [{
+      markId: 'mark_wide',
+      range: fakeRange,
+      color: '#ff0000'
+    }];
+
+    window.getSelection()?.removeAllRanges();
+    window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 250, clientY: 110 }));
+
+    // Centered around clientX (250 - 300 / 2 = 100), not clamped to right edge (1200 - 300 - 8 = 892)
+    expect(parseFloat(tooltip.style.left)).toBe(100);
+    expect(parseFloat(tooltip.style.top)).toBe(126);
   });
 
 });

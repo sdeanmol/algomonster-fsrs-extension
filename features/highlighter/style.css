@@ -1661,7 +1661,7 @@ input.algo-tag-inline-input::placeholder,
     box-shadow: var(--w-popover-shadow) !important;
     margin: 0;
     width: max-content;
-    max-width: min(320px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     box-sizing: border-box;
 }
@@ -1944,6 +1944,45 @@ input.algo-tag-inline-input::placeholder,
 .algo-tooltip-icon-btn[aria-expanded="true"] {
     background: var(--w-primary-container);
     color: var(--w-on-primary-container);
+}
+
+.algo-bar-cue-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    border: none;
+    background: transparent;
+    color: var(--w-text-med);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    user-select: none;
+}
+
+@media (hover: hover) {
+    .algo-bar-cue-btn:hover:not(.is-done) {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--w-text);
+    }
+
+    #algo-highlight-tooltip.light-theme .algo-bar-cue-btn:hover:not(.is-done) {
+        background: rgba(0, 0, 0, 0.06);
+    }
+}
+
+.algo-bar-cue-btn.is-done {
+    background: #188038;
+    color: #ffffff;
+}
+
+.algo-tooltip-btn-label {
+    line-height: 1;
 }
 
 .algo-tooltip-icon-btn.has-content::after {

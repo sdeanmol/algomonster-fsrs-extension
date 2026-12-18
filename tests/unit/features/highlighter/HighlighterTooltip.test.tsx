@@ -232,8 +232,7 @@ describe('Highlighter Preact Tooltip Components', () => {
             expect(onLinkCard).toHaveBeenCalled();
         });
 
-        it('TASK-014: shows elaboration prompt placeholder and triggers onCreateRetrievalCue', () => {
-            const onCreateRetrievalCue = jest.fn();
+        it('TASK-014: shows elaboration prompt placeholder and omits duplicate cue button in notes drawer', () => {
             const mark: HighlightMark = {
                 id: 'mark_cue',
                 createdAt: 200,
@@ -250,20 +249,13 @@ describe('Highlighter Preact Tooltip Components', () => {
                     onSaveCategory={jest.fn()}
                     onSaveNote={jest.fn()}
                     onLinkCard={jest.fn()}
-                    onCreateRetrievalCue={onCreateRetrievalCue}
                 />,
                 container
             );
 
             const noteInput = container.querySelector('.algo-note-input') as HTMLInputElement;
             expect(noteInput.getAttribute('aria-label')).toContain('Rephrase in your own words');
-
-            const cueBtn = container.querySelector('.algo-cue-btn') as HTMLButtonElement;
-            expect(cueBtn).not.toBeNull();
-            expect(cueBtn.getAttribute('aria-label')).toBe('Create Retrieval Cue');
-            cueBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            expect(onCreateRetrievalCue).toHaveBeenCalledTimes(1);
-            expect(cueBtn.textContent).toContain('Cue Added');
+            expect(container.querySelector('.algo-cue-btn')).toBeNull();
         });
     });
 
@@ -469,6 +461,101 @@ describe('Highlighter Preact Tooltip Components', () => {
 
             bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
             expect(document.activeElement).toBe(focusables[0]);
+        });
+
+        it('shows Note and Retrieval Cue in algo-tooltip-bar when highlighting text and auto-creates mark on interaction', () => {
+            const onEnsureMarkCreated = jest.fn<() => string | null>().mockReturnValue('mark_new_1');
+            const onCreateRetrievalCue = jest.fn();
+
+            render(
+                <HighlighterTooltipView
+                    existingMarkId={null}
+                    currentColor={null}
+                    activeType="highlight"
+                    paletteColors={['#ff0000']}
+                    defaultHighlightColor="#ffff00"
+                    mark={undefined}
+                    onSelectType={jest.fn()}
+                    onSelectColor={jest.fn()}
+                    onColorInput={jest.fn()}
+                    onColorChange={jest.fn()}
+                    onColorBlur={jest.fn()}
+                    onCacheSelection={jest.fn()}
+                    onDelete={jest.fn()}
+                    onSaveCategory={jest.fn()}
+                    onSaveNote={jest.fn()}
+                    onLinkCard={jest.fn()}
+                    onCreateRetrievalCue={onCreateRetrievalCue}
+                    onEnsureMarkCreated={onEnsureMarkCreated}
+                />,
+                container
+            );
+
+            const bar = container.querySelector('.algo-tooltip-bar') as HTMLElement;
+            const noteBtn = bar.querySelector('.algo-note-toggle-btn') as HTMLButtonElement;
+            const cueBtn = bar.querySelector('.algo-bar-cue-btn') as HTMLButtonElement;
+
+            expect(noteBtn).not.toBeNull();
+            expect(noteBtn.getAttribute('aria-label')).toBe('Add note');
+            expect(noteBtn.querySelector('svg')).not.toBeNull();
+            expect(cueBtn).not.toBeNull();
+            expect(cueBtn.textContent).toContain('+ Cue');
+
+            cueBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            expect(onEnsureMarkCreated).toHaveBeenCalledTimes(1);
+            expect(onCreateRetrievalCue).toHaveBeenCalledTimes(1);
+            expect(cueBtn.textContent).toContain('Cue Added');
+
+            noteBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            expect(onEnsureMarkCreated).toHaveBeenCalledTimes(2);
+            expect(container.querySelector('.algo-note-section')).not.toBeNull();
+        });
+
+        it('shows Edit Note option in algo-tooltip-bar after highlighting', () => {
+            const mark: HighlightMark = {
+                id: 'mark_existing',
+                createdAt: 100,
+                url: 'https://example.com',
+                text: 'two pointers',
+                color: '#ff0000',
+                note: 'left and right'
+            };
+
+            render(
+                <HighlighterTooltipView
+                    existingMarkId="mark_existing"
+                    currentColor="#ff0000"
+                    activeType="highlight"
+                    paletteColors={['#ff0000']}
+                    defaultHighlightColor="#ffff00"
+                    mark={mark}
+                    onSelectType={jest.fn()}
+                    onSelectColor={jest.fn()}
+                    onColorInput={jest.fn()}
+                    onColorChange={jest.fn()}
+                    onColorBlur={jest.fn()}
+                    onCacheSelection={jest.fn()}
+                    onDelete={jest.fn()}
+                    onSaveCategory={jest.fn()}
+                    onSaveNote={jest.fn()}
+                    onLinkCard={jest.fn()}
+                    onCreateRetrievalCue={jest.fn()}
+                />,
+                container
+            );
+
+            const editNoteBtn = container.querySelector('.algo-tooltip-bar .algo-note-toggle-btn') as HTMLButtonElement;
+            const barCueBtn = container.querySelector('.algo-tooltip-bar .algo-bar-cue-btn') as HTMLButtonElement;
+            expect(editNoteBtn).not.toBeNull();
+            expect(editNoteBtn.getAttribute('aria-label')).toBe('Edit note');
+            expect(editNoteBtn.querySelector('svg')).not.toBeNull();
+            expect(barCueBtn).not.toBeNull();
+            expect(barCueBtn.textContent).toContain('+ Cue');
+
+            editNoteBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            const noteInput = container.querySelector('.algo-note-input') as HTMLInputElement;
+            expect(noteInput).not.toBeNull();
+            expect(noteInput.value).toBe('left and right');
         });
     });
 });

@@ -388,21 +388,20 @@ export interface HighlighterNotesSectionProps {
     onSaveNote: (note: string) => void;
     onLinkCard: () => void;
     onCreateRetrievalCue?: () => void;
+    onEnsureMarkCreated?: () => string | null;
     onClampPosition?: (width: number, height: number) => void;
 }
 
 /**
- * Preact component for category selection, elaboration note annotation, card linking, and retrieval cue creation.
+ * Preact component for category selection, elaboration note annotation, and card linking.
  */
 export function HighlighterNotesSection({
     mark,
     onSaveCategory,
     onSaveNote,
-    onLinkCard,
-    onCreateRetrievalCue
+    onLinkCard
 }: HighlighterNotesSectionProps): VNode {
     const [isLinked, setIsLinked] = useState(false);
-    const [isCueCreated, setIsCueCreated] = useState(false);
     const categories = ['', 'Key Insight', 'Gotcha', 'Edge Case', 'Pattern'];
 
     const handleLinkClick = () => {
@@ -413,19 +412,6 @@ export function HighlighterNotesSection({
         setTimeout(() => {
             safeFlushSync(() => {
                 setIsLinked(false);
-            });
-        }, 1500);
-    };
-
-    const handleCreateCueClick = () => {
-        if (!onCreateRetrievalCue) return;
-        onCreateRetrievalCue();
-        safeFlushSync(() => {
-            setIsCueCreated(true);
-        });
-        setTimeout(() => {
-            safeFlushSync(() => {
-                setIsCueCreated(false);
             });
         }, 1500);
     };
@@ -460,18 +446,6 @@ export function HighlighterNotesSection({
                         </svg>
                     )}
                 </button>
-
-                {onCreateRetrievalCue && (
-                    <button
-                        type="button"
-                        className={`algo-cue-btn${isCueCreated ? ' is-done' : ''}`}
-                        title="Create Retrieval Cue ({{c1::...}})"
-                        aria-label="Create Retrieval Cue"
-                        onClick={handleCreateCueClick}
-                    >
-                        {isCueCreated ? '✓ Cue Added' : '+ Cue'}
-                    </button>
-                )}
             </div>
 
             <input
@@ -513,6 +487,7 @@ export interface HighlighterTooltipViewProps {
     onSaveNote: (note: string) => void;
     onLinkCard: () => void;
     onCreateRetrievalCue?: () => void;
+    onEnsureMarkCreated?: () => string | null;
     onClampPosition?: (width: number, height: number) => void;
 }
 
@@ -523,18 +498,54 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
     const isVisible = props.visible !== false;
     const [notesOpen, setNotesOpen] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [cueAdded, setCueAdded] = useState(false);
     const [statusAnnouncement, setStatusAnnouncement] = useState('');
+    const prevMarkIdRef = useRef<string | null>(props.existingMarkId);
 
     useEffect(() => {
-        if (!isVisible || !props.existingMarkId) {
+        const prevMarkId = prevMarkIdRef.current;
+        prevMarkIdRef.current = props.existingMarkId;
+        if (!isVisible) {
             setNotesOpen(false);
             setCopied(false);
+            setCueAdded(false);
+        } else if (prevMarkId !== null && prevMarkId !== props.existingMarkId) {
+            setNotesOpen(false);
+            setCopied(false);
+            setCueAdded(false);
         }
     }, [isVisible, props.existingMarkId]);
 
-    const hasDrawer = Boolean(props.existingMarkId && notesOpen);
+    const hasDrawer = Boolean(notesOpen);
     const hasNoteContent = Boolean(props.mark?.note || props.mark?.category);
     const tooltipRef = useRef<HTMLDivElement>(null);
+
+    const handleToggleNotes = () => {
+        const nextOpen = !notesOpen;
+        if (nextOpen && !props.existingMarkId && props.onEnsureMarkCreated) {
+            props.onEnsureMarkCreated();
+        }
+        safeFlushSync(() => {
+            setNotesOpen(nextOpen);
+        });
+    };
+
+    const handleBarCreateCue = () => {
+        if (!props.onCreateRetrievalCue) return;
+        if (!props.existingMarkId && props.onEnsureMarkCreated) {
+            props.onEnsureMarkCreated();
+        }
+        props.onCreateRetrievalCue();
+        safeFlushSync(() => {
+            setCueAdded(true);
+            setStatusAnnouncement('Retrieval cue added');
+        });
+        setTimeout(() => {
+            safeFlushSync(() => {
+                setCueAdded(false);
+            });
+        }, 1500);
+    };
 
     const handleCopyMarkText = async () => {
         const text = props.mark?.text;
@@ -646,68 +657,96 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
                     onBlur={props.onColorBlur}
                 />
 
-                {props.existingMarkId && (
-                    <Fragment>
-                        <span className="algo-tooltip-divider" role="separator" aria-orientation="vertical" />
-                        {props.mark?.text && (
-                            <button
-                                type="button"
-                                className={`algo-tooltip-icon-btn algo-copy-btn${copied ? ' is-done' : ''}`}
-                                aria-label="Copy highlighted text"
-                                title={copied ? 'Copied' : 'Copy text'}
-                                onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    void handleCopyMarkText();
-                                }}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        void handleCopyMarkText();
-                                    }
-                                }}
-                            >
-                                {copied ? (
-                                    <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                        <polyline points="20 6 9 17 4 12" />
-                                    </svg>
-                                ) : (
-                                    <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                                    </svg>
-                                )}
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            className={`algo-tooltip-icon-btn algo-note-toggle-btn${notesOpen ? ' active' : ''}${hasNoteContent ? ' has-content' : ''}`}
-                            aria-label="Toggle note and retrieval cue"
-                            aria-expanded={notesOpen ? 'true' : 'false'}
-                            title="Note & Retrieval Cue"
-                            onMouseDown={(e) => {
+                <span className="algo-tooltip-divider" role="separator" aria-orientation="vertical" />
+
+                {props.existingMarkId && props.mark?.text && (
+                    <button
+                        type="button"
+                        className={`algo-tooltip-icon-btn algo-copy-btn${copied ? ' is-done' : ''}`}
+                        aria-label="Copy highlighted text"
+                        title={copied ? 'Copied' : 'Copy text'}
+                        onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void handleCopyMarkText();
+                        }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault();
-                                e.stopPropagation();
-                                safeFlushSync(() => {
-                                    setNotesOpen((prev) => !prev);
-                                });
-                            }}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    safeFlushSync(() => {
-                                        setNotesOpen((prev) => !prev);
-                                    });
-                                }
-                            }}
-                        >
+                                void handleCopyMarkText();
+                            }
+                        }}
+                    >
+                        {copied ? (
                             <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M12 20h9" />
-                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                <polyline points="20 6 9 17 4 12" />
                             </svg>
-                        </button>
-                        <HighlighterDeleteButton onDelete={props.onDelete} />
-                    </Fragment>
+                        ) : (
+                            <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                        )}
+                    </button>
+                )}
+
+                <button
+                    type="button"
+                    className={`algo-tooltip-icon-btn algo-note-toggle-btn${notesOpen ? ' active' : ''}${props.existingMarkId && hasNoteContent ? ' has-content' : ''}`}
+                    aria-label={props.existingMarkId ? 'Edit note' : 'Add note'}
+                    aria-expanded={notesOpen ? 'true' : 'false'}
+                    title={props.existingMarkId ? 'Edit Note' : 'Add Note'}
+                    onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleToggleNotes();
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleToggleNotes();
+                        }
+                    }}
+                >
+                    {props.existingMarkId ? (
+                        <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                            <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
+                        </svg>
+                    ) : (
+                        <svg className="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z" />
+                            <path d="M15 3v6h6" />
+                            <path d="M12 12v6" />
+                            <path d="M9 15h6" />
+                        </svg>
+                    )}
+                </button>
+
+                {props.onCreateRetrievalCue && (
+                    <button
+                        type="button"
+                        className={`algo-bar-cue-btn${cueAdded ? ' is-done' : ''}`}
+                        aria-label="Create Retrieval Cue"
+                        title="Create Retrieval Cue ({{c1::...}})"
+                        onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleBarCreateCue();
+                        }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleBarCreateCue();
+                            }
+                        }}
+                    >
+                        <span className="algo-tooltip-btn-label">{cueAdded ? '✓ Cue Added' : '+ Cue'}</span>
+                    </button>
+                )}
+
+                {props.existingMarkId && (
+                    <HighlighterDeleteButton onDelete={props.onDelete} />
                 )}
             </div>
 
@@ -718,7 +757,6 @@ export function HighlighterTooltipView(props: HighlighterTooltipViewProps): VNod
                         onSaveCategory={props.onSaveCategory}
                         onSaveNote={props.onSaveNote}
                         onLinkCard={props.onLinkCard}
-                        onCreateRetrievalCue={props.onCreateRetrievalCue}
                     />
                 </div>
             )}
@@ -953,11 +991,22 @@ export class Highlighter {
                         if (clickedMark) {
                             this.state.hoveredMarkId = clickedMark.markId;
                             this.renderTooltipColors(clickedMark.markId, clickedMark.color);
-                            const r = clickedMark.range.getBoundingClientRect();
-                            const anchorRight = r.width > 0 ? r.right : e.clientX;
+                            const rects = typeof clickedMark.range.getClientRects === 'function'
+                                ? Array.from(clickedMark.range.getClientRects())
+                                : [];
+                            const hitRect = rects.find((rect) =>
+                                e.clientX >= rect.left &&
+                                e.clientX <= rect.right &&
+                                e.clientY >= rect.top &&
+                                e.clientY <= rect.bottom
+                            );
+                            const r = hitRect || clickedMark.range.getBoundingClientRect();
+                            const tooltipEl = typeof document !== 'undefined' ? document.getElementById('algo-highlight-tooltip') : null;
+                            const tooltipWidth = tooltipEl?.getBoundingClientRect().width || 300;
+                            const anchorX = e.clientX > 0 ? e.clientX - tooltipWidth / 2 : (r.width > 0 ? r.left : 0);
                             const anchorBottom = r.height > 0 ? r.bottom : e.clientY;
                             const anchorTop = r.height > 0 ? r.top : e.clientY;
-                            this.positionTooltip(anchorRight + window.scrollX, anchorBottom + window.scrollY + 6, anchorTop + window.scrollY);
+                            this.positionTooltip(anchorX + window.scrollX, anchorBottom + window.scrollY + 6, anchorTop + window.scrollY);
                             return;
                         }
 
@@ -988,7 +1037,7 @@ export class Highlighter {
                     if (!lastRect) return;
 
                     this.renderTooltipColors(null, null);
-                    this.positionTooltip(lastRect.right + window.scrollX, lastRect.bottom + window.scrollY + 6, lastRect.top + window.scrollY);
+                    this.positionTooltip(lastRect.left + window.scrollX, lastRect.bottom + window.scrollY + 6, lastRect.top + window.scrollY);
                 } catch (err) {
                     const errorMessage = err instanceof Error ? err.message : String(err);
                     Logger.error('Highlighter', `Error in pointerup event handler: ${errorMessage}`, { err });
@@ -1083,7 +1132,7 @@ export class Highlighter {
 
             if (lastRect) {
                 this.renderTooltipColors(null, null);
-                this.positionTooltip(lastRect.right + window.scrollX, lastRect.bottom + window.scrollY, lastRect.top + window.scrollY);
+                this.positionTooltip(lastRect.left + window.scrollX, lastRect.bottom + window.scrollY + 6, lastRect.top + window.scrollY);
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
@@ -1333,20 +1382,32 @@ export class Highlighter {
                 }
             };
 
+            const handleEnsureMarkCreated = (): string | null => {
+                if (this.tooltipState.existingMarkId) {
+                    return this.tooltipState.existingMarkId;
+                }
+                const color = this.tooltipState.currentColor || defaultHighlightColor;
+                return this.saveHighlight(color, this.activeType, { keepTooltipOpen: true });
+            };
+
             const handleSaveCategory = (category: string) => {
-                if (existingMarkId) this.saveMarkCategory(existingMarkId, category);
+                const targetMarkId = this.tooltipState.existingMarkId || handleEnsureMarkCreated();
+                if (targetMarkId) this.saveMarkCategory(targetMarkId, category);
             };
 
             const handleSaveNote = (noteText: string) => {
-                if (existingMarkId) this.saveMarkNote(existingMarkId, noteText);
+                const targetMarkId = this.tooltipState.existingMarkId || handleEnsureMarkCreated();
+                if (targetMarkId) this.saveMarkNote(targetMarkId, noteText);
             };
 
             const handleLinkCard = () => {
-                if (existingMarkId) this.linkHighlightToCard(existingMarkId);
+                const targetMarkId = this.tooltipState.existingMarkId || handleEnsureMarkCreated();
+                if (targetMarkId) this.linkHighlightToCard(targetMarkId);
             };
 
             const handleCreateRetrievalCue = () => {
-                if (existingMarkId) this.createRetrievalCue(existingMarkId);
+                const targetMarkId = this.tooltipState.existingMarkId || handleEnsureMarkCreated();
+                if (targetMarkId) this.createRetrievalCue(targetMarkId);
             };
 
             const handleClampPosition = (width: number, height: number) => {
@@ -1402,6 +1463,7 @@ export class Highlighter {
                             onSaveNote={handleSaveNote}
                             onLinkCard={handleLinkCard}
                             onCreateRetrievalCue={handleCreateRetrievalCue}
+                            onEnsureMarkCreated={handleEnsureMarkCreated}
                             onClampPosition={handleClampPosition}
                         />
                     </ErrorBoundary>,
@@ -1790,7 +1852,7 @@ export class Highlighter {
      * @param {string} [type='highlight'] - Visual style ('highlight' or 'underline').
      * @returns {void}
      */
-    saveHighlight(color: string, type: string = 'highlight'): void {
+    saveHighlight(color: string, type: string = 'highlight', options?: { keepTooltipOpen?: boolean }): string | null {
         try {
             const selection = window.getSelection();
             let range: Range | null = null;
@@ -1804,7 +1866,7 @@ export class Highlighter {
                 text = range.toString();
             }
 
-            if (!range || !text || text.trim() === '') return;
+            if (!range || !text || text.trim() === '') return null;
 
             const cleanUrl = window.location.href.split('?')[0].split('#')[0];
             const timestamp = Date.now();
@@ -1850,16 +1912,32 @@ export class Highlighter {
             }
 
             const isPickerOpen = Boolean(this.state.isColorPickerOpen || this.tooltipState.pickerOpen);
-            if (!isPickerOpen) this.hideTooltip();
-            if (selection && !isPickerOpen) {
-                selection.removeAllRanges();
+            if (options?.keepTooltipOpen) {
+                this.state.hoveredMarkId = newMark.id;
+                this.tooltipState = {
+                    ...this.tooltipState,
+                    visible: true,
+                    existingMarkId: newMark.id,
+                    currentColor: color
+                };
+                if (selection) {
+                    selection.removeAllRanges();
+                }
+                this.renderTooltip();
+            } else {
+                if (!isPickerOpen) this.hideTooltip();
+                if (selection && !isPickerOpen) {
+                    selection.removeAllRanges();
+                }
             }
 
             this.applyHighlightsForCurrentPage();
             Logger.info('Highlighter', `Created new highlight with color: ${color}`);
+            return newMark.id;
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
             Logger.error('Highlighter', `Failed saving highlight: ${errorMessage}`, { color, type, err });
+            return null;
         }
     }
 
