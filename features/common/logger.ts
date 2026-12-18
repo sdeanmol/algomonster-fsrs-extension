@@ -8,6 +8,7 @@
  */
 
 import { LOGGER_MAX_BUFFER_SIZE } from './constants';
+import { isDeveloperModeAvailable } from './utils/devModeGesture';
 
 /**
  * Represents a single structured log entry record.
@@ -56,8 +57,8 @@ export class LoggerClass {
         if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
             chrome.storage.onChanged.addListener((changes: { [key: string]: { oldValue?: unknown; newValue?: unknown } }, area: string) => {
                 if (area === 'local' && changes.extensionSettings) {
-                    const newSettings = (changes.extensionSettings.newValue || {}) as { developerMode?: boolean };
-                    this._setDevMode(!!newSettings.developerMode);
+                    const newSettings = (changes.extensionSettings.newValue || {}) as { developerMode?: boolean; developerModeUnlocked?: boolean };
+                    this._setDevMode(isDeveloperModeAvailable(newSettings.developerModeUnlocked) && !!newSettings.developerMode);
                 }
             });
         }
@@ -102,12 +103,12 @@ export class LoggerClass {
      */
     private _initDevMode(): void {
         if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-            chrome.storage.local.get(['extensionSettings'], (result: { extensionSettings?: { developerMode?: boolean } }) => {
+            chrome.storage.local.get(['extensionSettings'], (result: { extensionSettings?: { developerMode?: boolean; developerModeUnlocked?: boolean } }) => {
                 if (chrome.runtime?.lastError) {
                     return;
                 }
                 const settings = result.extensionSettings || {};
-                this._setDevMode(!!settings.developerMode);
+                this._setDevMode(isDeveloperModeAvailable(settings.developerModeUnlocked) && !!settings.developerMode);
             });
         }
     }

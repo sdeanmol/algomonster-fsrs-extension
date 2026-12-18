@@ -26,8 +26,9 @@ const BROWSER_STORE_CONFIG = {
   },
 };
 
-module.exports = (env) => {
+module.exports = (env, argv) => {
   const targetBrowser = (env && env.target) ? env.target : 'chrome';
+  const isDevBuild = argv?.mode === 'development';
   const buildPath = path.resolve(__dirname, 'dist', targetBrowser);
   const storeConfig = BROWSER_STORE_CONFIG[targetBrowser] || BROWSER_STORE_CONFIG.chrome;
 
@@ -143,6 +144,7 @@ module.exports = (env) => {
       '__BROWSER_TARGET__': JSON.stringify(targetBrowser),
       '__STORE_NAME__': JSON.stringify(storeConfig.storeName),
       '__STORE_REVIEW_URL__': JSON.stringify(storeConfig.reviewUrl),
+      '__IS_DEV__': JSON.stringify(isDevBuild),
     }),
     new CopyPlugin({
       patterns: [

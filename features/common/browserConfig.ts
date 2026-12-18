@@ -10,6 +10,7 @@
 declare const __BROWSER_TARGET__: string;
 declare const __STORE_REVIEW_URL__: string;
 declare const __STORE_NAME__: string;
+declare const __IS_DEV__: boolean;
 
 /** Supported browser distribution targets */
 export type BrowserTarget = 'chrome' | 'firefox' | 'safari';
@@ -45,6 +46,10 @@ export interface BrowserConfig {
      * Evaluates to false for Safari builds.
      */
     supportsDownloads: boolean;
+    /**
+     * Whether this bundle was built in Webpack development mode (`--mode development`).
+     */
+    isDevBuild: boolean;
 }
 
 /**
@@ -75,6 +80,7 @@ export const BROWSER_CONFIG: BrowserConfig = {
     supportsNotifications: __BROWSER_TARGET__ !== 'safari',
     supportsAlarms: true, // Supported across Chrome, Firefox, and Safari
     supportsDownloads: __BROWSER_TARGET__ !== 'safari',
+    isDevBuild: typeof __IS_DEV__ !== 'undefined' ? __IS_DEV__ : false,
 };
 
 export default BROWSER_CONFIG;

@@ -16,6 +16,7 @@ import { UIUtils } from '../../common/utils/uiUtils';
 import { withErrorHandling } from '../../../decorators';
 import { Card, StorageData, ExtensionSettings, Achievement, PersonalRecords, FSRSParameters, TagEntry, State, OcclusionBoxSettings, MessageType } from '../../../types/domain';
 import { BROWSER_CONFIG } from '../../common/browserConfig';
+import { isDeveloperModeAvailable } from '../../common/utils/devModeGesture';
 import { calculateStreaks, triggerConfetti } from './stats';
 import { TagRegistry } from '../../common/tags/tagRegistry';
 import { MultiSelect, MultiSelectOption } from '../../common/ui/components/MultiSelect';
@@ -1769,6 +1770,9 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
         ? 'success'
         : (retentionRate >= RECALL_THRESHOLD_WARNING ? 'warning' : 'danger');
 
+    const showDevMode = isDeveloperModeAvailable(settings.developerModeUnlocked);
+    const effectiveDevMode = showDevMode && !!settings.developerMode;
+
     return (
         <div id="popup-app-container">
             {/* Confetti Overlay */}
@@ -2317,52 +2321,55 @@ export const PopupApp: FunctionalComponent<PopupAppProps> = ({ initialCards, ini
                             </label>
                         </div>
 
-                        {/* Developer Mode Toggle */}
-                        <div className="setting-row">
-                            <label htmlFor="toggle-dev-mode" className="setting-label">Developer Mode</label>
-                            <label className="switch">
-                                <input
-                                    type="checkbox"
-                                    id="toggle-dev-mode"
-                                    role="switch"
-                                    checked={!!settings.developerMode}
-                                    aria-checked={settings.developerMode ? 'true' : 'false'}
-                                    onChange={(e) => handleSettingChange('developerMode', (e.target as HTMLInputElement).checked)}
-                                />
-                                <span className="slider" />
-                            </label>
-                        </div>
+                        {/* Developer Mode Toggle & Action Buttons */}
+                        {showDevMode && (
+                            <Fragment>
+                                <div className="setting-row">
+                                    <label htmlFor="toggle-dev-mode" className="setting-label">Developer Mode</label>
+                                    <label className="switch">
+                                        <input
+                                            type="checkbox"
+                                            id="toggle-dev-mode"
+                                            role="switch"
+                                            checked={!!settings.developerMode}
+                                            aria-checked={settings.developerMode ? 'true' : 'false'}
+                                            onChange={(e) => handleSettingChange('developerMode', (e.target as HTMLInputElement).checked)}
+                                        />
+                                        <span className="slider" />
+                                    </label>
+                                </div>
 
-                        {/* Developer Mode Action Buttons */}
-                        <div
-                            id="dev-mode-actions"
-                            className="dev-mode-actions"
-                            style={{ display: settings.developerMode ? 'block' : 'none' }}
-                        >
-                            <button id="export-debug-logs-btn" className="btn btn-secondary btn-sm" onClick={handleExportLogs}>
-                                Export Debug Logs
-                            </button>
-                        </div>
+                                <div
+                                    id="dev-mode-actions"
+                                    className="dev-mode-actions"
+                                    style={{ display: effectiveDevMode ? 'block' : 'none' }}
+                                >
+                                    <button id="export-debug-logs-btn" className="btn btn-secondary btn-sm" onClick={handleExportLogs}>
+                                        Export Debug Logs
+                                    </button>
+                                </div>
 
-                        {/* Notification Controls: Dev Mode Test Buttons */}
-                        <div
-                            id="notification-settings-card"
-                            className="notification-card"
-                            style={{ display: BROWSER_CONFIG.supportsNotifications ? 'block' : 'none' }}
-                        >
-                            <div
-                                id="test-notifications-container"
-                                className="button-row test-notifications-container"
-                                style={{ display: settings.developerMode ? 'flex' : 'none' }}
-                            >
-                                <button id="test-notification-btn" className="btn btn-secondary flex-1" onClick={handleTestNotification}>
-                                    Send Test Notification
-                                </button>
-                                <button id="test-summary-notification-btn" className="btn btn-secondary flex-1" onClick={handleTestSummaryNotification}>
-                                    Send Test Summary Notification
-                                </button>
-                            </div>
-                        </div>
+                                {/* Notification Controls: Dev Mode Test Buttons */}
+                                <div
+                                    id="notification-settings-card"
+                                    className="notification-card"
+                                    style={{ display: BROWSER_CONFIG.supportsNotifications ? 'block' : 'none' }}
+                                >
+                                    <div
+                                        id="test-notifications-container"
+                                        className="button-row test-notifications-container"
+                                        style={{ display: effectiveDevMode ? 'flex' : 'none' }}
+                                    >
+                                        <button id="test-notification-btn" className="btn btn-secondary flex-1" onClick={handleTestNotification}>
+                                            Send Test Notification
+                                        </button>
+                                        <button id="test-summary-notification-btn" className="btn btn-secondary flex-1" onClick={handleTestSummaryNotification}>
+                                            Send Test Summary Notification
+                                        </button>
+                                    </div>
+                                </div>
+                            </Fragment>
+                        )}
                     </div>
                 </details>
 

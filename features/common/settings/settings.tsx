@@ -7,7 +7,7 @@
  */
 
 import { h, render, JSX, VNode, FunctionalComponent } from 'preact';
-import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'preact/hooks';
 import { Logger } from '@common/logger';
 import { Toast } from '../ui/components/Toast';
 import { Toggle } from '../ui/components/Toggle';
@@ -17,6 +17,7 @@ import { CatchAndLog, withErrorHandling } from '../../../decorators';
 import { StorageData, NotificationSettings, ExtensionSettings, Card } from '../../../types/domain';
 import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_EXTENSION_SETTINGS } from '../constants';
 import { BROWSER_CONFIG } from '../browserConfig';
+import { createDevModeGestureTracker, isDeveloperModeAvailable } from '../utils/devModeGesture';
 import { BackupManager } from '../data/backupManager';
 import { ActionService } from '../services/actionService';
 import { getMeaningfulDraftEntries } from '../utils/cardUtils';
@@ -48,15 +49,17 @@ export interface FullExtensionSettings extends ExtensionSettings {
 export interface SettingsHeaderProps {
     /** Callback triggered when the theme toggle button is clicked */
     onToggleTheme?: () => void;
+    /** Optional click handler on the brand header (used for production dev-mode gesture) */
+    onBrandClick?: () => void;
 }
 
 /**
  * SettingsHeader Preact component rendering top app bar and theme switcher.
  */
-export function SettingsHeader({ onToggleTheme }: SettingsHeaderProps): JSX.Element {
+export function SettingsHeader({ onToggleTheme, onBrandClick }: SettingsHeaderProps): JSX.Element {
     return (
         <header className="settings-header">
-            <div className="header-brand">
+            <div className="header-brand" onClick={onBrandClick}>
                 <svg className="svg-icon logo-icon algorecall-brand-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-2.5 2.5C6 22 4 19.5 4 17c0-1.5 1-2.5 1-3.5 0-1-1-2-1-3.5 0-2.5 2-5 5.5-6z" />
                     <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 2.5 2.5C18 22 20 19.5 20 17c0-1.5-1-2.5-1-3.5 0-1 1-2 1-3.5 0-2.5-2-5-5.5-6z" />
@@ -924,7 +927,8 @@ export function DeveloperPanel({
     const isRequireGeneration = settings.requireGenerationBeforeReveal !== false;
     const isInterleaveQueue = settings.interleaveReviewQueue !== false;
     const isHideTags = settings.hideTagsDuringReview === true;
-    const isDev = settings.developerMode ?? false;
+    const showDevMode = isDeveloperModeAvailable(settings.developerModeUnlocked);
+    const isDev = showDevMode && (settings.developerMode ?? false);
 
     return (
         <section
@@ -1022,8 +1026,9 @@ export function DeveloperPanel({
                 </div>
             </div>
 
-            <div className="settings-card">
-                <h3 className="card-section-title">Developer &amp; Diagnostic Tools</h3>
+            {showDevMode && (
+                <div className="settings-card">
+                    <h3 className="card-section-title">Developer &amp; Diagnostic Tools</h3>
 
                 <div className="setting-item">
                     <div className="setting-text">
@@ -1071,6 +1076,7 @@ export function DeveloperPanel({
                     </div>
                 </div>
             </div>
+            )}
         </section>
     );
 }
@@ -1452,9 +1458,24 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
         }
     }, [showToast]);
 
+    const extSettingsRef = useRef(extSettings);
+    extSettingsRef.current = extSettings;
+    const handleBrandGestureClick = useMemo(() => createDevModeGestureTracker({
+        isUnlocked: () => Boolean(extSettingsRef.current.developerModeUnlocked),
+        onHint: (remaining) => showToast(`${remaining} more click${remaining === 1 ? '' : 's'} to unlock Developer Mode`),
+        onToggle: (nextUnlocked) => {
+            void handleUpdateExtensionSettings(
+                nextUnlocked
+                    ? { developerModeUnlocked: true }
+                    : { developerModeUnlocked: false, developerMode: false }
+            );
+            showToast(nextUnlocked ? 'Developer Mode unlocked!' : 'Developer Mode hidden');
+        }
+    }), [handleUpdateExtensionSettings, showToast]);
+
     return (
         <div className="settings-layout">
-            <SettingsHeader onToggleTheme={handleToggleTheme} />
+            <SettingsHeader onToggleTheme={handleToggleTheme} onBrandClick={handleBrandGestureClick} />
             <div className="settings-body">
                 <SettingsNav activeTab={activeTab} onSelectTab={setActiveTab} />
                 <main className="settings-content">
@@ -1462,7 +1483,7 @@ export const SettingsApp: FunctionalComponent<SettingsAppProps> = ({ initialTab 
                         isActive={activeTab === 'notifications'}
                         settings={notifSettings}
                         weeklySummaryEnabled={weeklySummaryEnabled}
-                        developerMode={extSettings.developerMode}
+                        developerMode={isDeveloperModeAvailable(extSettings.developerModeUnlocked) && extSettings.developerMode}
                         onUpdate={handleUpdateNotifications}
                         showToast={showToast}
                     />

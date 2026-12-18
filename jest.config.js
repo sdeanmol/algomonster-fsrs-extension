@@ -50,6 +50,7 @@ module.exports = {
   // Tests default to 'chrome' values — the correct baseline for unit testing.
   globals: {
     __BROWSER_TARGET__: 'chrome',
+    __IS_DEV__: true,
     __STORE_NAME__: 'Chrome Web Store',
     __STORE_REVIEW_URL__: 'https://chromewebstore.google.com/detail/YOUR_EXTENSION_ID/reviews'
   },

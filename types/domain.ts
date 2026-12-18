@@ -331,6 +331,7 @@ export interface ExtensionSettings {
     defaultSymbolColor?: string;
     /** Flag enabling verbose debug logs and developer tooling */
     developerMode?: boolean;
+    developerModeUnlocked?: boolean;
     /** Available highlighter color palettes */
     palettes?: Palette[];
     /** Recently selected hex color strings for fast access */
